@@ -146,3 +146,35 @@ def test_writer_refuses_file_changed_since_analysis(tmp_path) -> None:
         EetWriter().apply(path, [_edit(record, "Новый перевод")], expected_file_sha256=doc.raw_sha256)
 
     assert path.read_bytes() == changed_bytes
+
+def test_writer_expands_empty_translation_and_escapes_text(tmp_path) -> None:
+    text = """<?xml version="1.0" encoding="utf-8"?>
+<DocumentElement>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>0002</ID>
+    <EDID>empty</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Empty before</ORIGINAL>
+    <TRADUIT />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+  </ESP>
+</DocumentElement>
+"""
+    path = tmp_path / "empty.xml"
+    original_bytes = text.replace("\n", "\r\n").encode("utf-8")
+    path.write_bytes(original_bytes)
+    record = next(EetParser().open(path).iter_records())
+    after_text = 'A & B <C> > "quoted" and \'apostrophe\'\nnext line'
+
+    result = EetWriter().apply(path, [_edit(record, after_text)])
+
+    expected_fragment = (
+        '<TRADUIT>A &amp; B &lt;C&gt; &gt; "quoted" and \'apostrophe\'\r\nnext line</TRADUIT>'
+    ).encode("utf-8")
+    written = path.read_bytes()
+    assert result.updated == 1
+    assert b"<TRADUIT />" not in written
+    assert expected_fragment in written
+    assert next(EetParser().open(path).iter_records()).translation == after_text
