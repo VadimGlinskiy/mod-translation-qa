@@ -92,11 +92,14 @@ class QAEngine:
         limit: int | None,
         progress: bool,
     ) -> QaRunResult:
-        from mod_translation_qa.integrations.eet import EetTranslatorIntegration, load_audit_report
+        from mod_translation_qa.integrations.eet import (
+            load_audit_report,
+            translator_integration_for_profile,
+        )
         from mod_translation_qa.parsers.eet_parser import EetParser
 
         work = work_dir.resolve()
-        adapter = EetTranslatorIntegration()
+        adapter = translator_integration_for_profile(self.profile.meta.id)
         with TemporaryDirectory(prefix="modqa-eet-") as temp_dir:
             effective_xml, source_kind, context_xml = adapter.materialize_work_xml(
                 work, Path(temp_dir) / "effective.xml"
@@ -114,7 +117,10 @@ class QAEngine:
                 progress=progress,
                 project_context=project_context,
             ).run(effective_xml)
-            audit_report, audit_warning = load_audit_report(work)
+            if adapter.name == "oblivion-mod-translator":
+                audit_report, audit_warning = load_audit_report(work)
+            else:
+                audit_report, audit_warning = None, None
             imported_count = 0
             duplicate_count = 0
             if audit_report is not None:
@@ -181,6 +187,7 @@ class QAEngine:
             result.document.path = str(context_xml)
             result.options["translator_work_dir"] = str(work)
             result.options["translator_source"] = source_kind
+            result.options["translator_integration"] = adapter.name
             return result
 
     def check_file(

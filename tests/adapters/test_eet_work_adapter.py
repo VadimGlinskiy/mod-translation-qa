@@ -5,7 +5,11 @@ import hashlib
 
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.engine import QAEngine
-from mod_translation_qa.integrations.eet import EetTranslatorIntegration, load_work_translations
+from mod_translation_qa.integrations.eet import (
+    EetTranslatorIntegration,
+    load_work_translations,
+    translator_integration_for_profile,
+)
 from mod_translation_qa.parsers.eet_parser import EetParser
 
 
@@ -39,8 +43,53 @@ def test_work_folder_applies_out_json_and_duplicate_map_for_check(tmp_path) -> N
     assert merged == {0: "Добро пожаловать.", 1: "Добро пожаловать."}
     assert result.options["translator_work_dir"] == str(work.resolve())
     assert result.options["translator_source"] == "pending_out_json"
+    assert result.options["translator_integration"] == "morrowind-mod-translator"
     assert {issue.record_ordinal for issue in result.issues if issue.rule_id == "placeholder_mismatch"} == {0, 1}
     assert all(issue.translated_text == "Добро пожаловать." for issue in result.issues)
+
+
+def test_oblivion_work_folder_uses_its_own_adapter(tmp_path) -> None:
+    work = tmp_path / "work" / "ExampleMod"
+    (work / "out").mkdir(parents=True)
+    (work / "orig_backup.xml").write_bytes(_xml())
+
+    result = QAEngine("oblivion", QaConfig(language_tool=False)).check_project(
+        work,
+        analyzers={"technical"},
+        progress=False,
+    )
+
+    assert result.options["translator_integration"] == "oblivion-mod-translator"
+
+
+def test_unknown_profile_does_not_fall_back_to_morrowind_adapter() -> None:
+    import pytest
+
+    from mod_translation_qa.integrations.base import IntegrationError
+
+    with pytest.raises(IntegrationError, match="No translator work-folder adapter"):
+        translator_integration_for_profile("unconfigured-game")
+
+
+def test_all_game_profiles_have_a_shared_eet_work_adapter() -> None:
+    from mod_translation_qa.profiles.loader import load_profile
+
+    expected_names = {
+        "morrowind": "morrowind-mod-translator",
+        "oblivion": "oblivion-mod-translator",
+        "skyrim": "skyrim-mod-translator",
+        "fallout3": "fallout3-mod-translator",
+        "vegas": "vegas-mod-translator",
+        "fallout4": "fallout4-mod-translator",
+    }
+
+    for profile_id, integration_name in expected_names.items():
+        profile = load_profile(profile_id)
+        adapter = translator_integration_for_profile(profile.meta.id)
+        assert adapter.name == integration_name
+        assert profile.rules.charset
+        if profile_id in {"skyrim", "fallout3", "vegas", "fallout4"}:
+            assert profile.rules.player_address_fields == []
 
 
 def test_adapter_materializes_pending_outputs_without_touching_work_xml(tmp_path) -> None:
@@ -60,6 +109,25 @@ def test_adapter_materializes_pending_outputs_without_touching_work_xml(tmp_path
     assert context_xml == backup
     assert backup.read_bytes() == original
     assert effective != backup
+
+
+def test_pending_work_uses_manifest_xml_as_context_when_available(tmp_path) -> None:
+    work = tmp_path / "work" / "ExampleMod"
+    (work / "out").mkdir(parents=True)
+    backup = work / "orig_backup.xml"
+    original = _xml()
+    backup.write_bytes(original)
+    final = tmp_path / "ExampleMod.xml"
+    final.write_bytes(original)
+    (work / "manifest.json").write_text(json.dumps({"mod_xml": str(final)}), encoding="utf-8")
+
+    _, source_kind, context_xml = EetTranslatorIntegration().materialize_work_xml(
+        work,
+        tmp_path / "effective.xml",
+    )
+
+    assert source_kind == "pending_out_json"
+    assert context_xml == final
 
 
 def test_adapter_uses_final_xml_only_when_manifest_hash_matches(tmp_path) -> None:
@@ -142,7 +210,7 @@ def test_work_check_imports_only_nonduplicate_current_audit_findings(tmp_path) -
     }
     (work / "audit_report.json").write_text(json.dumps(audit, ensure_ascii=False), encoding="utf-8")
 
-    result = QAEngine("morrowind", QaConfig(language_tool=False)).check_project(
+    result = QAEngine("oblivion", QaConfig(language_tool=False)).check_project(
         work,
         analyzers={"technical"},
         progress=False,
@@ -176,7 +244,7 @@ def test_work_check_skips_stale_audit_report(tmp_path) -> None:
         encoding="utf-8",
     )
 
-    result = QAEngine("morrowind", QaConfig(language_tool=False)).check_project(
+    result = QAEngine("oblivion", QaConfig(language_tool=False)).check_project(
         work,
         analyzers={"technical"},
         progress=False,

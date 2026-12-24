@@ -1,0 +1,117 @@
+charset: cp1251
+html_tags:
+- BR
+- DIV
+- FONT
+- IMG
+- P
+placeholder_patterns:
+- '%[A-Za-z][A-Za-z0-9_]*%?'
+- '%[0-9.]*[A-Za-z]'
+ignore_identifier_tokens_fields:
+- ACTI.FNAM
+- BOOK.FNAM
+- CELL.DNAM
+- CELL.NAME
+- PGRD.NAME
+- SCPT.CELL
+- DIAL.FULL
+empty_translation_statuses:
+- 50
+- 52
+- 80
+- 98
+- 99
+preserve_line_breaks: true
+formal_address: вы
+informal_address: ты
+max_sentence_words: 45
+control_markers: []
+glyph_replacements:
+  ё: е
+  Ё: Е
+  —: '-'
+  –: '-'
+  …: '...'
+player_address_fields: []
+dialogue_fields:
+- DIAL.FULL
+- INFO.FULL
+- INFO.NAM1
+- INFO.RNAM
+ui_fields:
+- GMST.STRV
+- MESG.DESC
+book_text_fields:
+- BOOK.DESC
+- MESG.DESC
+- MESG.ITXT
+- PERK.DESC
+- PERK.EPF2
+- PERK.EPFD
+- SHOU.DESC
+- WOOP.TNAM
+header_groups:
+- TES4
+skip_fields: &id001
+- INFO.SCTX
+script_fields: *id001
+check_tags_all: true
+check_cp1251: false
+forbidden_glyphs: ёЁ—–…
+entity_groups:
+- ACHR
+- ACTI
+- ALCH
+- AMMO
+- APPA
+- ARMO
+- AVIF
+- BOOK
+- BPTD
+- CELL
+- CLAS
+- CLFM
+- COLL
+- CONT
+- DOOR
+- ENCH
+- EXPL
+- EYES
+- FACT
+- FLOR
+- FURN
+- GMST
+- HAIR
+- HAZD
+- HDPT
+- INGR
+- KEYM
+- LCTN
+- LIGH
+- LSCR
+- MESG
+- MGEF
+- MISC
+- MSTT
+- NPC_
+- PACK
+- PERK
+- PHZD
+- PROJ
+- QUST
+- RACE
+- REFR
+- REGN
+- SCEN
+- SCRL
+- SHOU
+- SLGM
+- SNCT
+- SPEL
+- TACT
+- TREE
+- WATR
+- WEAP
+- WOOP
+- WRLD

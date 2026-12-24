@@ -1,0 +1,45 @@
+profile:
+  id: fallout4
+  name: Fallout 4
+  language: ru
+  source_language: en
+  version: 1.0.0
+  description: Fallout 4 / EET4 XML.
+analyzers:
+  technical:
+    enabled: true
+  spelling:
+    enabled: true
+    options:
+      use_hunspell: true
+      use_language_tool: true
+  grammar:
+    enabled: true
+  morphology:
+    enabled: true
+    options:
+      min_confidence: 0.6
+      check_agreement: true
+      check_prepositions: true
+      check_numerals: true
+  syntax:
+    enabled: true
+  terminology:
+    enabled: true
+    options:
+      min_source_length: 2
+  consistency:
+    enabled: true
+    options:
+      min_original_length: 25
+  style:
+    enabled: true
+  semantic:
+    enabled: true
+  game_rules:
+    enabled: true
+dictionaries:
+  terminology: terminology.yaml
+  proper_names: proper_names.yaml
+  exceptions: exceptions.yaml
+rules: game_rules.yaml

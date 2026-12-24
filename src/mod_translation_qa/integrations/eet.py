@@ -101,9 +101,9 @@ def _manifest_path(work: Path, manifest: dict) -> Path | None:
 
 
 class EetTranslatorIntegration(BaseIntegration):
-    """Minimal, non-invasive bridge to morrowind-mod-translator."""
+    """Shared, non-invasive adapter for EET translator work folders."""
 
-    name = "morrowind-mod-translator"
+    name = "eet-mod-translator"
 
     def __init__(self, translator_repo: str | Path | None = None) -> None:
         self.repo = Path(translator_repo) if translator_repo is not None else None
@@ -148,7 +148,8 @@ class EetTranslatorIntegration(BaseIntegration):
 
         effective = Path(destination)
         self.overlay_pending(backup, work, effective)
-        return effective, "pending_out_json", backup
+        context_xml = final_xml if final_xml is not None and final_xml.is_file() else backup
+        return effective, "pending_out_json", context_xml
 
     def overlay_pending(self, source_xml: str | Path, work_dir: str | Path, destination: str | Path) -> Path:
         """Copy the XML and overlay pending translations, so QA can check them before apply."""
@@ -203,3 +204,46 @@ class EetTranslatorIntegration(BaseIntegration):
                 run_id="overlay",
             )
         return dest
+
+
+class OblivionTranslatorIntegration(EetTranslatorIntegration):
+    name = "oblivion-mod-translator"
+
+
+class MorrowindTranslatorIntegration(EetTranslatorIntegration):
+    name = "morrowind-mod-translator"
+
+
+class SkyrimTranslatorIntegration(EetTranslatorIntegration):
+    name = "skyrim-mod-translator"
+
+
+class Fallout3TranslatorIntegration(EetTranslatorIntegration):
+    name = "fallout3-mod-translator"
+
+
+class NewVegasTranslatorIntegration(EetTranslatorIntegration):
+    name = "vegas-mod-translator"
+
+
+class Fallout4TranslatorIntegration(EetTranslatorIntegration):
+    name = "fallout4-mod-translator"
+
+
+def translator_integration_for_profile(profile_id: str) -> EetTranslatorIntegration:
+    """Return the supported EET work-folder adapter for a game profile."""
+    adapters = {
+        "oblivion": OblivionTranslatorIntegration,
+        "morrowind": MorrowindTranslatorIntegration,
+        "skyrim": SkyrimTranslatorIntegration,
+        "fallout3": Fallout3TranslatorIntegration,
+        "vegas": NewVegasTranslatorIntegration,
+        "fallout4": Fallout4TranslatorIntegration,
+    }
+    try:
+        adapter_type = adapters[profile_id.casefold()]
+    except KeyError as exc:
+        raise IntegrationError(
+            f"No translator work-folder adapter is configured for profile {profile_id!r}"
+        ) from exc
+    return adapter_type()
