@@ -24,6 +24,7 @@ _ANALYZER_LABELS = {
     "style": "Стиль",
     "semantic": "Смысл",
     "game_rules": "Правила игры",
+    "context_plot": "Сюжетный контекст",
 }
 _STATUS_LABELS = {
     "passed": "Ошибок нет",
@@ -38,6 +39,7 @@ _STATUS_LABELS = {
 _CATEGORY_LABELS = {
     "spelling": "Орфография", "grammar": "Грамматика", "morphology": "Морфология",
     "syntax": "Синтаксис", "terminology": "Термины", "consistency": "Единообразие",
+    "context_plot": "Сюжетный контекст",
     "style": "Стиль", "semantic": "Смысл", "technical": "Техническая ошибка", "game_rules": "Правила игры",
 }
 _PROFILE_LABELS = {

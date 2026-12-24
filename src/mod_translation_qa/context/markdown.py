@@ -9,6 +9,9 @@ from mod_translation_qa.context.models import GlossaryEntry, PlotFact, ProjectCo
 _ARROW_RE = re.compile(r"^\s*[-*]\s+(?:\[([A-Z0-9_]{2,5})\]\s+)?(.+?)\s*(?:->|=>|—|–|:)\s*(.+?)\s*$")
 _TABLE_RE = re.compile(r"^\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 _SECTION_RE = re.compile(r"^#{1,4}\s+(.+?)\s*$")
+_PLOT_ATTRIBUTE_RE = re.compile(
+    r"(?i)^\s*(?P<key>gender|sex|пол|faction|фракция|role|роль|relationship|отношение)\s*[:=]\s*(?P<value>.+?)\s*$"
+)
 
 
 def _read_text(path: Path) -> str:
@@ -82,6 +85,10 @@ def parse_plot_summary(path: Path, *, origin: str) -> tuple[list[GlossaryEntry],
         clean_text = re.sub(r"\s+", " ", text).strip()
         if not clean_text:
             return
+        structured = _structured_plot_fact(clean_text, section, origin)
+        if structured is not None:
+            facts.append(structured)
+            return
         facts.append(
             PlotFact(
                 subject=section or path.stem,
@@ -120,6 +127,56 @@ def parse_plot_summary(path: Path, *, origin: str) -> tuple[list[GlossaryEntry],
         paragraph.append(text)
     flush_paragraph()
     return glossary, facts, style
+
+
+def _structured_plot_fact(text: str, section: str, origin: str) -> PlotFact | None:
+    if not any(marker in section.casefold() for marker in ("character", "персонаж", "геро")):
+        return None
+    clean = re.sub(r"^\s*[-*]\s*", "", text).strip()
+    parts = [part.strip() for part in re.split(r"\s*[|;]\s*", clean) if part.strip()]
+    if not parts:
+        return None
+    name = parts[0]
+    first_attribute = _PLOT_ATTRIBUTE_RE.match(name)
+    if first_attribute is None and ":" in name:
+        possible_name, possible_attribute = name.split(":", 1)
+        if _PLOT_ATTRIBUTE_RE.match(possible_attribute.strip()):
+            name = possible_name.strip()
+            parts[0] = possible_attribute.strip()
+    if not name or _PLOT_ATTRIBUTE_RE.match(name):
+        return None
+
+    attributes: dict[str, str] = {}
+    for part in parts[1:] if parts[0] == name else parts:
+        match = _PLOT_ATTRIBUTE_RE.match(part)
+        if match is None:
+            continue
+        key = match.group("key").casefold()
+        value = match.group("value").strip().strip("`\"' ")
+        if key in {"gender", "sex", "пол"}:
+            normalized = _normalize_gender(value)
+            if normalized:
+                attributes["gender"] = normalized
+        elif key in {"faction", "фракция"}:
+            attributes["faction"] = value
+        elif key in {"role", "роль"}:
+            attributes["role"] = value
+        elif key in {"relationship", "отношение"}:
+            attributes["relationship"] = value
+    if not attributes:
+        return None
+    return PlotFact(subject=name, fact=text, origin=origin, confidence=1.0, attributes=attributes)
+
+
+def _normalize_gender(value: str) -> str:
+    normalized = value.strip().casefold()
+    if normalized in {"f", "female", "feminine", "woman", "жен", "женщина", "женский", "ж"}:
+        return "femn"
+    if normalized in {"m", "male", "masculine", "man", "муж", "мужчина", "мужской", "м"}:
+        return "masc"
+    if normalized in {"n", "neuter", "средний", "ср"}:
+        return "neut"
+    return ""
 
 
 def glossary_from_json(path: Path, *, origin: str, priority: str = "project") -> list[GlossaryEntry]:

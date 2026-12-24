@@ -34,6 +34,7 @@ _ANALYZER_LABELS = {
     "style": "Стиль",
     "semantic": "Смысл",
     "consistency": "Единообразие",
+    "context_plot": "Сюжетный контекст",
 }
 _SERVICE_STATUS = {
     "ok": "готов",

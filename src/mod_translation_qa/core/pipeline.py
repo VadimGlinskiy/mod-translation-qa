@@ -33,7 +33,16 @@ from mod_translation_qa.storage.database import init_db, open_db
 from mod_translation_qa.storage.repositories import QaRepository, RecordCacheRepository
 
 _CACHEABLE_ANALYZERS = frozenset(
-    {"technical", "game_rules", "terminology", "morphology", "syntax", "style", "semantic"}
+    {
+        "technical",
+        "game_rules",
+        "terminology",
+        "morphology",
+        "syntax",
+        "style",
+        "semantic",
+        "context_plot",
+    }
 )
 
 

@@ -35,6 +35,8 @@ analyzers:
       min_original_length: 25
   style:
     enabled: true
+  context_plot:
+    enabled: true
   semantic:
     enabled: true
   game_rules:

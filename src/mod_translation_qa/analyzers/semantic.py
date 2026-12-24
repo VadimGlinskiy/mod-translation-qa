@@ -45,6 +45,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                 original_fragment=" ".join(missing_digits.elements()),
                 confidence=0.6,
                 source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
             )
 
         orig_neg = bool(_EN_NEGATION.search(orig_plain))
@@ -60,6 +61,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                 original_fragment=original[:160],
                 confidence=0.55,
                 source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
             )
         elif trans_neg and not orig_neg:
             yield make_issue(
@@ -72,6 +74,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                 original_fragment=translation[:160],
                 confidence=0.45,
                 source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
             )
 
         orig_sentences = len(split_sentence_spans(orig_plain))
@@ -87,6 +90,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                 original_fragment=original[:160],
                 confidence=0.5,
                 source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
             )
 
         if len(original) > 40:
@@ -102,6 +106,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                     original_fragment=original[:160],
                     confidence=0.5,
                     source="heuristic",
+                    evidence=["ORIGINAL", "TRADUIT"],
                 )
             elif ratio > 3.0:
                 yield make_issue(
@@ -114,6 +119,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                     original_fragment=original[:160],
                     confidence=0.4,
                     source="heuristic",
+                    evidence=["ORIGINAL", "TRADUIT"],
                 )
 
         if "?" in orig_plain and "?" not in trans_plain:
@@ -127,4 +133,5 @@ class SemanticAnalyzer(BaseAnalyzer):
                 original_fragment=original[:160],
                 confidence=0.5,
                 source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
             )

@@ -39,6 +39,7 @@ class PlotFact(BaseModel):
     fact: str
     origin: str = ""
     confidence: float = 0.6
+    attributes: dict[str, str] = Field(default_factory=dict)
 
 
 class ReferencePair(BaseModel):

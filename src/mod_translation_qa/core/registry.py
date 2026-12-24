@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from mod_translation_qa.analyzers.base import BaseAnalyzer
 from mod_translation_qa.analyzers.consistency import ConsistencyAnalyzer
+from mod_translation_qa.analyzers.context_plot import ContextPlotAnalyzer
 from mod_translation_qa.analyzers.game_rules import GameRulesAnalyzer
 from mod_translation_qa.analyzers.grammar import GrammarAnalyzer
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
@@ -24,6 +25,7 @@ ANALYZERS: dict[str, type[BaseAnalyzer]] = {
     "style": StyleAnalyzer,
     "semantic": SemanticAnalyzer,
     "consistency": ConsistencyAnalyzer,
+    "context_plot": ContextPlotAnalyzer,
 }
 
 ANALYZER_ORDER = list(ANALYZERS)

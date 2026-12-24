@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
-from mod_translation_qa.core.models import AutofixLevel, EetRecord, Issue, IssueCategory, RecordKind, Severity
+from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
 from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders, split_sentence_spans
 
 _REPEAT_WORD_RE = re.compile(r"\b([А-Яа-яЁёA-Za-z]{3,})\s+\1\b", re.IGNORECASE)
@@ -38,7 +38,6 @@ class StyleAnalyzer(BaseAnalyzer):
                 fragment_start=match.start(),
                 fragment_end=match.end(),
                 confidence=0.9,
-                autofix_level=AutofixLevel.REVIEW,
             )
         for match in _DOUBLE_SPACE_RE.finditer(text):
             yield make_issue(

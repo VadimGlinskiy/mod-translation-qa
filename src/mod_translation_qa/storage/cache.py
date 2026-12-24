@@ -26,6 +26,10 @@ def glossary_hash(profile: Profile, project_context: ProjectContext | None) -> s
             "reference_pairs": [
                 pair.model_dump(mode="json") for pair in (project_context.reference_pairs if project_context else [])
             ],
+            "plot_facts": [
+                fact.model_dump(mode="json") for fact in (project_context.plot_facts if project_context else [])
+            ],
+            "style_notes": project_context.style_notes if project_context else [],
             "conflicts": [
                 conflict.model_dump(mode="json") for conflict in (project_context.conflicts if project_context else [])
             ],
