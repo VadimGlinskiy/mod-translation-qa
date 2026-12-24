@@ -4,7 +4,18 @@ from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer
 from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
-from mod_translation_qa.parsers.text_normalizer import norm_text
+from mod_translation_qa.parsers.text_normalizer import WORD_TOKEN_RE, norm_text
+
+
+def _translation_key(value: str, morph) -> str:
+    normalized = norm_text(value).casefold()
+
+    def lemma(match) -> str:
+        token = match.group(0)
+        info = morph.best(token)
+        return info.normal_form.casefold() if info and info.is_known else token.casefold()
+
+    return WORD_TOKEN_RE.sub(lemma, normalized)
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -29,7 +40,7 @@ class ConsistencyAnalyzer(BaseAnalyzer):
         if len(original) < int(self.option("min_original_length", 25)):
             return ()
         key = (record.identity.grup, record.identity.champ, original.casefold())
-        normalized = translation.casefold()
+        normalized = _translation_key(translation, context.morph)
         current = (record.record_id, record.ordinal, normalized, translation, context.current_file_path)
         previous = self._seen.get(key)
         if previous is None:

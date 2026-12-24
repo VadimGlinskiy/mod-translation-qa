@@ -45,3 +45,18 @@ def test_consistency_checks_same_original_across_xml_files(tmp_path: Path) -> No
         str(first.resolve()),
         str(second.resolve()),
     }
+
+
+def test_consistency_ignores_russian_case_inflection_differences(tmp_path: Path) -> None:
+    first = tmp_path / "singular.xml"
+    second = tmp_path / "plural.xml"
+    _write_book(first, form_id="0001", translation="Древняя башня охраняет проход.")
+    _write_book(second, form_id="0002", translation="Древние башни охраняют проход.")
+
+    result = QAEngine("morrowind").check_project(
+        [first, second],
+        analyzers={"consistency"},
+        progress=False,
+    )
+
+    assert not [issue for issue in result.issues if issue.rule_id == "inconsistent_translation"]
