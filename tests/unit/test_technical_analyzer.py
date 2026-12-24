@@ -206,6 +206,21 @@ def test_profile_can_disable_charset_check(context, make_record) -> None:
     assert issues == []
 
 
+def test_profile_field_length_limit_is_applied_to_eet_field(context, make_record) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.rules.max_chars_by_field = {"GMST.STRV": 8}
+    record = make_record("A short label.", "Слишком длинная строка", grup="GMST", champ="STRV")
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id == "field_length_limit"
+    ]
+
+    assert len(issues) == 1
+    assert issues[0].context == {"field": "GMST.STRV", "length": 22, "limit": 8}
+
+
 def test_empty_translation_is_reported_for_translated_status(context, make_record) -> None:
     record = make_record("A line to translate.", "", status="50")
 

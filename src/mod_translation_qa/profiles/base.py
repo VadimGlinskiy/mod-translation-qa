@@ -55,6 +55,7 @@ class GameRules(BaseModel):
     formal_address: str = "вы"
     informal_address: str = "ты"
     max_sentence_words: int = 45
+    max_chars_by_field: dict[str, int] = Field(default_factory=dict)
 
     @field_validator("placeholder_patterns")
     @classmethod
@@ -65,6 +66,14 @@ class GameRules(BaseModel):
             except re.error as exc:
                 raise ValueError(f"invalid placeholder regex {pattern!r}: {exc}") from exc
         return patterns
+
+    @field_validator("max_chars_by_field")
+    @classmethod
+    def _positive_field_limits(cls, limits: dict[str, int]) -> dict[str, int]:
+        invalid = {field: limit for field, limit in limits.items() if limit < 1}
+        if invalid:
+            raise ValueError(f"field character limits must be positive: {invalid}")
+        return limits
 
     @staticmethod
     def _field(record: EetRecord) -> str:

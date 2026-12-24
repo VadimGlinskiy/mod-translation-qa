@@ -118,6 +118,21 @@ class TechnicalAnalyzer(BaseAnalyzer):
             return
 
         text = record.translation
+        field = f"{record.identity.grup}.{record.identity.champ}"
+        max_chars = rules.max_chars_by_field.get(field)
+        if max_chars is not None and len(text) > max_chars:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="field_length_limit",
+                severity=Severity.WARNING,
+                category=IssueCategory.TECHNICAL,
+                message=f"Текст поля {field} длиннее лимита профиля: {len(text)} > {max_chars}",
+                original_fragment=text[:160],
+                context={"field": field, "length": len(text), "limit": max_chars},
+                source="profile",
+                evidence=["game_rules.yaml"],
+            )
         if not text.strip():
             status = record.status.strip()
             should_report = status.lstrip("-").isdigit() and int(status) in rules.empty_translation_statuses
