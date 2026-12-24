@@ -12,6 +12,7 @@ from mod_translation_qa.autofix.rules import (
 )
 from mod_translation_qa.autofix.validator import validate
 from mod_translation_qa.core.engine import QAEngine
+from mod_translation_qa.core.exceptions import ConfigurationError
 from mod_translation_qa.core.models import (
     EetRecord,
     FixProposal,
@@ -39,6 +40,10 @@ class AutoFixEngine:
         issue_ids: set[str] | None = None,
     ) -> FixResult:
         mode_max_level(mode)
+        if mode != "safe" and not dry_run and not interactive and not yes:
+            raise ConfigurationError(
+                "review/ai fixes need interactive or explicit confirmation (yes); use dry_run for preview"
+            )
         target = Path(path)
         qa_result = self.qa.check_file(target, progress=progress)
         candidates = [
