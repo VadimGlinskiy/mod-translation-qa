@@ -15,8 +15,10 @@ check_cp1251: true
 charset: cp1251
 html_tags: [BR, DIV, FONT, IMG, P]
 placeholder_patterns:
-  - '%[A-Za-z][A-Za-z0-9_]*'
+  - '%[A-Za-z][A-Za-z0-9_]*%?'
   - '%[0-9.]*[A-Za-z]'
+ignore_identifier_tokens_fields:
+  - DIAL.FULL
 skip_fields:
   - SCPT.SCDA
   - SCPT.SCTX

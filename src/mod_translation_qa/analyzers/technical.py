@@ -139,9 +139,10 @@ class TechnicalAnalyzer(BaseAnalyzer):
         kind = _kind(record, context)
         if kind == RecordKind.HEADER:
             return
-        missing_fields = list(record.identity.missing)
-        if "ORIGINAL" not in record.fields:
-            missing_fields.append("ORIGINAL")
+        # EET permits empty ID and EDID values for legitimate subrecords. Flag
+        # a missing XML element, not an empty value used by the game format.
+        required_fields = ("GRUP", "ID", "EDID", "CHAMP", "INDEX", "ORIGINAL")
+        missing_fields = [field for field in required_fields if field not in record.fields]
         if missing_fields:
             yield make_issue(
                 record,
@@ -207,8 +208,17 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 message="Есть перевод, но пуст ORIGINAL",
             )
 
-        expected = placeholder_tokens(_mask_dropcap_assets(record.original, context), rules.placeholder_patterns)
-        actual = placeholder_tokens(_mask_dropcap_assets(text, context), rules.placeholder_patterns)
+        include_game_identifiers = field not in rules.ignore_identifier_tokens_fields
+        expected = placeholder_tokens(
+            _mask_dropcap_assets(record.original, context),
+            rules.placeholder_patterns,
+            include_game_identifiers=include_game_identifiers,
+        )
+        actual = placeholder_tokens(
+            _mask_dropcap_assets(text, context),
+            rules.placeholder_patterns,
+            include_game_identifiers=include_game_identifiers,
+        )
         expected_counts = Counter(expected)
         actual_counts = Counter(actual)
         missing = expected_counts - actual_counts

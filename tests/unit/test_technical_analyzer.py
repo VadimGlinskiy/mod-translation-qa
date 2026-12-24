@@ -79,6 +79,21 @@ def test_service_variables_and_game_ids_are_checked_as_preserved_tokens(context,
     assert issues[0].context["missing"] == {"0xDEADBEEF": 1}
 
 
+def test_game_identifier_fields_ignore_heuristic_ids_but_keep_explicit_placeholders(context, make_record) -> None:
+    context.profile.rules.ignore_identifier_tokens_fields = ["ACTI.FNAM"]
+    record = make_record(
+        "Sound_Spirit_Whisper00 and %PCName%",
+        "Шёпот духа",
+        grup="ACTI",
+        champ="FNAM",
+    )
+
+    issues = _placeholder_issues(record, context)
+
+    assert len(issues) == 1
+    assert issues[0].context["missing"] == {"%PCName%": 1}
+
+
 def test_placeholder_types_must_match(context, make_record) -> None:
     record = make_record("Use %s.", "Use %d.")
 
@@ -296,6 +311,19 @@ def test_record_with_missing_required_field_is_reported(context, make_record) ->
     assert len(issues) == 1
     assert issues[0].severity == Severity.ERROR
     assert issues[0].context["fields"] == ["EDID"]
+
+
+def test_empty_eet_identity_values_are_not_reported_as_missing_fields(context, make_record) -> None:
+    record = make_record("A line to translate.", "Переведённая строка.")
+    record.identity.missing = ("ID", "EDID")
+    record.identity.form_id = ""
+    record.identity.edid = ""
+    record.fields["ID"] = ""
+    record.fields["EDID"] = ""
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_record_fields"]
+
+    assert issues == []
 
 
 def test_record_without_original_field_is_reported(context, make_record) -> None:

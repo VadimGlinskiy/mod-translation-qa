@@ -39,6 +39,7 @@ class GameRules(BaseModel):
     charset: str = "cp1251"
     html_tags: list[str] = Field(default_factory=list)
     placeholder_patterns: list[str] = Field(default_factory=list)
+    ignore_identifier_tokens_fields: list[str] = Field(default_factory=list)
     control_markers: list[str] = Field(default_factory=list)
     preserve_line_breaks: bool = False
     untranslated_min_words: int = 2

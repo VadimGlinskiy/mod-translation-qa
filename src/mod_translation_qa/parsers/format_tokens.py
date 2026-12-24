@@ -15,6 +15,8 @@ _BUILTIN_PLACEHOLDER_PATTERNS = (
     r"(?<!\{)\{(?:\d+|[A-Za-z_][A-Za-z0-9_]*)(?::[^{}]*)?\}(?!\})",
     r"<Alias=[^<>]+>",
     r"(?<![A-Za-z0-9_])0x[0-9A-Fa-f]{4,}(?![A-Za-z0-9_])",
+)
+_GAME_IDENTIFIER_PATTERNS = (
     r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+(?![A-Za-z0-9_])",
     r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9]*\d[A-Za-z0-9_]*(?![A-Za-z0-9_])",
 )
@@ -45,11 +47,18 @@ def tag_counter(text: str) -> Counter[str]:
     return Counter(normalized_tag(tag) for tag in TAG_RE.findall(text or ""))
 
 
-def placeholder_regex(patterns: list[str]) -> re.Pattern[str]:
-    combined = tuple(dict.fromkeys((*patterns, *_BUILTIN_PLACEHOLDER_PATTERNS)))
+def placeholder_regex(
+    patterns: list[str], *, include_game_identifiers: bool = True
+) -> re.Pattern[str]:
+    builtins = _BUILTIN_PLACEHOLDER_PATTERNS
+    if include_game_identifiers:
+        builtins += _GAME_IDENTIFIER_PATTERNS
+    combined = tuple(dict.fromkeys((*patterns, *builtins)))
     return re.compile("|".join(f"(?:{pattern})" for pattern in combined))
 
 
-def placeholder_tokens(text: str, patterns: list[str]) -> list[str]:
-    regex = placeholder_regex(patterns)
+def placeholder_tokens(
+    text: str, patterns: list[str], *, include_game_identifiers: bool = True
+) -> list[str]:
+    regex = placeholder_regex(patterns, include_game_identifiers=include_game_identifiers)
     return [match.group(0) for match in regex.finditer(text or "")]
