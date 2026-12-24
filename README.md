@@ -92,6 +92,28 @@ AutoFix writes only translation text. It does not invoke the translator's `--for
 
 `--chunk-pattern` groups versioned XML filenames by a stable prefix. For example, `girls-*.xml` gives files such as `girls-7441178D.xml` the filter label `girls`; the full filename and its ID remain in each finding's details. Repeat the option to add more groups.
 
+## Интерфейс для агента и отдельный Skill
+
+Команды `modqa agent` возвращают JSON и позволяют агенту запрашивать только сводку и контекст выбранной записи:
+
+```powershell
+modqa agent summary "D:\path\to\mod.xml" --profile morrowind
+modqa agent issue "D:\path\to\mod.xml" --issue-id qai_... --with-context --profile morrowind
+modqa agent apply-patch "D:\path\to\mod.xml" --patch "patch.json" --profile morrowind --recheck
+```
+
+Применение патча требует `--recheck`. QA сверяет хеш файла и перевода, ID записи, диапазоны правок, плейсхолдеры, XML и кодировку. Сначала проверяет временную копию, затем записывает правку с резервной копией и журналом и проверяет изменённые записи повторно. Небезопасный или устаревший патч отклоняется.
+
+Канонический Skill хранится в `skills/mod-translation-qa/` и не копирует Python-анализаторы. Установить его отдельно от игровых Translator Skills в пользовательский каталог Codex можно так:
+
+```powershell
+.\scripts\install-skill.ps1
+```
+
+Установщик копирует Skill в `$env:USERPROFILE\.agents\skills\mod-translation-qa`. Чтобы установить его для конкретного проекта, укажите `-Scope Project -ProjectRoot "D:\path\to\project"`. Если такая папка уже существует, установщик остановится и сохранит её без изменений.
+
+Полная схема патча и порядок команд описаны в [docs/AGENT_API.md](docs/AGENT_API.md). Подтверждённые решения пользователя и источники для них записываются в [docs/QA_DECISIONS.md](docs/QA_DECISIONS.md). После изменения словаря проверяйте его командой `modqa dictionary validate --profile <game>`.
+
 ## Документация
 
 - [docs/STAGE0_RESEARCH.md](docs/STAGE0_RESEARCH.md) — исследование и архитектурные решения.
