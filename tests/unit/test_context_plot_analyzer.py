@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import pytest
+
 from mod_translation_qa.analyzers.context_plot import ContextPlotAnalyzer
 from mod_translation_qa.config import QaConfig
-from mod_translation_qa.context.models import PlotFact, ProjectContext
+from mod_translation_qa.context.models import GlossaryEntry, PlotFact, ProjectContext
 from mod_translation_qa.core.engine import QAEngine
 
 
@@ -58,6 +60,46 @@ def test_plot_metadata_conflicts_are_reported_with_both_sources(context, make_re
     assert {issue.context["attribute"] for issue in issues} == {"gender", "faction"}
     assert all("PLOT_SUMMARY.md" in issue.evidence for issue in issues)
     assert all("COMMENTAIRE:" + record.record_id in issue.evidence for issue in issues)
+
+
+@pytest.mark.parametrize(
+    ("category", "rule_id", "original", "translation", "expected_source", "wrong_source"),
+    [
+        ("character", "name_mismatch", "Alice has returned.", "Борис вернулся.", "Alice", "Boris"),
+        ("faction", "faction_mismatch", "The Mages Guild is here.", "Здесь Гильдия бойцов.", "Mages Guild", "Fighters Guild"),
+    ],
+)
+def test_plot_analyzer_detects_explicit_entity_mismatch_with_glossary_evidence(
+    context,
+    make_record,
+    category,
+    rule_id,
+    original,
+    translation,
+    expected_source,
+    wrong_source,
+) -> None:
+    if category == "character":
+        entries = [
+            GlossaryEntry(source="Alice", canonical="Алиса", category="character", origin="GLOSSARY.md"),
+            GlossaryEntry(source="Boris", canonical="Борис", category="character", origin="GLOSSARY.md"),
+        ]
+    else:
+        entries = [
+            GlossaryEntry(source="Mages Guild", canonical="Гильдия магов", category="faction", origin="GLOSSARY.md"),
+            GlossaryEntry(source="Fighters Guild", canonical="Гильдия бойцов", category="faction", origin="GLOSSARY.md"),
+        ]
+    context.project_context = ProjectContext(glossary=entries)
+    record = make_record(original, translation)
+
+    issues = list(ContextPlotAnalyzer().analyze(record, context))
+
+    issue = next(item for item in issues if item.rule_id == rule_id)
+    assert issue.confidence == 0.9
+    assert issue.autofix_level.value == "none"
+    assert issue.context["expected_source"] == expected_source
+    assert issue.context["found_source"] == wrong_source
+    assert issue.evidence == ["GLOSSARY.md"]
 
 
 def test_plot_analyzer_does_not_guess_gender_without_a_source(context, make_record) -> None:

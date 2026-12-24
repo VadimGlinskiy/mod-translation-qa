@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
-from mod_translation_qa.context.models import PlotFact
+from mod_translation_qa.context.models import GlossaryEntry, PlotFact
 from mod_translation_qa.context.records import speaker_of
 from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
 
@@ -17,6 +17,7 @@ _MALE_SELF_RE = re.compile(
 _FEMALE_SELF_RE = re.compile(
     r"(?iu)\bя\s+(?:не\s+)?(?:была|стала|родилась|готова|должна|уверена|рада|жива|согласна|устала|занята|права|ранена|вернулась|попросила|говорила)\b"
 )
+_ENTITY_BOUNDARY = r"(?<![A-Za-zА-Яа-яЁё0-9]){}(?![A-Za-zА-Яа-яЁё0-9])"
 
 
 def _gender(value: str) -> str:
@@ -59,6 +60,37 @@ def _subject_facts(speaker: str | None, facts: list[PlotFact]) -> list[PlotFact]
     return [fact for fact in facts if fact.attributes and _same_name(fact.subject, speaker)]
 
 
+def _contains(text: str, phrase: str) -> bool:
+    return bool(phrase and re.search(_ENTITY_BOUNDARY.format(re.escape(phrase)), text, re.IGNORECASE))
+
+
+def _entity_entries(context: AnalyzerContext, category: str) -> list[tuple[str, list[str], str]]:
+    result: list[tuple[str, list[str], str]] = []
+    project = context.project_context
+    if project:
+        for entry in project.glossary:
+            if entry.category != category or not entry.source or not entry.canonical:
+                continue
+            result.append(
+                (
+                    entry.source,
+                    list(dict.fromkeys([entry.canonical, *entry.allowed_variants])),
+                    entry.origin or f"project:{category}_glossary",
+                )
+            )
+    if category == "character":
+        for entry in context.profile.proper_names.names:
+            if entry.source and entry.canonical:
+                result.append(
+                    (
+                        entry.source,
+                        entry.all_forms(),
+                        f"profile:{context.profile.meta.id}:proper_names.yaml",
+                    )
+                )
+    return result
+
+
 class ContextPlotAnalyzer(BaseAnalyzer):
     """Use explicit character metadata and trace every finding to its source."""
 
@@ -69,6 +101,54 @@ class ContextPlotAnalyzer(BaseAnalyzer):
         if kind in {RecordKind.HEADER, RecordKind.SCRIPT}:
             return
         project = context.project_context
+        for category, rule_id, label in (
+            ("character", "name_mismatch", "имя персонажа"),
+            ("faction", "faction_mismatch", "название фракции"),
+        ):
+            entries = _entity_entries(context, category)
+            expected = [entry for entry in entries if _contains(record.original, entry[0])]
+            translated = [
+                entry
+                for entry in entries
+                if any(_contains(record.translation, form) for form in entry[1])
+            ]
+            expected_sources = {entry[0].casefold() for entry in expected}
+            translated_sources = {entry[0].casefold() for entry in translated}
+            if len(expected_sources) != 1 or len(translated_sources) != 1 or expected_sources == translated_sources:
+                continue
+            expected_entry = expected[0]
+            actual_entry = translated[0]
+            expected_target = next(
+                (form for form in expected_entry[1] if _contains(record.translation, form)),
+                expected_entry[1][0],
+            )
+            actual_target = next(
+                (form for form in actual_entry[1] if _contains(record.translation, form)),
+                actual_entry[1][0],
+            )
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id=rule_id,
+                severity=Severity.WARNING,
+                category=IssueCategory.SEMANTIC,
+                message=(
+                    f"В оригинале указано {label} «{expected_entry[0]}», "
+                    f"а в переводе найдено «{actual_target}» вместо «{expected_target}»"
+                ),
+                original_fragment=expected_entry[0],
+                confidence=0.9,
+                source=expected_entry[2],
+                evidence=sorted({expected_entry[2], actual_entry[2]}),
+                context={
+                    "kind": category,
+                    "expected_source": expected_entry[0],
+                    "expected_translation": expected_target,
+                    "found_source": actual_entry[0],
+                    "found_translation": actual_target,
+                },
+            )
+
         facts = project.plot_facts if project else []
         speaker = speaker_of(record)
         matching_facts = _subject_facts(speaker, facts)
