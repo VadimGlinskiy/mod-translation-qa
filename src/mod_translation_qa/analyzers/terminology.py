@@ -26,19 +26,26 @@ def _boundary(text: str) -> str:
     return rf"(?<![A-Za-zА-Яа-яЁё0-9]){re.escape(text)}(?![A-Za-zА-Яа-яЁё0-9])"
 
 
+def _surface_words(text: str) -> list[str]:
+    return re.findall(r"[A-Za-zА-Яа-яЁё0-9]+", text.casefold())
+
+
 class TerminologyAnalyzer(BaseAnalyzer):
     name = "terminology"
 
     def __init__(self, config=None) -> None:
         super().__init__(config)
-        self._variant_sequences: dict[tuple[str, str], list[str]] = {}
+        self._variant_sequences: dict[tuple[str, str, bool], list[str]] = {}
         self._forbidden_counts: dict[tuple[str, str], int] = {}
 
     def _sequences(self, entry: TerminologyEntry, variant: str, context: AnalyzerContext) -> list[str]:
-        key = (entry.source, variant)
+        key = (entry.source, variant, entry.match_forms)
         cached = self._variant_sequences.get(key)
         if cached is None:
-            cached = context.morph.lemmas(variant)
+            if entry.match_forms:
+                cached = context.morph.lemmas(variant)
+            else:
+                cached = _surface_words(variant)
             self._variant_sequences[key] = cached
         return cached
 
@@ -51,6 +58,7 @@ class TerminologyAnalyzer(BaseAnalyzer):
             return
         min_source = int(self.option("min_source_length", 2))
         translation_lemmas = context.morph.lemmas(text)
+        translation_surfaces = _surface_words(text)
         for match in context.dictionaries.terminology_matches(
             record.original, record.identity.grup, record.identity.champ
         ):
@@ -60,7 +68,8 @@ class TerminologyAnalyzer(BaseAnalyzer):
             variants = entry.all_targets()
             matched_variant = None
             for variant in variants:
-                if _contains_sequence(translation_lemmas, self._sequences(entry, variant, context)):
+                translation_words = translation_lemmas if entry.match_forms else translation_surfaces
+                if _contains_sequence(translation_words, self._sequences(entry, variant, context)):
                     matched_variant = variant
                     break
             if matched_variant is not None:

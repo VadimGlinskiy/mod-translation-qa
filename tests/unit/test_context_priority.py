@@ -116,6 +116,33 @@ def test_duplicate_source_whitespace_and_case_do_not_create_two_terms() -> None:
     assert merged[0].priority == "user"
 
 
+def test_same_source_in_different_groups_is_preserved_as_contextual_homonym(profile) -> None:
+    from mod_translation_qa.dictionaries.manager import DictionaryManager
+
+    profile = profile.model_copy(deep=True)
+    profile.terminology.terms.append(
+        TerminologyEntry(source="Axe", target="Топор", origin="profile")
+    )
+    context = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Axe",
+                canonical="Секира",
+                groups=["INFO"],
+                origin="mod glossary",
+                priority="project",
+            )
+        ]
+    )
+
+    dictionaries = DictionaryManager(profile, context)
+    info = dictionaries.terminology_matches("Axe", grup="INFO", champ="NAME")
+    other = dictionaries.terminology_matches("Axe", grup="DIAL", champ="NAME")
+
+    assert [match.entry.target for match in info] == ["Секира"]
+    assert [match.entry.target for match in other] == ["Топор"]
+
+
 def test_chunk_glossary_is_recorded_as_micro_priority(tmp_path) -> None:
     xml_path = tmp_path / "mod.esp.xml"
     xml_path.write_text("<DocumentElement />", encoding="utf-8")

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from mod_translation_qa.core.exceptions import DictionaryError
+from mod_translation_qa.core.source_priority import PRIORITY_ORDER
 from mod_translation_qa.dictionaries.proper_names import ProperNameEntry
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
 from mod_translation_qa.profiles.base import Profile
@@ -44,13 +45,36 @@ class DictionaryManager:
             key=lambda t: (len(t.source), t.source),
             reverse=True,
         )
-        self._name_forms: dict[str, tuple[ProperNameEntry, str]] = {}
+        self._name_forms: dict[
+            str, list[tuple[ProperNameEntry | TerminologyEntry, str]]
+        ] = {}
+
+        def add_name_form(
+            word: str, entry: ProperNameEntry | TerminologyEntry, case: str
+        ) -> None:
+            if not word:
+                return
+            matches = self._name_forms.setdefault(word.casefold(), [])
+            item = (entry, case)
+            if item not in matches:
+                matches.append(item)
+
         for name in self.proper_names.names:
-            self._name_forms.setdefault(name.canonical.casefold(), (name, "nomn"))
+            add_name_form(name.canonical, name, "nomn")
             for case, form in name.forms.items():
-                self._name_forms.setdefault(form.casefold(), (name, case))
+                add_name_form(form, name, case)
             for variant in name.allowed_variants:
-                self._name_forms.setdefault(variant.casefold(), (name, "nomn"))
+                add_name_form(variant, name, "nomn")
+        for term in self._terms:
+            if term.groups or term.champs:
+                continue
+            if not (term.gender or term.animacy or term.indeclinable or term.forms):
+                continue
+            add_name_form(term.target, term, "nomn")
+            for case, form in term.forms.items():
+                add_name_form(form, term, case)
+            for variant in term.variants:
+                add_name_form(variant, term, "nomn")
         self._allowed_words: set[str] = {w.casefold() for w in self.exceptions.allowed_words}
         for name in self.proper_names.names:
             self._allowed_words.update(w.casefold() for w in name.all_forms())
@@ -71,34 +95,67 @@ class DictionaryManager:
         if not self._terms:
             return None
         alternatives = []
-        for i, term in enumerate(self._terms):
-            flags = 0 if term.case_sensitive else re.IGNORECASE
-            # Inline flags keep one combined pattern while respecting per-term case.
-            prefix = "" if term.case_sensitive else "(?i:"
-            suffix = "" if term.case_sensitive else ")"
-            alternatives.append(f"(?P<T{i}>{prefix}{_boundary(term.source)}{suffix})")
-        return re.compile("|".join(alternatives))
+        sources: dict[str, str] = {}
+        for term in self._terms:
+            sources.setdefault(" ".join(term.source.casefold().split()), term.source)
+        for i, source in enumerate(sources.values()):
+            alternatives.append(f"(?P<T{i}>{_boundary(source)})")
+        return re.compile("|".join(alternatives), re.IGNORECASE)
 
     def is_allowed_word(self, word: str) -> bool:
         return word.casefold() in self._allowed_words
 
-    def name_info(self, token: str) -> tuple[ProperNameEntry, str] | None:
-        return self._name_forms.get(token.casefold())
+    def name_info(
+        self, token: str
+    ) -> tuple[ProperNameEntry | TerminologyEntry, str] | None:
+        matches = self.name_infos(token)
+        return matches[0] if matches else None
+
+    def name_infos(
+        self, token: str
+    ) -> tuple[tuple[ProperNameEntry | TerminologyEntry, str], ...]:
+        return tuple(self._name_forms.get(token.casefold(), ()))
 
     def terminology_matches(self, text: str, grup: str = "", champ: str = "") -> list[TermMatch]:
         regex = self._term_regex
         if regex is None or not text:
             return []
         result: list[TermMatch] = []
+        sources = list(
+            dict.fromkeys(" ".join(term.source.casefold().split()) for term in self._terms)
+        )
         for match in regex.finditer(text):
             if match.lastgroup is None:
                 continue
             index = int(match.lastgroup[1:])
-            entry = self._terms[index]
-            if not entry.applies_to(grup, champ):
+            source_key = sources[index]
+            candidates = [
+                term
+                for term in self._terms
+                if " ".join(term.source.casefold().split()) == source_key
+                and term.applies_to(grup, champ)
+                and (
+                    not term.case_sensitive
+                    or " ".join(match.group(0).split()) == " ".join(term.source.split())
+                )
+                and not any(re.search(p, text, re.IGNORECASE) for p in term.exclude_patterns)
+            ]
+            if not candidates:
                 continue
-            if any(re.search(p, text, re.IGNORECASE) for p in entry.exclude_patterns):
-                continue
+            best_priority = min(
+                PRIORITY_ORDER.get(term.priority, len(PRIORITY_ORDER)) for term in candidates
+            )
+            candidates = [
+                term
+                for term in candidates
+                if PRIORITY_ORDER.get(term.priority, len(PRIORITY_ORDER)) == best_priority
+            ]
+            best_specificity = max(len(term.groups) + len(term.champs) for term in candidates)
+            entry = next(
+                term
+                for term in candidates
+                if len(term.groups) + len(term.champs) == best_specificity
+            )
             result.append(TermMatch(entry=entry, start=match.start(), end=match.end(), text=match.group(0)))
         return result
 

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from mod_translation_qa.core.source_priority import SourcePriority
 
@@ -12,6 +14,10 @@ class TerminologyEntry(BaseModel):
 
     source: str
     target: str
+    gender: Literal["masc", "femn", "neut", ""] = ""
+    animacy: Literal["anim", "inan", ""] = ""
+    indeclinable: bool = False
+    forms: dict[str, str] = Field(default_factory=dict)
     variants: list[str] = Field(default_factory=list)
     forbidden: list[str] = Field(default_factory=list)
     match_forms: bool = True
@@ -30,6 +36,22 @@ class TerminologyEntry(BaseModel):
         if not value:
             raise ValueError("terminology source/target must not be empty")
         return value
+
+    @model_validator(mode="after")
+    def _validate_forms(self) -> "TerminologyEntry":
+        cases = {"nomn", "gent", "datv", "accs", "ablt", "loct"}
+        unknown = set(self.forms) - cases
+        if unknown:
+            raise ValueError(f"unknown case keys for {self.target}: {sorted(unknown)}")
+        if self.forms and "nomn" not in self.forms:
+            self.forms["nomn"] = self.target
+        if self.indeclinable and self.forms:
+            self.forms = {case: self.target for case in self.forms}
+        return self
+
+    @property
+    def canonical(self) -> str:
+        return self.target
 
     @field_validator("exclude_patterns")
     @classmethod

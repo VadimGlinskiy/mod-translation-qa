@@ -20,10 +20,15 @@ def dictionary_entries_from_context(ctx: ProjectContext) -> list[TerminologyEntr
             TerminologyEntry(
                 source=item.source,
                 target=item.canonical,
+                gender=item.gender,
+                animacy=item.animacy,
+                indeclinable=item.indeclinable,
+                forms=item.forms,
                 variants=list(item.allowed_variants),
                 origin=item.origin,
                 priority=item.priority,
                 groups=item.groups,
+                champs=item.champs,
                 note=item.notes,
             )
         )
@@ -31,27 +36,27 @@ def dictionary_entries_from_context(ctx: ProjectContext) -> list[TerminologyEntr
 
 
 def merge_context(profile_terms: list[TerminologyEntry], ctx: ProjectContext) -> list[TerminologyEntry]:
-    """Merge duplicate terms using the explicit source-priority order."""
-    by_source = {_source_key(term.source): term for term in profile_terms}
+    """Merge terms by source and scope using the explicit priority order."""
+    by_key: dict[tuple[str, tuple[str, ...], tuple[str, ...], bool], TerminologyEntry] = {}
     added = 0
     replaced = 0
     ignored = 0
-    entries = sorted(
-        dictionary_entries_from_context(ctx),
-        key=lambda term: (_priority_rank(term.priority), term.origin, term.target.casefold()),
-    )
-    for entry in entries:
-        key = _source_key(entry.source)
-        current = by_source.get(key)
+
+    def insert(entry: TerminologyEntry, *, from_context: bool) -> None:
+        nonlocal added, replaced, ignored
+        key = _term_merge_key(entry)
+        current = by_key.get(key)
         if current is None:
-            by_source[key] = entry
-            added += 1
-            continue
+            by_key[key] = entry
+            if from_context:
+                added += 1
+            return
         current_rank = _priority_rank(current.priority)
         entry_rank = _priority_rank(entry.priority)
         if entry_rank < current_rank:
-            by_source[key] = entry
-            replaced += 1
+            by_key[key] = entry
+            if from_context:
+                replaced += 1
         elif entry_rank == current_rank and current.target.casefold() != entry.target.casefold():
             ctx.conflicts.append(
                 SourceConflict(
@@ -65,17 +70,48 @@ def merge_context(profile_terms: list[TerminologyEntry], ctx: ProjectContext) ->
                     priority_b=entry.priority,
                 )
             )
+            if from_context:
+                ignored += 1
+        elif entry_rank == current_rank:
+            variants = list(dict.fromkeys([*current.variants, *entry.variants]))
+            forbidden = list(dict.fromkeys([*current.forbidden, *entry.forbidden]))
+            by_key[key] = current.model_copy(update={"variants": variants, "forbidden": forbidden})
+            if from_context:
+                ignored += 1
+        elif from_context:
             ignored += 1
-        else:
-            ignored += 1
+
+    for term in profile_terms:
+        insert(term, from_context=False)
+    entries = sorted(
+        dictionary_entries_from_context(ctx),
+        key=lambda term: (_priority_rank(term.priority), term.origin, term.target.casefold()),
+    )
+    for entry in entries:
+        insert(entry, from_context=True)
     ctx.warnings.append(
         f"context glossary: {added} added, {replaced} higher-priority overrides, {ignored} ignored"
     )
-    return sorted(by_source.values(), key=lambda t: (len(t.source), t.source), reverse=True)
+    return sorted(
+        by_key.values(),
+        key=lambda t: (len(t.source), t.source, t.groups, t.champs),
+        reverse=True,
+    )
 
 
 def _source_key(value: str) -> str:
     return " ".join(value.casefold().split())
+
+
+def _term_merge_key(
+    term: TerminologyEntry,
+) -> tuple[str, tuple[str, ...], tuple[str, ...], bool]:
+    return (
+        _source_key(term.source),
+        tuple(sorted(group.casefold() for group in term.groups)),
+        tuple(sorted(champ.casefold() for champ in term.champs)),
+        term.case_sensitive,
+    )
 
 
 def _priority_rank(priority: SourcePriority | str) -> int:

@@ -75,6 +75,53 @@ def test_name_without_approved_paradigm_is_not_auto_inflected(profile) -> None:
     assert morph.inflect("Дуб", {"gent"}) is None
 
 
+def test_indeclinable_name_keeps_its_form(profile) -> None:
+    profile = profile.model_copy(deep=True)
+    profile.proper_names.names.append(
+        ProperNameEntry(canonical="Ксиратор", indeclinable=True)
+    )
+    morph = MorphEngine(DictionaryManager(profile))
+
+    assert morph.inflect("Ксиратор", {"gent"}) == "Ксиратор"
+
+
+def test_homonymous_names_keep_all_analyses_and_avoid_ambiguous_inflection(profile) -> None:
+    profile = profile.model_copy(deep=True)
+    profile.proper_names.names.extend(
+        [
+            ProperNameEntry(canonical="Лист", gender="masc", forms={"gent": "Листа"}),
+            ProperNameEntry(canonical="Лист", gender="femn", forms={"gent": "Листы"}),
+        ]
+    )
+    morph = MorphEngine(DictionaryManager(profile))
+
+    assert {info.gender for info in morph.parse("Лист")} == {"masc", "femn"}
+    assert morph.inflect("Лист", {"gent"}) is None
+
+
+def test_context_glossary_morphology_is_preserved(profile) -> None:
+    from mod_translation_qa.context.models import GlossaryEntry, ProjectContext
+
+    project_context = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Zab",
+                canonical="Ксират",
+                gender="femn",
+                animacy="inan",
+                forms={"gent": "Ксираты"},
+                origin="glossary.json",
+            )
+        ]
+    )
+    dictionaries = DictionaryManager(profile, project_context)
+    morph = MorphEngine(dictionaries)
+
+    assert morph.best("Ксират").gender == "femn"
+    assert morph.best("Ксираты").case == "gent"
+    assert morph.inflect("Ксират", {"gent"}) == "Ксираты"
+
+
 def test_low_confidence_preposition_analysis_is_not_reported() -> None:
     class LowConfidenceMorph:
         def parse(self, token: str):

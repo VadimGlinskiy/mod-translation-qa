@@ -24,11 +24,14 @@ class GlossaryEntry(BaseModel):
     category: str = ""
     gender: str = ""
     animacy: str = ""
+    indeclinable: bool = False
+    forms: dict[str, str] = Field(default_factory=dict)
     allowed_variants: list[str] = Field(default_factory=list)
     notes: str = ""
     origin: str = ""
     priority: SourcePriority = "project"
     groups: list[str] = Field(default_factory=list)
+    champs: list[str] = Field(default_factory=list)
 
 
 class PlotFact(BaseModel):

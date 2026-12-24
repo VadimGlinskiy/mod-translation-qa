@@ -53,21 +53,22 @@ class MorphEngine:
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        name = self.dictionaries.name_info(token)
-        if name is not None:
-            entry, case = name
-            info = MorphInfo(
-                word=token,
-                normal_form=entry.canonical.casefold(),
-                pos="NOUN",
-                case=case,
-                gender=entry.gender or None,
-                number="sing",
-                animacy=entry.animacy or None,
-                score=1.0,
-                source="profile:name",
+        names = self.dictionaries.name_infos(token)
+        if names:
+            result = tuple(
+                MorphInfo(
+                    word=token,
+                    normal_form=entry.canonical.casefold(),
+                    pos="NOUN",
+                    case=case,
+                    gender=entry.gender or None,
+                    number="sing",
+                    animacy=entry.animacy or None,
+                    score=1.0,
+                    source="profile:name",
+                )
+                for entry, case in names
             )
-            result = (info,)
         else:
             parsed = []
             for p in self._morph.parse(token):
@@ -92,6 +93,9 @@ class MorphEngine:
 
     def best(self, token: str) -> MorphInfo | None:
         infos = self.parse(token)
+        named = [info for info in infos if info.source == "profile:name"]
+        if named and len({info.normal_form for info in named}) > 1:
+            return None
         return infos[0] if infos else None
 
     def best_of_pos(self, token: str, pos: set[str]) -> MorphInfo | None:
@@ -101,15 +105,18 @@ class MorphEngine:
         return None
 
     def inflect(self, token: str, grammemes: set[str]) -> str | None:
-        name = self.dictionaries.name_info(token)
-        if name is not None:
-            entry, _case = name
-            if entry.indeclinable:
-                return token
+        names = self.dictionaries.name_infos(token)
+        if names:
             wanted_case = next((g for g in ("nomn", "gent", "datv", "accs", "ablt", "loct") if g in grammemes), None)
-            if wanted_case and wanted_case in entry.forms:
-                return restore_case(token, entry.forms[wanted_case])
-            return None
+            outputs = []
+            for entry, _case in names:
+                if entry.indeclinable:
+                    outputs.append(token)
+                elif wanted_case and wanted_case in entry.forms:
+                    outputs.append(restore_case(token, entry.forms[wanted_case]))
+                else:
+                    return None
+            return outputs[0] if outputs and len(set(outputs)) == 1 else None
         parsed = self._morph.parse(token)
         for p in parsed:
             try:
