@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 from mod_translation_qa.autofix.rollback import rollback_run
@@ -22,6 +23,24 @@ from mod_translation_qa.core.models import (
 )
 from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.parsers.eet_writer import EetWriter, TextEdit
+
+_POST_CHECK_ANALYZERS = {"technical", "morphology", "terminology"}
+
+
+def _blocking_signatures(issues, record_ids: set[str]) -> Counter[tuple[str, str, str, str, str]]:
+    return Counter(
+        (
+            issue.record_uid or issue.record_id,
+            issue.analyzer,
+            issue.rule_id,
+            issue.severity.value,
+            issue.original_fragment,
+        )
+        for issue in issues
+        if issue.record_id in record_ids
+        and issue.analyzer in _POST_CHECK_ANALYZERS
+        and issue.severity in {Severity.ERROR, Severity.CRITICAL}
+    )
 
 
 class AutoFixEngine:
@@ -162,23 +181,17 @@ class AutoFixEngine:
         if changed_ids:
             post = self.qa.check_file(
                 target,
-                analyzers={"technical", "morphology", "terminology"},
+                analyzers=_POST_CHECK_ANALYZERS,
                 record_ids=changed_ids,
                 progress=False,
             )
             result.post_check_status = post.status.value
-            before_errors = sum(
-                1
-                for issue in qa_result.issues
-                if issue.record_id in changed_ids and issue.severity in {Severity.ERROR, Severity.CRITICAL}
-            )
-            after_errors = sum(
-                1 for issue in post.issues if issue.severity in {Severity.ERROR, Severity.CRITICAL}
-            )
-            if after_errors > before_errors:
+            before_errors = _blocking_signatures(qa_result.issues, changed_ids)
+            after_errors = _blocking_signatures(post.issues, changed_ids)
+            if after_errors - before_errors:
                 rollback_run(qa_result.run_id, journal_dir)
                 result.status = "rolled_back"
-                result.messages.append("post-check found new errors; changes rolled back")
+                result.messages.append("post-check found new blocking errors; changes rolled back")
         return result
 
     def _load_records(self, path: Path, needed: set[int]) -> dict[int, EetRecord]:
