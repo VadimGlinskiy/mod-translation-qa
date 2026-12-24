@@ -114,6 +114,24 @@ modqa agent apply-patch "D:\path\to\mod.xml" --patch "patch.json" --profile morr
 
 Полная схема патча и порядок команд описаны в [docs/AGENT_API.md](docs/AGENT_API.md). Подтверждённые решения пользователя и источники для них записываются в [docs/QA_DECISIONS.md](docs/QA_DECISIONS.md). После изменения словаря проверяйте его командой `modqa dictionary validate --profile <game>`.
 
+## Сюжетный и AI-анализ
+
+Локальный `context_plot` использует только явные данные из `PLOT_SUMMARY.md`, глоссариев, профиля и `COMMENTAIRE`; каждое замечание указывает источники. Он сверяет пол говорящего с явными формами первого лица, конфликтующие метаданные, а также имя персонажа или фракцию, если в оригинале и переводе явно обнаружены разные известные сущности. Для контекста персонажа можно задать строку `- Ada | gender: female | faction: Mages Guild | role: healer` под разделом `## Персонажи`. Быстрый `semantic` анализ сравнивает длину, числа, предложения и признаки отрицания. Стилистические и смысловые находки остаются рекомендациями без AutoFix.
+
+AI Reviewer выключен по умолчанию и вызывается отдельно для одной записи, уже отмеченной локальными анализаторами. Например, для локального OpenAI-compatible сервера в PowerShell:
+
+```powershell
+$env:QA_AI_ENABLED = "1"
+$env:QA_AI_PROVIDER = "openai-compatible"
+$env:QA_AI_MODEL = "local-model"
+$env:QA_AI_BASE_URL = "http://127.0.0.1:1234/v1"
+modqa ai review "D:\path\to\mod.xml" --record-id "INFO:0001:dialogue:NAME:-1" --profile oblivion
+```
+
+Перед каждым незакэшированным запросом CLI показывает endpoint и точное тело запроса, затем ждёт подтверждения пользователя. Внешний HTTPS endpoint дополнительно требует `QA_AI_ALLOW_EXTERNAL=1` и ключ в переменной, указанной `QA_AI_API_KEY_ENV` (по умолчанию `QA_AI_API_KEY`); ключ передаётся отдельно в заголовке HTTP `Authorization`. В тело запроса входят одна запись и ограниченные локальные замечания/контекст; полный XML, путь и соседние записи не включаются. Для локального endpoint заголовок авторизации не добавляется. Результат проверяется по строгой JSON-схеме, сохраняется локально в SQLite-кэше и никогда не применяется автоматически.
+
+`sentence-transformers` не входит в 1.0: решение и критерии пересмотра описаны в [docs/STAGE9_ANALYSIS.md](docs/STAGE9_ANALYSIS.md).
+
 ## Документация
 
 - [docs/STAGE0_RESEARCH.md](docs/STAGE0_RESEARCH.md) — исследование и архитектурные решения.
@@ -122,4 +140,4 @@ modqa agent apply-patch "D:\path\to\mod.xml" --patch "patch.json" --profile morr
 
 ## Статус
 
-Движок поддерживает отдельный EET-адаптер для рабочих папок переводчиков Morrowind, Oblivion, Skyrim, Fallout 3, New Vegas и Fallout 4. Профиль выбирается параметром `--profile`: `morrowind`, `oblivion`, `skyrim`, `fallout3`, `vegas` или `fallout4`. AI Reviewer и модельная семантическая проверка остаются отдельным этапом. Качество анализаторов измеряется на тестовых корпусах; QA-отчёт требует ручной проверки вероятных замечаний.
+Движок поддерживает отдельный EET-адаптер для рабочих папок переводчиков Morrowind, Oblivion, Skyrim, Fallout 3, New Vegas и Fallout 4. Профиль выбирается параметром `--profile`: `morrowind`, `oblivion`, `skyrim`, `fallout3`, `vegas` или `fallout4`. AI Reviewer остаётся отдельной необязательной командой; модельный анализ не участвует в стандартном запуске QA. Качество анализаторов измеряется на тестовых корпусах; отчёт требует ручной проверки вероятных замечаний.

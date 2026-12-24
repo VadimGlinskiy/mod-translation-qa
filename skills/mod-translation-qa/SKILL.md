@@ -45,6 +45,8 @@ Use the installed `modqa` CLI as the QA engine. Do not copy analyzer rules into 
 
 7. Re-run `modqa agent summary` (and `modqa check` when a full report is needed) after accepted edits. Report what changed, what remains, and any analyzer that did not run.
 
+8. Use the AI Reviewer only when the user asks for a deeper review and an endpoint is configured. It accepts one record that the local analyzers flagged, prints the exact request and recipient, and asks the user before sending. A declined request sends no text. The response is a strict, evidence-labeled recommendation; it does not edit XML. Configure `QA_AI_ENABLED=1`, `QA_AI_PROVIDER=openai-compatible`, `QA_AI_MODEL` and `QA_AI_BASE_URL`. External endpoints also require `QA_AI_ALLOW_EXTERNAL=1` and the API key in the configured environment variable.
+
 ## Dictionaries and confirmed decisions
 
 - Add a confirmed source-to-target term to the selected profile's `terminology.yaml`. Put the actual source or user-approved reference in its `origin`; include applicable forms and field scope when needed.
