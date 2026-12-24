@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mod_translation_qa.analyzers.terminology import TerminologyAnalyzer
-from mod_translation_qa.context.models import ProjectContext, SourceConflict
+from mod_translation_qa.context.models import GlossaryEntry, ProjectContext, SourceConflict
 from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
 from mod_translation_qa.morphology.engine import MorphEngine
@@ -120,3 +120,45 @@ def test_context_conflict_is_a_separate_issue_with_both_sources(
     assert "glossary.json" in issues[0].message
     assert issues[0].evidence == ["GLOSSARY.md", "glossary.json"]
     assert issues[0].context["priority_a"] == issues[0].context["priority_b"] == "project"
+
+
+def test_real_equal_priority_glossary_conflict_reaches_terminology_report(
+    context, make_record
+) -> None:
+    profile = context.profile.model_copy(deep=True)
+    profile.terminology.terms.append(
+        TerminologyEntry(
+            source="Xirrath Sentinel",
+            target="Страж Ксиррата",
+            origin="profile glossary",
+            priority="project",
+        )
+    )
+    project = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Xirrath Sentinel",
+                canonical="Ксирратский страж",
+                origin="GLOSSARY.md",
+                priority="project",
+            )
+        ]
+    )
+    dictionaries = DictionaryManager(profile, project)
+    analyzer_context = replace(
+        context,
+        profile=profile,
+        dictionaries=dictionaries,
+        morph=MorphEngine(dictionaries),
+        project_context=project,
+    )
+    record = make_record("Xirrath Sentinel", "Страж Ксиррата")
+
+    issues = list(TerminologyAnalyzer().analyze(record, analyzer_context))
+    conflicts = [issue for issue in issues if issue.rule_id == "context_source_conflict"]
+
+    assert len(conflicts) == 1
+    assert set(conflicts[0].evidence) == {"GLOSSARY.md", "profile glossary"}
+    assert conflicts[0].context["value_a"] == "Страж Ксиррата"
+    assert conflicts[0].context["value_b"] == "Ксирратский страж"
+    assert not [issue for issue in issues if issue.rule_id == "missing_approved_term"]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
 from pathlib import Path
 
 from mod_translation_qa.analyzers.spelling import SpellingAnalyzer
@@ -112,6 +113,37 @@ def test_profile_exception_can_scope_to_hunspell_rule(profile) -> None:
 
     assert dictionaries.is_excepted("spelling", "hunspell_unknown_word", "Привет абырвалг", "абырвалг") is True
     assert dictionaries.is_excepted("spelling", "lt_spelling", "Привет абырвалг", "абырвалг") is False
+
+
+def test_scoped_profile_exception_suppresses_only_its_spelling_rule(
+    context, make_record, tmp_path
+) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.exceptions.entries = [
+        ExceptionEntry(pattern=r"абырвалг", scope="hunspell_unknown_word", note="Approved game term")
+    ]
+    context.dictionaries = DictionaryManager(context.profile)
+    context.services.hunspell = HunspellService(_write_dictionary(tmp_path))
+    context.services.language_tool = SimpleNamespace(
+        check=lambda _text: [
+            SimpleNamespace(
+                category="SPELLING",
+                rule_id="MORFOLOGIK_RULE_RU_RU",
+                message="Test spelling finding",
+                offset=16,
+                error_length=len("лажа"),
+                replacements=["абракадабра"],
+            )
+        ]
+    )
+    context.config.language_tool = True
+
+    issues = list(
+        SpellingAnalyzer().analyze(make_record("Hello.", "Привет абырвалг лажа."), context)
+    )
+
+    assert [issue.rule_id for issue in issues] == ["lt_spelling"]
+    assert issues[0].original_fragment == "лажа"
 
 
 def test_missing_hunspell_dictionary_is_unavailable_without_false_errors(tmp_path) -> None:
