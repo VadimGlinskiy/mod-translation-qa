@@ -249,7 +249,13 @@ class QAEngine:
             export_patch_path=export_patch_path,
         )
 
-    def get_record_context(self, xml_path: str | Path, record_id: str) -> dict:
+    def get_record_context(
+        self,
+        xml_path: str | Path,
+        record_id: str,
+        *,
+        record_ordinal: int | None = None,
+    ) -> dict:
         """Return a single record with original, translation, neighbors and glossary matches."""
         parser = EetParser(
             max_file_bytes=self.config.max_file_bytes,
@@ -261,7 +267,15 @@ class QAEngine:
         from mod_translation_qa.dictionaries.manager import DictionaryManager
 
         dictionaries = DictionaryManager(self.profile)
-        found = next((record for record in document.iter_records() if record.record_id == record_id), None)
+        found = next(
+            (
+                record
+                for record in document.iter_records()
+                if record.record_id == record_id
+                and (record_ordinal is None or record.ordinal == record_ordinal)
+            ),
+            None,
+        )
         if found is None:
             raise KeyError(f"Record not found: {record_id}")
         matches = [

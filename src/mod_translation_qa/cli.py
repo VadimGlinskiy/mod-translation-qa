@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Optional
@@ -7,6 +8,13 @@ from typing import Optional
 import typer
 
 from mod_translation_qa import __version__
+from mod_translation_qa.agent_api import (
+    AgentPatchError,
+    agent_issue_id,
+    apply_agent_patch,
+    issue_payload,
+    summary_payload,
+)
 from mod_translation_qa.autofix.rollback import rollback_run
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.engine import QAEngine
@@ -337,6 +345,115 @@ def db_show(
         typer.echo(
             f"[{row['severity']}] {row['record_id']} {row['analyzer']}/{row['rule_id']}: {row['message']}"
         )
+
+
+def _agent_error(message: str, *, status: str = "error", exit_code: int = 1) -> None:
+    typer.echo(
+        json.dumps(
+            {"schema_version": "1.0", "kind": "qa_agent_error", "status": status, "message": message},
+            ensure_ascii=False,
+        ),
+        err=True,
+    )
+    raise typer.Exit(exit_code)
+
+
+@agent_app.command("summary")
+def agent_summary(
+    file: Path = typer.Argument(
+        ..., exists=True, file_okay=True, dir_okay=True, help="EET/XML file or project directory"
+    ),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
+    limit: int = typer.Option(50, "--limit", min=1, max=500),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+    quiet: bool = typer.Option(True, "--quiet/--progress"),
+) -> None:
+    """Return a compact JSON summary with stable IDs for selected issues."""
+    try:
+        result = QAEngine(
+            profile,
+            _config(language_tool=language_tool),
+        ).check_project(
+            file,
+            analyzers=_selected(analyzers),
+            progress=not quiet,
+        )
+    except (QaError, ValueError) as exc:
+        _agent_error(str(exc))
+        return
+    typer.echo(json.dumps(summary_payload(result, limit=limit), ensure_ascii=False, indent=2))
+
+
+@agent_app.command("issue")
+def agent_issue(
+    file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="EET/XML file"),
+    issue_id: str = typer.Option(..., "--issue-id", "--id", help="Stable ID from `agent summary`"),
+    with_context: bool = typer.Option(False, "--with-context", help="Include record and neighbor context"),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
+    max_context_chars: int = typer.Option(8_000, "--max-context-chars", min=128, max=100_000),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+) -> None:
+    """Return one issue and, on request, bounded record context and a patch template."""
+    try:
+        engine = QAEngine(profile, _config(language_tool=language_tool))
+        result = engine.check_file(file, analyzers=_selected(analyzers), progress=False)
+    except (QaError, ValueError) as exc:
+        _agent_error(str(exc))
+        return
+    issue = next(
+        (item for item in result.issues if agent_issue_id(item, result.file_sha256) == issue_id),
+        None,
+    )
+    if issue is None:
+        _agent_error("issue ID is stale or does not belong to this XML; run `agent summary` again", status="not_found", exit_code=2)
+        return
+    context = None
+    if with_context:
+        try:
+            context = engine.get_record_context(
+                file,
+                issue.record_id,
+                record_ordinal=issue.record_ordinal,
+            )
+        except (QaError, KeyError, ValueError) as exc:
+            _agent_error(str(exc))
+            return
+    typer.echo(
+        json.dumps(
+            issue_payload(
+                issue,
+                file_sha256=result.file_sha256,
+                file_path=file,
+                record_context=context,
+                max_context_chars=max_context_chars,
+            ),
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+@agent_app.command("apply-patch")
+def agent_apply_patch(
+    file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="EET/XML file"),
+    patch: Path = typer.Option(..., "--patch", exists=True, file_okay=True, dir_okay=False),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    recheck: bool = typer.Option(False, "--recheck", help="Required: validate before writing and recheck after"),
+) -> None:
+    """Validate an agent patch, apply it with backup, and recheck changed records."""
+    if not recheck:
+        _agent_error("--recheck is required for agent patches", status="rejected", exit_code=2)
+        return
+    try:
+        result = apply_agent_patch(QAEngine(profile, _config(language_tool=False)), file, patch)
+    except (AgentPatchError, QaError, OSError, ValueError) as exc:
+        _agent_error(str(exc), status="rejected", exit_code=2)
+        return
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+    if result.get("status") != "applied":
+        raise typer.Exit(2)
 
 
 def main() -> None:

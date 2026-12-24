@@ -36,17 +36,31 @@ def mask_ranges(text: str, ranges: list[tuple[int, int]]) -> str:
     return "".join(chars)
 
 
-def mask_tags_and_placeholders(text: str, placeholder_patterns: list[str] | None = None) -> str:
+def mask_tags_and_placeholders(
+    text: str,
+    placeholder_patterns: list[str] | None = None,
+    *,
+    include_game_identifiers: bool = True,
+) -> str:
     ranges = [(m.start(), m.end()) for m in HTML_TAG_RE.finditer(text)]
-    placeholders = placeholder_regex(placeholder_patterns or [])
+    placeholders = placeholder_regex(
+        placeholder_patterns or [], include_game_identifiers=include_game_identifiers
+    )
     ranges += [(m.start(), m.end()) for m in placeholders.finditer(text)]
     ranges += [(m.start(), m.end()) for m in BRACKET_TOKEN_RE.finditer(text)]
     return mask_ranges(text, ranges)
 
 
-def protected_ranges(text: str, placeholder_patterns: list[str] | None = None) -> list[tuple[int, int]]:
+def protected_ranges(
+    text: str,
+    placeholder_patterns: list[str] | None = None,
+    *,
+    include_game_identifiers: bool = True,
+) -> list[tuple[int, int]]:
     ranges = [(m.start(), m.end()) for m in HTML_TAG_RE.finditer(text)]
-    placeholders = placeholder_regex(placeholder_patterns or [])
+    placeholders = placeholder_regex(
+        placeholder_patterns or [], include_game_identifiers=include_game_identifiers
+    )
     ranges += [(m.start(), m.end()) for m in placeholders.finditer(text)]
     ranges += [(m.start(), m.end()) for m in BRACKET_TOKEN_RE.finditer(text)]
     return sorted(ranges)

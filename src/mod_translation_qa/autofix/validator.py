@@ -41,17 +41,40 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
     if record.original.strip() and not proposal.after_text.strip():
         return False, "replacement would empty a non-empty translation"
 
-    protected = protected_ranges(record.translation)
+    field = f"{record.identity.grup}.{record.identity.champ}"
+    include_game_identifiers = field not in rules.ignore_identifier_tokens_fields
+    protected = protected_ranges(
+        record.translation,
+        rules.placeholder_patterns,
+        include_game_identifiers=include_game_identifiers,
+    )
     if any(
         proposal.fragment_start < end and start < proposal.fragment_end
         for start, end in protected
     ):
         return False, "replacement overlaps a tag or placeholder"
 
-    before_placeholders = placeholder_tokens(record.translation, rules.placeholder_patterns)
-    after_placeholders = placeholder_tokens(proposal.after_text, rules.placeholder_patterns)
-    original_placeholders = placeholder_tokens(record.original, rules.placeholder_patterns)
-    if before_placeholders != after_placeholders:
+    before_placeholders = placeholder_tokens(
+        record.translation,
+        rules.placeholder_patterns,
+        include_game_identifiers=include_game_identifiers,
+    )
+    after_placeholders = placeholder_tokens(
+        proposal.after_text,
+        rules.placeholder_patterns,
+        include_game_identifiers=include_game_identifiers,
+    )
+    original_placeholders = placeholder_tokens(
+        record.original,
+        rules.placeholder_patterns,
+        include_game_identifiers=include_game_identifiers,
+    )
+    repairs_missing_placeholders = (
+        proposal.rule_id == "agent_patch"
+        and before_placeholders != original_placeholders
+        and after_placeholders == original_placeholders
+    )
+    if before_placeholders != after_placeholders and not repairs_missing_placeholders:
         return False, "replacement changes placeholders"
     if original_placeholders and after_placeholders != original_placeholders:
         return False, "placeholders no longer match the original"
