@@ -10,7 +10,7 @@
   - `D:\Projects\ESP\morriwnd\01 Faction Integration\TR_Factions_97C50DB2.xml` — 199 316 байт, 416 записей.
   - `D:\Projects\ESP\morriwnd\02 Firemoth Remover\TR_Firemoth_remover_9CBF056A.xml` — 3 406 байт, 10 записей.
 - `D:\Projects\ESP\Dictionaries\ru_RU.aff` / `ru_RU.dic` (Hunspell, локально).
-- Окружение: Python 3.12.10 выбран для проекта (3.15 слишком новый для части NLP-зависимостей), Java 21 есть, LanguageTool 6.8 загружен и работает офлайн после первой загрузки.
+- Окружение и первая платформа: Windows 10/11 x64, CPython 3.12.x (локально проверено на 3.12.10). Java 21 есть; LanguageTool 6.8 работает офлайн после первой загрузки сервера. CI workflow в репозитории отсутствует.
 
 ## 2. Факты о реальном формате EET4 XML
 
