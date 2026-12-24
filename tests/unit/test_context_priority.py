@@ -97,6 +97,33 @@ def test_equal_priority_conflict_keeps_first_value_and_records_both_sources() ->
     assert conflict.priority_a == conflict.priority_b == "project"
 
 
+def test_equal_priority_same_term_keeps_forms_and_allowed_variants() -> None:
+    profile_term = TerminologyEntry(
+        source="Axe",
+        target="Топор",
+        forms={"gent": "Топора"},
+        origin="profile",
+        priority="project",
+    )
+    context = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Axe",
+                canonical="Топор",
+                forms={"datv": "Топору"},
+                allowed_variants=["Секира"],
+                origin="GLOSSARY.md",
+                priority="project",
+            )
+        ]
+    )
+
+    merged = merge_context([profile_term], context)
+
+    assert merged[0].forms == {"nomn": "Топор", "gent": "Топора", "datv": "Топору"}
+    assert merged[0].variants == ["Секира"]
+
+
 def test_duplicate_source_whitespace_and_case_do_not_create_two_terms() -> None:
     context = ProjectContext(
         glossary=[

@@ -75,7 +75,10 @@ def merge_context(profile_terms: list[TerminologyEntry], ctx: ProjectContext) ->
         elif entry_rank == current_rank:
             variants = list(dict.fromkeys([*current.variants, *entry.variants]))
             forbidden = list(dict.fromkeys([*current.forbidden, *entry.forbidden]))
-            by_key[key] = current.model_copy(update={"variants": variants, "forbidden": forbidden})
+            forms = {**entry.forms, **current.forms}
+            by_key[key] = current.model_copy(
+                update={"variants": variants, "forbidden": forbidden, "forms": forms}
+            )
             if from_context:
                 ignored += 1
         elif from_context:

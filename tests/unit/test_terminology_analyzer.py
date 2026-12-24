@@ -56,6 +56,26 @@ def test_match_forms_true_accepts_inflected_approved_term(context, profile, make
     assert list(TerminologyAnalyzer().analyze(record, analyzer_context)) == []
 
 
+def test_contextual_explicit_form_and_allowed_variant_are_accepted(context, profile, make_record) -> None:
+    analyzer_context = _context_for_terms(
+        context,
+        profile,
+        [
+            TerminologyEntry(
+                source="Golden Helm",
+                target="Ксирлор",
+                forms={"gent": "Ксирлора"},
+                variants=["Старый Ксирлор"],
+                groups=["INFO"],
+            )
+        ],
+    )
+
+    for translation in ("Нет Ксирлора", "Старый Ксирлор"):
+        record = make_record("Golden Helm", translation, grup="INFO")
+        assert list(TerminologyAnalyzer().analyze(record, analyzer_context)) == []
+
+
 def test_same_source_terms_are_selected_by_record_scope(profile) -> None:
     profile = profile.model_copy(deep=True)
     profile.terminology.terms.extend(

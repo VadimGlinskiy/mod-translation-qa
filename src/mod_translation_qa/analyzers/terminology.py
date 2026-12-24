@@ -69,7 +69,9 @@ class TerminologyAnalyzer(BaseAnalyzer):
             matched_variant = None
             for variant in variants:
                 translation_words = translation_lemmas if entry.match_forms else translation_surfaces
-                if _contains_sequence(translation_words, self._sequences(entry, variant, context)):
+                if _contains_sequence(translation_words, self._sequences(entry, variant, context)) or _contains_sequence(
+                    translation_surfaces, _surface_words(variant)
+                ):
                     matched_variant = variant
                     break
             if matched_variant is not None:

@@ -71,7 +71,7 @@ class TerminologyEntry(BaseModel):
         return True
 
     def all_targets(self) -> list[str]:
-        return [self.target, *self.variants]
+        return list(dict.fromkeys([self.target, *self.forms.values(), *self.variants]))
 
 
 class TerminologyData(BaseModel):
