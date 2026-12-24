@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DocumentElement>
+  <ESP>
+    <GRUP>TES3</GRUP>
+    <ID>00000000</ID>
+    <EDID />
+    <CHAMP>CNAM</CHAMP>
+    <ORIGINAL>DEFAULT</ORIGINAL>
+    <TRADUIT />
+    <PERSO />
+    <INDEX>1</INDEX>
+    <STATUS>-1</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1001</ID>
+    <EDID>agree_bad</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>I'll be right behind you.</ORIGINAL>
+    <TRADUIT>Я буду за твой спиной.</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE>NPC : Test Man | Sex : Male</COMMENTAIRE>
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>BOOK</GRUP>
+    <ID>1002</ID>
+    <EDID>book_ok</EDID>
+    <CHAMP>TEXT</CHAMP>
+    <ORIGINAL>&lt;DIV ALIGN="LEFT"&gt;Hello %PCName&lt;BR&gt;world&lt;/DIV&gt;</ORIGINAL>
+    <TRADUIT>&lt;DIV ALIGN="LEFT"&gt;Привет %PCName&lt;BR&gt;мир&lt;/DIV&gt;</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>BOOK</GRUP>
+    <ID>1003</ID>
+    <EDID>book_placeholder_lost</EDID>
+    <CHAMP>TEXT</CHAMP>
+    <ORIGINAL>&lt;BR&gt;Hello %PCName, you have %d gold.&lt;BR&gt;</ORIGINAL>
+    <TRADUIT>&lt;BR&gt;Привет, у тебя %d золота.&lt;BR&gt;</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1004</ID>
+    <EDID>forbidden_glyph</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>He said: hello.</ORIGINAL>
+    <TRADUIT>Он сказал: «Привет» — и ушёл…</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1005</ID>
+    <EDID>space_before_punct</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Stop!</ORIGINAL>
+    <TRADUIT>Стой !</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>SCPT</GRUP>
+    <ID>1006</ID>
+    <EDID>test_script</EDID>
+    <CHAMP>SCTX</CHAMP>
+    <ORIGINAL>Begin test
+MessageBox "Hello %s"
+End test</ORIGINAL>
+    <TRADUIT>Begin test
+MessageBox "Привет %s"
+End test</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1007</ID>
+    <EDID>terminology_missing</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>The Tribunal is here.</ORIGINAL>
+    <TRADUIT>Здесь храм.</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1008</ID>
+    <EDID>empty_translation</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>This is not translated.</ORIGINAL>
+    <TRADUIT />
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1009</ID>
+    <EDID>bad_charset</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Smile.</ORIGINAL>
+    <TRADUIT>Улыбка 😀</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>1010</ID>
+    <EDID>entity_roundtrip</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Rock &amp; Roll</ORIGINAL>
+    <TRADUIT>Рок &amp; Ролл</TRADUIT>
+    <PERSO />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <IDSTEXTE>-1</IDSTEXTE>
+    <COMMENTAIRE />
+    <ICON>-1</ICON>
+  </ESP>
+</DocumentElement>

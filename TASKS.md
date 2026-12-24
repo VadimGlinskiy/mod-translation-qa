@@ -12,7 +12,7 @@
 - [x] Согласовать зависимости MVP с research-решениями: стандартные ElementTree и sqlite3, LanguageTool по умолчанию с локальным кэшированным сервером, пользовательский Hunspell-словарь; отложить Natasha и sentence-transformers.
 - [x] Зафиксировать Windows 10/11 x64 и CPython 3.12.x; сверить `pyproject.toml` и README, отметить отсутствие CI workflow.
 - [x] Добавить `docs/DEVELOPMENT.md` и `docs/GAME_PROFILES.md` с инструкциями разработки, проверок и добавления игры.
-- [ ] Разложить тесты по unit, integration, adapters, autofix и regression. Сейчас в `tests` есть только `conftest.py` и одна XML-фикстура.
+- [x] Создать каталоги `tests/unit`, `tests/integration`, `tests/adapters`, `tests/autofix` и `tests/regression`, описать их назначение и сохранить общие фикстуры в корне `tests`.
 - [ ] Зафиксировать воспроизводимую установку dev-зависимостей и lock-файл, если выбранный менеджер пакетов его поддерживает.
 
 **Готово, когда** имена CLI, состав версии 1.0, зависимости и порядок этапов согласованы между ТЗ, README и настройкой пакета.

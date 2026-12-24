@@ -39,7 +39,7 @@ where = ["src"]
 mod_translation_qa = ["profiles/**/*.yaml", "storage/migrations/*.sql"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration", "tests/adapters", "tests/autofix", "tests/regression"]
 addopts = "-q"
 markers = [
     "real_corpus: slow regression test against a real EET file (set QA_REAL_EET)",

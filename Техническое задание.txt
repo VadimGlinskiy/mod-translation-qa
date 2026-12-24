@@ -146,16 +146,14 @@ mod-translation-qa/
 │           └── troubleshooting.md
 │
 ├── tests/
+│   ├── conftest.py
+│   ├── fixtures/
 │   ├── unit/
 │   ├── integration/
-│   ├── morphology/
-│   ├── analyzers/
 │   ├── adapters/
 │   ├── autofix/
-│   ├── regression/
-│   └── fixtures/
-│
-└── docs/
+│   └── regression/
+│└── docs/
     ├── ARCHITECTURE.md
     ├── API.md
     ├── CONFIGURATION.md
