@@ -134,15 +134,11 @@ class QAEngine:
         )
         document = parser.open(xml_path)
         neighbors = RecordNeighbors()
+        neighbors.index(document.iter_records())
         from mod_translation_qa.dictionaries.manager import DictionaryManager
 
         dictionaries = DictionaryManager(self.profile)
-        found = None
-        for record in document.iter_records():
-            neighbors.observe(record)
-            if record.record_id == record_id:
-                found = record
-                break
+        found = next((record for record in document.iter_records() if record.record_id == record_id), None)
         if found is None:
             raise KeyError(f"Record not found: {record_id}")
         matches = [
@@ -151,6 +147,7 @@ class QAEngine:
                 found.original, found.identity.grup, found.identity.champ
             )
         ]
+        neighbor_context = neighbors.enrich_issue_context(found, {})
         return {
             "name": "QA-AGENT-RECORD",
             "locator": found.identity.locator(),
@@ -162,7 +159,10 @@ class QAEngine:
             "comment": found.comment,
             "speaker": speaker_of(found),
             "quest": quest_of(found),
-            "previous": neighbors.enrich_issue_context(found, {}).get("previous"),
+            "previous": neighbor_context.get("previous"),
+            "next": neighbors.next_of(found),
+            "same_group": neighbor_context.get("same_group", False),
+            "context_order_reliable": neighbor_context.get("context_order_reliable", False),
             "glossary_matches": matches,
         }
 

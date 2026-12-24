@@ -81,10 +81,10 @@ class Pipeline:
                 if first_document is None:
                     first_document = document
                 neighbors = RecordNeighbors()
+                neighbors.index(document.iter_records())
                 for record in document.iter_records():
                     stats.records_seen += 1
                     record.kind = self.profile.classify(record)
-                    neighbors.observe(record)
                     if not self.record_filter.accepts(record):
                         continue
                     stats.records_checked += 1
