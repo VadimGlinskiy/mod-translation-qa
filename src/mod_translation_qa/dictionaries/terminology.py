@@ -4,6 +4,8 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from mod_translation_qa.core.source_priority import SourcePriority
+
 
 class TerminologyEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -18,6 +20,7 @@ class TerminologyEntry(BaseModel):
     champs: list[str] = Field(default_factory=list)
     exclude_patterns: list[str] = Field(default_factory=list)
     origin: str = "profile"
+    priority: SourcePriority = "profile"
     note: str = ""
 
     @field_validator("source", "target")

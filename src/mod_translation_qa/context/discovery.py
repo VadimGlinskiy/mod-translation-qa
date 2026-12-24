@@ -164,7 +164,7 @@ class ContextDiscovery:
             elif kind == "master_glossary":
                 ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="project"))
             elif kind == "micro_glossary":
-                ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="project"))
+                ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="micro"))
             elif kind == "plot_summary":
                 terms, facts, style = parse_plot_summary(path, origin=origin)
                 ctx.glossary.extend(terms)
@@ -202,6 +202,8 @@ class ContextDiscovery:
                         value_b=entry.canonical,
                         origin_b=entry.origin,
                         message=f"Контекстные источники расходятся для «{entry.source}»",
+                        priority_a=winner.priority,
+                        priority_b=entry.priority,
                     )
                 )
         ctx.glossary = resolved

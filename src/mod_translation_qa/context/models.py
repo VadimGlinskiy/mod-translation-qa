@@ -2,21 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SourcePriority = Literal["user", "canon", "project", "plot", "profile", "ai", "heuristic"]
-
-PRIORITY_ORDER: dict[str, int] = {
-    "user": 0,
-    "canon": 1,
-    "project": 2,
-    "plot": 3,
-    "profile": 4,
-    "ai": 5,
-    "heuristic": 6,
-}
+from mod_translation_qa.core.source_priority import PRIORITY_ORDER, SourcePriority
 
 
 class ContextFile(BaseModel):
@@ -38,7 +27,7 @@ class GlossaryEntry(BaseModel):
     allowed_variants: list[str] = Field(default_factory=list)
     notes: str = ""
     origin: str = ""
-    priority: str = "project"
+    priority: SourcePriority = "project"
     groups: list[str] = Field(default_factory=list)
 
 
@@ -56,6 +45,8 @@ class SourceConflict(BaseModel):
     value_b: str
     origin_b: str
     message: str
+    priority_a: SourcePriority = "profile"
+    priority_b: SourcePriority = "profile"
 
 
 class ProjectContext(BaseModel):

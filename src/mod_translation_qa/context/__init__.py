@@ -6,6 +6,8 @@ from mod_translation_qa.context.models import (
     PRIORITY_ORDER,
     GlossaryEntry,
     ProjectContext,
+    SourceConflict,
+    SourcePriority,
 )
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
 
@@ -19,7 +21,8 @@ def dictionary_entries_from_context(ctx: ProjectContext) -> list[TerminologyEntr
                 source=item.source,
                 target=item.canonical,
                 variants=list(item.allowed_variants),
-                origin=f"{item.origin} ({item.priority})",
+                origin=item.origin,
+                priority=item.priority,
                 groups=item.groups,
                 note=item.notes,
             )
@@ -28,22 +31,55 @@ def dictionary_entries_from_context(ctx: ProjectContext) -> list[TerminologyEntr
 
 
 def merge_context(profile_terms: list[TerminologyEntry], ctx: ProjectContext) -> list[TerminologyEntry]:
-    """Higher-priority context entries replace profile entries with the same source."""
-    by_source = {t.source.casefold(): t for t in profile_terms}
+    """Merge duplicate terms using the explicit source-priority order."""
+    by_source = {_source_key(term.source): term for term in profile_terms}
     added = 0
     replaced = 0
-    for entry in dictionary_entries_from_context(ctx):
-        key = entry.source.casefold()
-        if key in by_source:
-            old_origin = by_source[key].origin
-            if old_origin != entry.origin:
-                by_source[key] = entry
-                replaced += 1
-        else:
+    ignored = 0
+    entries = sorted(
+        dictionary_entries_from_context(ctx),
+        key=lambda term: (_priority_rank(term.priority), term.origin, term.target.casefold()),
+    )
+    for entry in entries:
+        key = _source_key(entry.source)
+        current = by_source.get(key)
+        if current is None:
             by_source[key] = entry
             added += 1
-    ctx.warnings.append(f"context glossary: {added} added, {replaced} override profile entries")
+            continue
+        current_rank = _priority_rank(current.priority)
+        entry_rank = _priority_rank(entry.priority)
+        if entry_rank < current_rank:
+            by_source[key] = entry
+            replaced += 1
+        elif entry_rank == current_rank and current.target.casefold() != entry.target.casefold():
+            ctx.conflicts.append(
+                SourceConflict(
+                    source=entry.source,
+                    value_a=current.target,
+                    origin_a=current.origin,
+                    value_b=entry.target,
+                    origin_b=entry.origin,
+                    message=f"Источники одного приоритета расходятся для «{entry.source}»",
+                    priority_a=current.priority,
+                    priority_b=entry.priority,
+                )
+            )
+            ignored += 1
+        else:
+            ignored += 1
+    ctx.warnings.append(
+        f"context glossary: {added} added, {replaced} higher-priority overrides, {ignored} ignored"
+    )
     return sorted(by_source.values(), key=lambda t: (len(t.source), t.source), reverse=True)
+
+
+def _source_key(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def _priority_rank(priority: SourcePriority | str) -> int:
+    return PRIORITY_ORDER.get(priority, len(PRIORITY_ORDER))
 
 
 def discover(xml_path, context_dirs=None) -> ProjectContext:
@@ -55,6 +91,8 @@ __all__ = [
     "ContextDiscovery",
     "GlossaryEntry",
     "ProjectContext",
+    "SourceConflict",
+    "SourcePriority",
     "dictionary_entries_from_context",
     "discover",
     "merge_context",

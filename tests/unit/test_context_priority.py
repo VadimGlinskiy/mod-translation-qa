@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import pytest
+
+from mod_translation_qa.context import ContextDiscovery, PRIORITY_ORDER, ProjectContext, merge_context
+from mod_translation_qa.context.models import GlossaryEntry
+from mod_translation_qa.dictionaries.terminology import TerminologyEntry
+
+
+def _term(priority: str, target: str) -> TerminologyEntry:
+    return TerminologyEntry(
+        source="Ashlander",
+        target=target,
+        origin=f"{priority} source",
+        priority=priority,
+    )
+
+
+def _context(priority: str, target: str) -> ProjectContext:
+    return ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Ashlander",
+                canonical=target,
+                origin=f"{priority} source",
+                priority=priority,
+            )
+        ]
+    )
+
+
+def test_source_priority_order_is_explicit() -> None:
+    priorities = ["user", "canon", "project", "micro", "plot", "profile", "bdd", "tm"]
+
+    assert [PRIORITY_ORDER[name] for name in priorities] == sorted(
+        PRIORITY_ORDER[name] for name in priorities
+    )
+
+
+@pytest.mark.parametrize(
+    ("higher", "lower"),
+    [
+        ("user", "canon"),
+        ("canon", "project"),
+        ("project", "micro"),
+        ("micro", "plot"),
+        ("plot", "profile"),
+        ("profile", "bdd"),
+        ("bdd", "tm"),
+        ("tm", "heuristic"),
+    ],
+)
+def test_higher_priority_context_wins_over_lower_priority_source(higher, lower) -> None:
+    context = _context(higher, "Данмер")
+
+    merged = merge_context([_term(lower, "Тёмный эльф")], context)
+
+    assert len(merged) == 1
+    assert merged[0].target == "Данмер"
+    assert merged[0].priority == higher
+
+
+@pytest.mark.parametrize(
+    ("lower", "higher"),
+    [
+        ("canon", "user"),
+        ("project", "canon"),
+        ("micro", "project"),
+        ("plot", "micro"),
+        ("profile", "plot"),
+        ("bdd", "profile"),
+        ("tm", "bdd"),
+        ("heuristic", "tm"),
+    ],
+)
+def test_lower_priority_context_cannot_override_higher_priority_profile_term(lower, higher) -> None:
+    context = _context(lower, "Данмер")
+
+    merged = merge_context([_term(higher, "Тёмный эльф")], context)
+
+    assert len(merged) == 1
+    assert merged[0].target == "Тёмный эльф"
+    assert merged[0].priority == higher
+
+
+def test_equal_priority_conflict_keeps_first_value_and_records_both_sources() -> None:
+    context = _context("project", "Данмер")
+    profile_term = _term("project", "Тёмный эльф").model_copy(update={"origin": "mod glossary"})
+
+    merged = merge_context([profile_term], context)
+
+    assert merged[0].target == "Тёмный эльф"
+    assert len(context.conflicts) == 1
+    conflict = context.conflicts[0]
+    assert conflict.origin_a == "mod glossary"
+    assert conflict.origin_b == "project source"
+    assert conflict.priority_a == conflict.priority_b == "project"
+
+
+def test_duplicate_source_whitespace_and_case_do_not_create_two_terms() -> None:
+    context = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="ashlander",
+                canonical="Данмер",
+                origin="user decision",
+                priority="user",
+            )
+        ]
+    )
+
+    merged = merge_context([TerminologyEntry(source=" Ashlander ", target="Тёмный эльф")], context)
+
+    assert len(merged) == 1
+    assert merged[0].target == "Данмер"
+    assert merged[0].priority == "user"
+
+
+def test_chunk_glossary_is_recorded_as_micro_priority(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    chunks = tmp_path / "chunks"
+    chunks.mkdir()
+    (chunks / "area_glossary.md").write_text(
+        "# Mod - Area terms\n\n- Ashlander -> Данмер\n",
+        encoding="utf-8",
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert len(context.glossary) == 1
+    assert context.glossary[0].priority == "micro"
