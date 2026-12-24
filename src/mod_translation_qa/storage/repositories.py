@@ -5,14 +5,14 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mod_translation_qa.core.models import QaRunResult
+from mod_translation_qa.core.models import Issue, QaRunResult
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class QaRepository:
+class _ProjectRepository:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
 
@@ -26,6 +26,117 @@ class QaRepository:
         )
         return int(cur.lastrowid)
 
+
+class RecordCacheRepository:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+
+    def get_issues(
+        self,
+        *,
+        project_id: int,
+        file_path: str,
+        record_uid: str,
+        record_id: str,
+        content_hash: str,
+        engine_version: str,
+        profile_id: str,
+        profile_version: str,
+        glossary_hash: str,
+        analyzer_set_hash: str,
+    ) -> list[Issue] | None:
+        row = self.conn.execute(
+            """
+            SELECT record_id, content_hash, engine_version, profile_id, profile_version,
+                   glossary_hash, analyzer_set_hash, issues_json
+            FROM record_cache
+            WHERE project_id = ? AND file_path = ? AND record_uid = ?
+            """,
+            (project_id, file_path, record_uid),
+        ).fetchone()
+        if row is None:
+            return None
+        expected = (
+            record_id,
+            content_hash,
+            engine_version,
+            profile_id,
+            profile_version,
+            glossary_hash,
+            analyzer_set_hash,
+        )
+        actual = tuple(
+            row[key]
+            for key in (
+                "record_id",
+                "content_hash",
+                "engine_version",
+                "profile_id",
+                "profile_version",
+                "glossary_hash",
+                "analyzer_set_hash",
+            )
+        )
+        if actual != expected:
+            return None
+        try:
+            payload = json.loads(row["issues_json"])
+            return [Issue.model_validate(item) for item in payload]
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return None
+
+    def save_issues(
+        self,
+        *,
+        project_id: int,
+        file_path: str,
+        record_uid: str,
+        record_id: str,
+        content_hash: str,
+        engine_version: str,
+        profile_id: str,
+        profile_version: str,
+        glossary_hash: str,
+        analyzer_set_hash: str,
+        issues: list[Issue],
+    ) -> None:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO record_cache(
+                    project_id, file_path, record_uid, record_id, content_hash,
+                    engine_version, profile_id, profile_version, glossary_hash,
+                    analyzer_set_hash, issues_json, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(project_id, file_path, record_uid) DO UPDATE SET
+                    record_id=excluded.record_id,
+                    content_hash=excluded.content_hash,
+                    engine_version=excluded.engine_version,
+                    profile_id=excluded.profile_id,
+                    profile_version=excluded.profile_version,
+                    glossary_hash=excluded.glossary_hash,
+                    analyzer_set_hash=excluded.analyzer_set_hash,
+                    issues_json=excluded.issues_json,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    project_id,
+                    file_path,
+                    record_uid,
+                    record_id,
+                    content_hash,
+                    engine_version,
+                    profile_id,
+                    profile_version,
+                    glossary_hash,
+                    analyzer_set_hash,
+                    json.dumps([issue.model_dump(mode="json") for issue in issues], ensure_ascii=False),
+                    _now(),
+                ),
+            )
+
+
+class QaRepository(_ProjectRepository):
     def save_run(self, result: QaRunResult, *, project_name: str = "default", project_path: str | None = None) -> str:
         with self.conn:
             project_id = self.ensure_project(project_name, project_path)
