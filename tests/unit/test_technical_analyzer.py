@@ -70,6 +70,15 @@ def test_builtin_placeholders_work_without_profile_patterns() -> None:
     ]
 
 
+def test_service_variables_and_game_ids_are_checked_as_preserved_tokens(context, make_record) -> None:
+    original = "Hello {{player}} @NPCName@ %PCName% ${target} NPC_001 0xDEADBEEF"
+    translated = "Привет {{player}} @NPCName@ %PCName% ${target} NPC_001"
+    issues = _placeholder_issues(make_record(original, translated), context)
+
+    assert len(issues) == 1
+    assert issues[0].context["missing"] == {"0xDEADBEEF": 1}
+
+
 def test_placeholder_types_must_match(context, make_record) -> None:
     record = make_record("Use %s.", "Use %d.")
 

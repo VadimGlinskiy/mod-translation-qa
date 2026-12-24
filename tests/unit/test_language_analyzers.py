@@ -6,6 +6,8 @@ from mod_translation_qa.profiles.base import AnalyzerConfig
 from mod_translation_qa.analyzers.grammar import GrammarAnalyzer
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
 from mod_translation_qa.analyzers.spelling import SpellingAnalyzer
+from mod_translation_qa.dictionaries.exceptions import ExceptionEntry
+from mod_translation_qa.dictionaries.manager import DictionaryManager
 
 
 class CapturingLanguageTool:
@@ -131,6 +133,87 @@ def test_spelling_analyzer_accepts_a_correct_russian_phrase(context, make_record
     issues = list(analyzer.analyze(make_record("Hello.", "Привет, как дела?"), context))
 
     assert issues == []
+
+
+def test_spelling_ignores_multitoken_game_names_from_merged_dictionaries(
+    context, make_record
+) -> None:
+    text = "Сота Сил пришёл домой."
+    start = text.index("Сота Сил")
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="TYPOS",
+                rule_id="MORFOLOGIK_RULE_RU_RU",
+                message="Неизвестное слово",
+                offset=start,
+                error_length=len("Сота Сил"),
+                replacements=[],
+            )
+        ]
+    )
+    analyzer = SpellingAnalyzer(AnalyzerConfig(options={"use_hunspell": False}))
+
+    assert list(analyzer.analyze(make_record("Sotha Sil", text), context)) == []
+
+
+def test_grammar_analyzer_ignores_known_game_name_only_match(context, make_record) -> None:
+    text = "Неревар"
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="GRAMMAR",
+                rule_id="TestNameRule",
+                message="Проверьте имя",
+                offset=0,
+                error_length=len(text),
+                replacements=["Неревар"],
+            )
+        ]
+    )
+
+    assert list(GrammarAnalyzer().analyze(make_record("Nerevar", text), context)) == []
+
+
+def test_grammar_analyzer_ignores_game_id_match(context, make_record) -> None:
+    text = "NPC_001"
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="GRAMMAR",
+                rule_id="TestIdRule",
+                message="Проверьте ID",
+                offset=0,
+                error_length=len(text),
+                replacements=[],
+            )
+        ]
+    )
+
+    assert list(GrammarAnalyzer().analyze(make_record("NPC_001", text), context)) == []
+
+
+def test_grammar_analyzer_applies_scoped_profile_exceptions(context, make_record) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.exceptions.entries = [
+        ExceptionEntry(pattern=r"особое имя", scope="grammar", note="Game term")
+    ]
+    context.dictionaries = DictionaryManager(context.profile)
+    text = "особое имя"
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="GRAMMAR",
+                rule_id="TestRule",
+                message="Test",
+                offset=0,
+                error_length=len(text),
+                replacements=[],
+            )
+        ]
+    )
+
+    assert list(GrammarAnalyzer().analyze(make_record("Name", text), context)) == []
 
 
 def test_morphology_does_not_join_words_across_profile_variable(context, make_record) -> None:

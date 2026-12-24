@@ -26,3 +26,13 @@ def test_profile_placeholder_patterns_are_masked_and_protected() -> None:
 
     assert masked[start:end] == " " * (end - start)
     assert (start, end) in protected_ranges(text, [pattern])
+
+
+def test_common_service_variables_and_game_ids_are_protected() -> None:
+    text = "{{player}} @NPCName@ %PCName% ${target} $actor NPC_001 Fallout3 0xDEADBEEF"
+
+    masked = mask_tags_and_placeholders(text)
+    ranges = protected_ranges(text)
+
+    assert masked == " " * len(text)
+    assert len(ranges) == 8

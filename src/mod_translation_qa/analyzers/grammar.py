@@ -47,8 +47,13 @@ class GrammarAnalyzer(BaseAnalyzer):
             )
             if key in seen or overlaps_protected or in_ranges(start, protected):
                 continue
-            seen.add(key)
             fragment = text[start:end]
+            if context.dictionaries.is_excepted("grammar", rule_id, text, fragment):
+                continue
+            known_fragment = fragment.strip(" \t\r\n.,!?;:()[]{}«»\"'“”")
+            if context.dictionaries.is_allowed_word(known_fragment):
+                continue
+            seen.add(key)
             replacements = list(getattr(match, "replacements", []) or [])
             is_grammar = category in _GRAMMAR_CATEGORIES
             yield make_issue(

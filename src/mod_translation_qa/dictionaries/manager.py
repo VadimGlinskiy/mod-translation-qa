@@ -76,13 +76,24 @@ class DictionaryManager:
             for variant in term.variants:
                 add_name_form(variant, term, "nomn")
         self._allowed_words: set[str] = {w.casefold() for w in self.exceptions.allowed_words}
+
+        def add_allowed_text(value: str) -> None:
+            if not value:
+                return
+            self._allowed_words.add(value.casefold())
+            for token in _WORD_SPLIT.split(value):
+                if token:
+                    self._allowed_words.add(token.casefold())
+                    self._allowed_words.update(
+                        part.casefold() for part in re.split(r"[-'’]+", token) if part
+                    )
+
         for name in self.proper_names.names:
-            self._allowed_words.update(w.casefold() for w in name.all_forms())
-        for term in self.terminology.terms:
+            for form in name.all_forms():
+                add_allowed_text(form)
+        for term in self._terms:
             for target in term.all_targets():
-                self._allowed_words.update(
-                    token.casefold() for token in _WORD_SPLIT.split(target) if len(token) > 2
-                )
+                add_allowed_text(target)
         self._exception_regexes: list[tuple[str, re.Pattern[str], str]] = []
         for entry in self.exceptions.entries:
             try:

@@ -7,6 +7,7 @@ from mod_translation_qa.core.models import Severity
 from mod_translation_qa.core.services import HunspellService
 from mod_translation_qa.dictionaries.exceptions import ExceptionEntry
 from mod_translation_qa.dictionaries.manager import DictionaryManager
+from mod_translation_qa.context.models import GlossaryEntry, ProjectContext
 
 
 def _write_dictionary(tmp_path: Path) -> Path:
@@ -46,6 +47,29 @@ def test_profile_allowed_word_is_ignored_by_hunspell(context, make_record, tmp_p
     context.dictionaries = DictionaryManager(context.profile)
     context.services.hunspell = HunspellService(_write_dictionary(tmp_path))
     record = make_record("Hello.", "Привет абырвалг.")
+
+    issues = [
+        issue
+        for issue in SpellingAnalyzer().analyze(record, context)
+        if issue.rule_id == "hunspell_unknown_word"
+    ]
+
+    assert issues == []
+
+
+def test_project_glossary_words_are_ignored_by_hunspell(context, make_record, tmp_path) -> None:
+    project_context = ProjectContext(
+        glossary=[
+            GlossaryEntry(
+                source="Custom creature",
+                canonical="Ксирратор",
+                origin="glossary.json",
+            )
+        ]
+    )
+    context.dictionaries = DictionaryManager(context.profile, project_context)
+    context.services.hunspell = HunspellService(_write_dictionary(tmp_path))
+    record = make_record("A creature.", "Ксирратор")
 
     issues = [
         issue

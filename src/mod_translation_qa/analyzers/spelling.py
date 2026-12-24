@@ -64,7 +64,11 @@ class SpellingAnalyzer(BaseAnalyzer):
                 if in_ranges(start, protected):
                     continue
                 fragment = text[start:end].strip()
-                if not fragment or _allowed(context, fragment):
+                if (
+                    not fragment
+                    or _allowed(context, fragment)
+                    or context.dictionaries.is_excepted("spelling", "lt_spelling", text, fragment)
+                ):
                     continue
                 if re.search(r"[A-Za-z]", fragment) and not re.search(r"[А-Яа-яЁё]", fragment):
                     continue
@@ -97,6 +101,10 @@ class SpellingAnalyzer(BaseAnalyzer):
                 if len(word) < 3 or word.isdigit():
                     continue
                 if not any(ch.isalpha() for ch in word):
+                    continue
+                if context.dictionaries.is_excepted(
+                    "spelling", "hunspell_unknown_word", text, word
+                ):
                     continue
                 if re.search(r"[A-Za-z]", word) and not re.search(r"[А-Яа-яЁё]", word):
                     continue
