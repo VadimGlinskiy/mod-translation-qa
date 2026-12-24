@@ -88,6 +88,8 @@ uv run --locked modqa fix mod.xml --safe --export-patch "work\MyMod\out\qa_fixes
 
 `--export-patch` writes a translator-compatible `out/*.json` patch: XML record indices map to complete updated translations. The source XML stays unchanged, and the translator's normal `apply` can merge the patch with other pending `out/*.json` files.
 
+AutoFix writes only translation text. It does not invoke the translator's `--force` mode or change EET `STATUS` values.
+
 `--chunk-pattern` groups versioned XML filenames by a stable prefix. For example, `girls-*.xml` gives files such as `girls-7441178D.xml` the filter label `girls`; the full filename and its ID remain in each finding's details. Repeat the option to add more groups.
 
 ## Документация

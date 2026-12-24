@@ -62,10 +62,12 @@ def test_writer_changes_only_translation_bytes_and_preserves_document_format(tmp
     assert result.backup_path is not None
     assert result.backup_path.read_bytes() == original_bytes
     assert path.read_bytes() == expected_bytes
-    assert next(EetParser().open(path).iter_records()).translation == "Новый перевод"
+    written_record = next(EetParser().open(path).iter_records())
+    assert written_record.translation == "Новый перевод"
+    assert written_record.status == "50"
 
 
-def _xml_bytes(translation: str) -> bytes:
+def _xml_bytes(translation: str, status: str = "50") -> bytes:
     text = f"""<?xml version="1.0" encoding="utf-8"?>
 <DocumentElement>
   <ESP>
@@ -76,11 +78,28 @@ def _xml_bytes(translation: str) -> bytes:
     <ORIGINAL>Old text</ORIGINAL>
     <TRADUIT>{translation}</TRADUIT>
     <INDEX>-1</INDEX>
-    <STATUS>50</STATUS>
+    <STATUS>{status}</STATUS>
   </ESP>
 </DocumentElement>
 """
     return text.encode("utf-8")
+
+
+def test_writer_never_changes_status_for_any_existing_value(tmp_path) -> None:
+    for status in ("50", "80", "99"):
+        path = tmp_path / f"status-{status}.xml"
+        path.write_bytes(_xml_bytes("Старый перевод", status=status))
+        doc = EetParser().open(path)
+        record = next(doc.iter_records())
+
+        EetWriter().apply(
+            path,
+            [_edit(record, "Новый перевод")],
+            expected_file_sha256=doc.raw_sha256,
+        )
+
+        written = next(EetParser().open(path).iter_records())
+        assert written.status == status
 
 
 def test_writer_verifies_temp_before_atomic_replace(tmp_path, monkeypatch) -> None:
