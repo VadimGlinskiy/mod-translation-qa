@@ -13,9 +13,9 @@
 Из корня репозитория:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m pytest -q tests\unit
-.\.venv\Scripts\python.exe -m pytest -q tests\adapters
+uv run --locked python -m pytest -q
+uv run --locked python -m pytest -q tests\unit
+uv run --locked python -m pytest -q tests\adapters
 ```
 
 Регрессию на реальном большом EET-файле помечайте `real_corpus` и запускайте только с явно заданным `QA_REAL_EET`.

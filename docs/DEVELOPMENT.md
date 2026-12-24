@@ -6,28 +6,28 @@
 
 ## Установка
 
-В PowerShell из корня репозитория:
+Установите `uv`. Если CPython 3.12 ещё не установлен, выполните `uv python install 3.12`. Затем из корня репозитория выполните:
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+uv sync --locked --extra dev
 ```
 
-Команда `modqa` устанавливается в `.venv\Scripts`. Её можно вызывать явно:
+Команда создаёт или обновляет `.venv` строго по `uv.lock`; `--extra dev` добавляет pytest. При смене зависимостей обновите lock командой `uv lock`, просмотрите diff `uv.lock`, затем проверьте его командой `uv lock --check`.
+
+CLI запускается через `uv run`, без активации окружения:
 
 ```powershell
-.\.venv\Scripts\modqa.exe version
-.\.venv\Scripts\modqa.exe profile list
+uv run --locked modqa version
+uv run --locked modqa profile list
 ```
 
 При первой настройке LanguageTool скачивает локальный сервер. После этого его проверки работают без сети. Словарь Hunspell в репозиторий не входит; его путь передаётся параметром `--hunspell-dict`.
-
 ## Проверки
 
 Когда в тестовых каталогах есть тесты, запускайте их из корня:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+uv run --locked python -m pytest -q
 ```
 
 В каталогах `tests/unit`, `tests/integration`, `tests/adapters`, `tests/autofix` и `tests/regression` пока нет тестовых модулей. Общая фикстура и XML-пример остаются в корне `tests`. Назначение каждой категории описано в [tests/README.md](../tests/README.md).
@@ -35,7 +35,7 @@ py -3.12 -m venv .venv
 Для ручного запуска CLI используйте небольшой XML из `tests/fixtures` или изолированную копию пользовательского файла:
 
 ```powershell
-.\.venv\Scripts\modqa.exe check .\tests\fixtures\mini_mod.xml --profile morrowind --report json --output .\work\qa-report.json
+uv run --locked modqa check .\tests\fixtures\mini_mod.xml --profile morrowind --report json --output .\work\qa-report.json
 ```
 
 `check` только читает входной XML. Команды `fix` применяют изменения и должны использоваться с предусмотренным режимом backup/rollback.
