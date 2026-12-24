@@ -11,6 +11,7 @@ from mod_translation_qa.autofix.rollback import rollback_run
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.engine import QAEngine
 from mod_translation_qa.core.exceptions import QaError
+from mod_translation_qa.core.models import QaStatus
 from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.profiles.loader import list_profiles, load_profile
 from mod_translation_qa.reports.console_report import render_console
@@ -124,6 +125,11 @@ def check(
         finally:
             conn.close()
         typer.echo(f"Saved run {run_id} to {db_path}", err=True)
+
+    if result.analyzer_errors or result.status == QaStatus.ERROR:
+        raise typer.Exit(1)
+    if result.status in {QaStatus.FAILED, QaStatus.ISSUES_FOUND}:
+        raise typer.Exit(2)
 
 
 @app.command()
