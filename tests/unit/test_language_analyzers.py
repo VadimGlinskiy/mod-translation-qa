@@ -47,6 +47,42 @@ def test_grammar_analyzer_masks_placeholders_before_check_and_keeps_source_offse
     assert issues[0].original_fragment == "домой"
 
 
+def test_grammar_analyzer_reports_a_real_agreement_error(context, make_record) -> None:
+    text = "Девочка пришёл домой."
+    start = text.index("пришёл")
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="GRAMMAR",
+                rule_id="SoglasovanieNN_Verb",
+                message="Нарушено согласование подлежащего и сказуемого",
+                offset=start,
+                error_length=len("пришёл"),
+                replacements=["пришла"],
+            )
+        ]
+    )
+
+    issues = list(GrammarAnalyzer().analyze(make_record("The girl came home.", text), context))
+
+    assert len(issues) == 1
+    assert issues[0].original_fragment == "пришёл"
+    assert issues[0].suggestion == "пришла"
+
+
+def test_grammar_analyzer_accepts_a_correct_russian_phrase(context, make_record) -> None:
+    context.services.language_tool = CapturingLanguageTool()
+
+    issues = list(
+        GrammarAnalyzer().analyze(
+            make_record("The girl came home.", "Девочка пришла домой."),
+            context,
+        )
+    )
+
+    assert issues == []
+
+
 def test_spelling_analyzer_masks_profile_variables_before_language_tool(
     context, make_record
 ) -> None:
@@ -61,6 +97,39 @@ def test_spelling_analyzer_masks_profile_variables_before_language_tool(
 
     start = text.index("@Игрок@")
     assert tool.checked_texts[0][start : start + len("@Игрок@")] == " " * len("@Игрок@")
+    assert issues == []
+
+
+def test_spelling_analyzer_reports_a_real_russian_typo(context, make_record) -> None:
+    text = "Привет абырвалг."
+    start = text.index("абырвалг")
+    context.services.language_tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="TYPOS",
+                rule_id="MORFOLOGIK_RULE_RU_RU",
+                message="Возможно, опечатка",
+                offset=start,
+                error_length=len("абырвалг"),
+                replacements=["абракадабра"],
+            )
+        ]
+    )
+    analyzer = SpellingAnalyzer(AnalyzerConfig(options={"use_hunspell": False}))
+
+    issues = list(analyzer.analyze(make_record("Hello.", text), context))
+
+    assert len(issues) == 1
+    assert issues[0].original_fragment == "абырвалг"
+    assert issues[0].suggestion == "абракадабра"
+
+
+def test_spelling_analyzer_accepts_a_correct_russian_phrase(context, make_record) -> None:
+    context.services.language_tool = CapturingLanguageTool()
+    analyzer = SpellingAnalyzer(AnalyzerConfig(options={"use_hunspell": False}))
+
+    issues = list(analyzer.analyze(make_record("Hello.", "Привет, как дела?"), context))
+
     assert issues == []
 
 
