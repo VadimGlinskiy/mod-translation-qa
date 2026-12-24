@@ -1,0 +1,307 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+from mod_translation_qa import __version__
+from mod_translation_qa.autofix.rollback import rollback_run
+from mod_translation_qa.config import QaConfig
+from mod_translation_qa.core.engine import QAEngine
+from mod_translation_qa.core.exceptions import QaError
+from mod_translation_qa.dictionaries.manager import DictionaryManager
+from mod_translation_qa.profiles.loader import list_profiles, load_profile
+from mod_translation_qa.reports.console_report import render_console
+from mod_translation_qa.reports.html_report import write_html_report
+from mod_translation_qa.reports.json_report import render_json, write_json_report
+from mod_translation_qa.storage.database import init_db, open_db
+from mod_translation_qa.storage.repositories import QaRepository, default_db_path
+
+app = typer.Typer(no_args_is_help=True, add_completion=False, help="Universal mod translation QA engine.")
+profile_app = typer.Typer(help="Game profiles.")
+dictionary_app = typer.Typer(help="Profile dictionaries.")
+db_app = typer.Typer(help="SQLite history.")
+app.add_typer(profile_app, name="profile")
+app.add_typer(dictionary_app, name="dictionary")
+app.add_typer(db_app, name="db")
+agent_app = typer.Typer(no_args_is_help=True, help="Structured interface for AI agents.")
+app.add_typer(agent_app, name="agent")
+
+
+def _fail(exc: Exception) -> None:
+    typer.echo(f"ERROR: {exc}", err=True)
+    raise typer.Exit(1)
+
+
+def _config(
+    *,
+    hunspell_dict: Optional[Path] = None,
+    language_tool: bool = True,
+    db: Optional[Path] = None,
+) -> QaConfig:
+    config = QaConfig.from_env()
+    if hunspell_dict is not None:
+        config.hunspell_dict = hunspell_dict
+    if not language_tool:
+        config.language_tool = False
+    if db is not None:
+        config.db_path = db
+    return config
+
+
+def _selected(value: str) -> Optional[set[str]]:
+    items = {x.strip() for x in value.split(",") if x.strip()}
+    return items or None
+
+
+@app.command()
+def version() -> None:
+    """Print engine version."""
+    typer.echo(f"mod-translation-qa {__version__}")
+
+
+@app.command()
+def check(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False, help="EET/XML file"),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
+    report: str = typer.Option("console", "--report", "-r", help="console|json|html"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o"),
+    only_translated: bool = typer.Option(True, "--only-translated/--all-records"),
+    status: list[str] = typer.Option([], "--status", help="Filter by EET STATUS, repeatable"),
+    limit: Optional[int] = typer.Option(None, "--limit", min=1),
+    save: bool = typer.Option(False, "--save", help="Save the run to SQLite"),
+    db: Optional[Path] = typer.Option(None, "--db"),
+    hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+    quiet: bool = typer.Option(False, "--quiet", "-q"),
+) -> None:
+    """Run QA on an EET/XML file."""
+    if report not in {"console", "json", "html"}:
+        raise typer.BadParameter("report must be console, json or html")
+    config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
+    try:
+        engine = QAEngine(profile, config)
+        result = engine.check_file(
+            file,
+            analyzers=_selected(analyzers),
+            only_translated=only_translated,
+            statuses=set(status) or None,
+            limit=limit,
+            progress=not quiet,
+        )
+    except QaError as exc:
+        _fail(exc)
+        return
+
+    if report == "console":
+        text = render_console(result)
+        if output:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(text + "\n", encoding="utf-8")
+        else:
+            typer.echo(text)
+    elif report == "json":
+        if output:
+            path = write_json_report(result, output)
+            typer.echo(f"JSON report: {path}", err=True)
+        else:
+            typer.echo(render_json(result))
+    else:
+        if output is None:
+            output = Path("qa_report.html")
+        path = write_html_report(result, output)
+        typer.echo(f"HTML report: {path}", err=True)
+
+    if save:
+        db_path = config.db_path or default_db_path(Path.cwd())
+        init_db(db_path)
+        conn = open_db(db_path)
+        try:
+            run_id = QaRepository(conn).save_run(result, project_name=file.stem, project_path=str(file.parent))
+        finally:
+            conn.close()
+        typer.echo(f"Saved run {run_id} to {db_path}", err=True)
+
+
+@app.command()
+def fix(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    mode: str = typer.Option("safe", "--mode", "-m", help="safe|review|ai"),
+    safe: bool = typer.Option(False, "--safe", help="Shortcut for --mode safe"),
+    interactive: bool = typer.Option(False, "--interactive", "-i"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview only"),
+    yes: bool = typer.Option(False, "--yes", "-y"),
+    db: Optional[Path] = typer.Option(None, "--db"),
+    hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+    quiet: bool = typer.Option(False, "--quiet", "-q"),
+) -> None:
+    """Preview or apply fixes. SAFE is the default; REVIEW needs --interactive/--yes."""
+    if safe:
+        mode = "safe"
+    if interactive and mode == "safe":
+        mode = "review"
+    if interactive and not sys.stdin.isatty():
+        _fail(QaError("interactive mode requires a terminal"))
+        return
+    if mode != "safe" and not dry_run and not interactive and not yes:
+        _fail(QaError("review/ai fixes need --interactive or --yes (or use --dry-run)"))
+        return
+    config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
+    try:
+        engine = QAEngine(profile, config)
+        result = engine.apply_fixes(
+            file,
+            mode=mode,
+            dry_run=dry_run,
+            interactive=interactive,
+            yes=yes,
+            progress=not quiet,
+        )
+    except QaError as exc:
+        _fail(exc)
+        return
+    typer.echo(
+        f"status={result.status} applied={result.applied} skipped={result.skipped} conflicts={result.conflicts}"
+    )
+    for proposal in result.proposals[:20]:
+        typer.echo(
+            f"  {proposal.record_id} [{proposal.level.value}] {proposal.before_fragment!r} -> {proposal.after_fragment!r}"
+        )
+    if len(result.proposals) > 20:
+        typer.echo(f"  ... and {len(result.proposals) - 20} more")
+    for message in result.messages[:10]:
+        typer.echo(f"  ! {message}")
+    if result.backup_path:
+        typer.echo(f"backup: {result.backup_path}")
+    if result.journal_path:
+        typer.echo(f"journal: {result.journal_path}")
+    if result.status == "rolled_back":
+        raise typer.Exit(2)
+
+
+@app.command()
+def diff(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    analyzers: str = typer.Option("", "--analyzers"),
+    limit: Optional[int] = typer.Option(None, "--limit", min=1),
+    hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+    quiet: bool = typer.Option(False, "--quiet", "-q"),
+) -> None:
+    """Show issues and proposed replacements without writing anything."""
+    config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool)
+    try:
+        result = QAEngine(profile, config).check_file(
+            file, analyzers=_selected(analyzers), limit=limit, progress=not quiet
+        )
+    except QaError as exc:
+        _fail(exc)
+        return
+    typer.echo(render_console(result))
+
+
+@app.command()
+def rollback(
+    run_id: str = typer.Argument(...),
+    journal_dir: Optional[Path] = typer.Option(None, "--journal-dir"),
+    force: bool = typer.Option(False, "--force"),
+) -> None:
+    """Restore a file from a previous fix run."""
+    directory = journal_dir or Path.cwd() / ".qa_journal"
+    try:
+        result = rollback_run(run_id, directory, force=force)
+    except QaError as exc:
+        _fail(exc)
+        return
+    typer.echo(f"{result}")
+
+
+@profile_app.command("list")
+def profile_list() -> None:
+    """List bundled game profiles."""
+    for meta in list_profiles():
+        typer.echo(f"{meta.id:12} {meta.version:8} {meta.name}")
+
+
+@dictionary_app.command("validate")
+def dictionary_validate(
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+) -> None:
+    """Validate profile YAML and dictionary regexes."""
+    try:
+        loaded = load_profile(profile)
+        manager = DictionaryManager(loaded)
+    except QaError as exc:
+        _fail(exc)
+        return
+    typer.echo(
+        f"OK {loaded.meta.id} {loaded.version}: "
+        f"{len(loaded.terminology.terms)} terms, {len(loaded.proper_names.names)} names, "
+        f"{len(loaded.exceptions.allowed_words)} allowed words, "
+        f"{len(manager._exception_regexes)} exception patterns"
+    )
+
+
+@db_app.command("init")
+def db_init(db: Optional[Path] = typer.Option(None, "--db")) -> None:
+    """Create the SQLite database and run migrations."""
+    path = init_db(db or default_db_path(Path.cwd()))
+    typer.echo(f"initialized {path}")
+
+
+@db_app.command("history")
+def db_history(
+    limit: int = typer.Option(20, "--limit", min=1),
+    db: Optional[Path] = typer.Option(None, "--db"),
+) -> None:
+    """Show recent QA runs."""
+    path = db or default_db_path(Path.cwd())
+    if not path.exists():
+        _fail(QaError(f"database not found: {path}; run `modqa db init` first"))
+        return
+    conn = open_db(path)
+    try:
+        rows = QaRepository(conn).recent_runs(limit)
+    finally:
+        conn.close()
+    for row in rows:
+        typer.echo(
+            f"{row['started_at'][:19]}  {row['status']:22} score={row['score']:6.1f}  "
+            f"{Path(row['file_path']).name}  run={row['id']}"
+        )
+
+
+@db_app.command("show")
+def db_show(
+    run_id: str = typer.Argument(...),
+    limit: int = typer.Option(50, "--limit", min=1),
+    db: Optional[Path] = typer.Option(None, "--db"),
+) -> None:
+    """Show issues of a saved run."""
+    path = db or default_db_path(Path.cwd())
+    if not path.exists():
+        _fail(QaError(f"database not found: {path}; run `modqa db init` first"))
+        return
+    conn = open_db(path)
+    try:
+        rows = QaRepository(conn).issues_for_run(run_id)[:limit]
+    finally:
+        conn.close()
+    for row in rows:
+        typer.echo(
+            f"[{row['severity']}] {row['record_id']} {row['analyzer']}/{row['rule_id']}: {row['message']}"
+        )
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":
+    main()

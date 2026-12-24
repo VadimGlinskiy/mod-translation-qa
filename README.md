@@ -28,11 +28,11 @@ Hunspell-словарь русского языка не входит в реп�
 ## Быстрый старт
 
 ```powershell
-qa version
-qa profile list
-qa check "D:\Projects\ESP\morriwnd\00 Core\TR_Mainland_D6BB02AC.xml" --profile morrowind --report json --output report.json
-qa check mod.xml --analyzers technical,terminology --only-translated
-qa fix mod.xml --safe --dry-run
+modqa version
+modqa profile list
+modqa check "D:\Projects\ESP\morriwnd\00 Core\TR_Mainland_D6BB02AC.xml" --profile morrowind --report json --output report.json
+modqa check mod.xml --analyzers technical,terminology --only-translated
+modqa fix mod.xml --safe --dry-run
 ```
 
 ## Документация
