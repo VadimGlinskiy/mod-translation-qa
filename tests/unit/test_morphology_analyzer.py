@@ -3,7 +3,9 @@ from __future__ import annotations
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
 from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.dictionaries.proper_names import ProperNameEntry
-from mod_translation_qa.morphology.engine import MorphEngine
+from mod_translation_qa.core.models import Severity
+from mod_translation_qa.morphology.agreement import check_morphology
+from mod_translation_qa.morphology.engine import MorphEngine, MorphInfo
 
 
 def _rule_issues(record, context, rule_id: str):
@@ -71,3 +73,73 @@ def test_name_without_approved_paradigm_is_not_auto_inflected(profile) -> None:
 
     assert morph.best("Дуб").source == "profile:name"
     assert morph.inflect("Дуб", {"gent"}) is None
+
+
+def test_low_confidence_preposition_analysis_is_not_reported() -> None:
+    class LowConfidenceMorph:
+        def parse(self, token: str):
+            return (
+                MorphInfo(
+                    word=token,
+                    normal_form=token,
+                    pos="NOUN",
+                    case="nomn",
+                    gender="masc",
+                    number="sing",
+                    animacy="inan",
+                    score=0.2,
+                ),
+            )
+
+        def inflect(self, token: str, grammemes: set[str]) -> str | None:
+            return "дому" if token == "дом" and "datv" in grammemes else None
+
+    findings = check_morphology(
+        "к дом",
+        LowConfidenceMorph(),
+        min_confidence=0.6,
+        check_agreement_enabled=False,
+        check_numerals_enabled=False,
+    )
+
+    assert findings == []
+
+
+def test_low_confidence_numeral_analysis_is_not_reported() -> None:
+    class LowConfidenceMorph:
+        def parse(self, token: str):
+            return (
+                MorphInfo(
+                    word=token,
+                    normal_form=token,
+                    pos="NOUN",
+                    case="nomn",
+                    gender="masc",
+                    number="sing",
+                    animacy="inan",
+                    score=0.2,
+                ),
+            )
+
+        def inflect(self, token: str, grammemes: set[str]) -> str | None:
+            return "меча" if token == "меч" and {"gent", "sing"} <= grammemes else None
+
+    findings = check_morphology(
+        "два меч",
+        LowConfidenceMorph(),
+        min_confidence=0.6,
+        check_agreement_enabled=False,
+        check_prepositions_enabled=False,
+    )
+
+    assert findings == []
+
+
+def test_morphological_findings_are_warnings_with_capped_confidence(context, make_record) -> None:
+    record = make_record("A short line.", "Красная меч лежит.")
+
+    issues = [issue for issue in MorphologyAnalyzer().analyze(record, context)]
+
+    assert issues
+    assert all(issue.severity == Severity.WARNING for issue in issues)
+    assert all(0.0 < issue.confidence <= 0.85 for issue in issues)

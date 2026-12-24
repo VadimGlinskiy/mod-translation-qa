@@ -76,17 +76,22 @@ def _compatible(adj: MorphInfo, noun: MorphInfo) -> bool:
     return True
 
 
-def _sentences(text: str):
-    masked = mask_tags_and_placeholders(text)
+def _sentences(text: str, placeholder_patterns: list[str] | None = None):
+    masked = mask_tags_and_placeholders(text, placeholder_patterns)
     for start, end in split_sentence_spans(masked):
         segment = masked[start:end]
         tokens = tokenize_cyrillic(segment)
         yield tokens, start, end
 
 
-def check_agreement(text: str, morph: MorphEngine, min_confidence: float = 0.6) -> list[MorphFinding]:
+def check_agreement(
+    text: str,
+    morph: MorphEngine,
+    min_confidence: float = 0.6,
+    placeholder_patterns: list[str] | None = None,
+) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text):
+    for tokens, _start, _end in _sentences(text, placeholder_patterns):
         for left, right in zip(tokens, tokens[1:]):
             adj_infos = [i for i in morph.parse(left.text) if i.pos in {"ADJF", "PRTF"} and i.is_known]
             noun_infos = [i for i in morph.parse(right.text) if i.pos == "NOUN" and i.is_known]
@@ -95,7 +100,7 @@ def check_agreement(text: str, morph: MorphEngine, min_confidence: float = 0.6) 
             if any(_compatible(a, n) for a in adj_infos for n in noun_infos):
                 continue
             adj, noun = adj_infos[0], noun_infos[0]
-            if adj.score < min_confidence and noun.score < min_confidence:
+            if adj.score < min_confidence or noun.score < min_confidence:
                 continue
             suggestion = morph.inflect(left.text, adjective_grammemes(noun))
             if suggestion == left.text:
@@ -114,7 +119,7 @@ def check_agreement(text: str, morph: MorphEngine, min_confidence: float = 0.6) 
                     message=f"Прилагательное не согласуется с существительным {reason}: «{left.text} {right.text}»",
                     fragment=text[left.start:right.end],
                     suggestion=f"{suggestion} {right.text}" if suggestion else None,
-                    confidence=0.85,
+                    confidence=min(adj.score, noun.score, 0.85),
                     start=left.start,
                     end=right.end,
                 )
@@ -122,9 +127,14 @@ def check_agreement(text: str, morph: MorphEngine, min_confidence: float = 0.6) 
     return findings
 
 
-def check_prepositions(text: str, morph: MorphEngine) -> list[MorphFinding]:
+def check_prepositions(
+    text: str,
+    morph: MorphEngine,
+    min_confidence: float = 0.6,
+    placeholder_patterns: list[str] | None = None,
+) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text):
+    for tokens, _start, _end in _sentences(text, placeholder_patterns):
         for prep, nxt in zip(tokens, tokens[1:]):
             required = _PREP_CASES.get(prep.text.casefold())
             if not required:
@@ -137,6 +147,8 @@ def check_prepositions(text: str, morph: MorphEngine) -> list[MorphFinding]:
             if not infos or any(i.case in required for i in infos):
                 continue
             best = infos[0]
+            if best.score < min_confidence:
+                continue
             if len(required) == 1:
                 target_case = next(iter(required))
                 case_hint = _CASE_NAMES[target_case]
@@ -155,7 +167,7 @@ def check_prepositions(text: str, morph: MorphEngine) -> list[MorphFinding]:
                     ),
                     fragment=text[prep.start:nxt.end],
                     suggestion=f"{prep.text} {suggestion}" if suggestion else None,
-                    confidence=0.8 if len(required) == 1 else 0.65,
+                    confidence=min(best.score, 0.8 if len(required) == 1 else 0.65),
                     start=prep.start,
                     end=nxt.end,
                 )
@@ -163,9 +175,14 @@ def check_prepositions(text: str, morph: MorphEngine) -> list[MorphFinding]:
     return findings
 
 
-def check_numerals(text: str, morph: MorphEngine) -> list[MorphFinding]:
+def check_numerals(
+    text: str,
+    morph: MorphEngine,
+    min_confidence: float = 0.6,
+    placeholder_patterns: list[str] | None = None,
+) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text):
+    for tokens, _start, _end in _sentences(text, placeholder_patterns):
         for num, noun_token in zip(tokens, tokens[1:]):
             value = _NUMERALS.get(num.text.casefold())
             if value is None and num.text.isdigit():
@@ -179,6 +196,8 @@ def check_numerals(text: str, morph: MorphEngine) -> list[MorphFinding]:
             if any(i.case in required and i.number in required for i in noun_infos):
                 continue
             best = noun_infos[0]
+            if best.score < min_confidence:
+                continue
             suggestion = morph.inflect(noun_token.text, set(required))
             if suggestion == noun_token.text:
                 continue
@@ -193,7 +212,7 @@ def check_numerals(text: str, morph: MorphEngine) -> list[MorphFinding]:
                     ),
                     fragment=text[num.start:noun_token.end],
                     suggestion=f"{num.text} {suggestion}" if suggestion else None,
-                    confidence=0.85,
+                    confidence=min(best.score, 0.85),
                     start=num.start,
                     end=noun_token.end,
                 )
@@ -209,12 +228,13 @@ def check_morphology(
     check_agreement_enabled: bool = True,
     check_prepositions_enabled: bool = True,
     check_numerals_enabled: bool = True,
+    placeholder_patterns: list[str] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
     if check_agreement_enabled:
-        findings.extend(check_agreement(text, morph, min_confidence))
+        findings.extend(check_agreement(text, morph, min_confidence, placeholder_patterns))
     if check_prepositions_enabled:
-        findings.extend(check_prepositions(text, morph))
+        findings.extend(check_prepositions(text, morph, min_confidence, placeholder_patterns))
     if check_numerals_enabled:
-        findings.extend(check_numerals(text, morph))
+        findings.extend(check_numerals(text, morph, min_confidence, placeholder_patterns))
     return findings
