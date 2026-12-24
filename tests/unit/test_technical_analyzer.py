@@ -142,3 +142,56 @@ def test_profile_can_disable_control_marker_and_line_break_checks(context, make_
     ]
 
     assert issues == []
+
+
+def test_profile_forbidden_glyph_has_replacement_and_is_warning(context, make_record) -> None:
+    record = make_record("A short line.", "Точка…")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "forbidden_glyph"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.WARNING
+    assert issues[0].suggestion == "..."
+    assert issues[0].source == "profile"
+
+
+def test_profile_allowed_cp1251_text_has_no_glyph_or_charset_issue(context, make_record) -> None:
+    record = make_record("A short line.", "Ёж уже здесь.")
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id in {"forbidden_glyph", "charset_error"}
+    ]
+
+    assert issues == []
+
+
+def test_unencodable_character_reports_charset_error(context, make_record) -> None:
+    record = make_record("A short line.", "Улыбка 😀")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "charset_error"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.ERROR
+    assert issues[0].original_fragment == "😀"
+
+
+def test_charset_check_uses_profile_charset(context, make_record) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.rules.charset = "utf-8"
+    record = make_record("A short line.", "Улыбка 😀")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "charset_error"]
+
+    assert issues == []
+
+
+def test_profile_can_disable_charset_check(context, make_record) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.rules.check_cp1251 = False
+    record = make_record("A short line.", "Улыбка 😀")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "charset_error"]
+
+    assert issues == []
