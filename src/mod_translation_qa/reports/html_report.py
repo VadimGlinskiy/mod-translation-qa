@@ -239,6 +239,9 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; letter-spa
 .fragment-cell .empty-value { color: #788a8c; font-size: 12px; font-style: italic; }
 .expand-cell { justify-content: flex-end; color: var(--teal); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .expand-cell::before { margin-right: 6px; font-size: 16px; content: "+"; }
+.toggle-open { display: none; }
+.issue-row[open] .toggle-closed { display: none; }
+.issue-row[open] .toggle-open { display: inline; }
 .issue-row[open] .expand-cell::before { content: "−"; }
 .detail-panel { padding: 17px 22px 19px; border-top: 1px solid var(--line); background: #f8faf9; }
 .detail-grid { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)); gap: 13px 20px; margin: 0; }
