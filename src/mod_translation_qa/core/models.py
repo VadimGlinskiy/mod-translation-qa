@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
+from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,9 +69,23 @@ class RecordIdentity:
     occurrence: int = 0
     missing: tuple[str, ...] = ()
 
-    def base_key(self) -> str:
-        parts = [self.grup, self.form_id, self.edid, self.champ, self.index]
-        return ":".join(parts)
+    def base_key(self) -> tuple[str, str, str, str, str]:
+        return self.grup, self.form_id, self.edid, self.champ, self.index
+
+    def uid_str(self) -> str:
+        parts = []
+        for name, value in (
+            ("GRUP", self.grup),
+            ("ID", self.form_id),
+            ("EDID", self.edid),
+            ("CHAMP", self.champ),
+            ("INDEX", self.index),
+        ):
+            parts.append(quote(value, safe="") if value else f"?{name}")
+        uid = "|".join(parts)
+        if self.occurrence > 1:
+            uid += f"#{self.occurrence}"
+        return uid
 
     def as_str(self) -> str:
         parts = []
@@ -92,6 +107,7 @@ class RecordIdentity:
     def locator(self) -> dict[str, str | int]:
         return {
             "record_id": self.as_str(),
+            "record_uid": self.uid_str(),
             "GRUP": self.grup,
             "ID": self.form_id,
             "EDID": self.edid,
@@ -126,6 +142,10 @@ class EetRecord:
     @property
     def record_id(self) -> str:
         return self.identity.as_str()
+
+    @property
+    def record_uid(self) -> str:
+        return self.identity.uid_str()
 
     @property
     def has_translation(self) -> bool:

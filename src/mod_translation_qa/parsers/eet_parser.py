@@ -88,7 +88,7 @@ class EetDocument:
         )
 
     def iter_records(self) -> Iterator[EetRecord]:
-        occurrences: dict[str, int] = defaultdict(int)
+        occurrences: dict[tuple[str, str, str, str, str], int] = defaultdict(int)
         for ordinal, match in enumerate(ESP_BLOCK_RE.finditer(self.text)):
             block = match.group(0)
             base = match.start()

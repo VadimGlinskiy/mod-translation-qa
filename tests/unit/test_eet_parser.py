@@ -163,3 +163,51 @@ def test_open_rejects_nested_xml_inside_record_field(tmp_path) -> None:
 
     with pytest.raises(EetParseError, match=r"Field <ORIGINAL> contains nested XML elements"):
         list(EetParser().open(path).iter_records())
+
+
+def test_record_uid_uses_identity_fields_and_occurrence_without_collisions(tmp_path) -> None:
+    duplicate = _RECORD.replace("<EDID>hello</EDID>", "<EDID>duplicate</EDID>")
+    duplicate_second = duplicate.replace(
+        "Здравствуйте &amp; добро пожаловать",
+        "Второй перевод",
+    )
+    colon_in_edid = _RECORD.replace("<EDID>hello</EDID>", "<EDID>foo:bar</EDID>")
+    colon_in_champ = (
+        _RECORD.replace("<EDID>hello</EDID>", "<EDID>foo</EDID>")
+        .replace("<CHAMP>NAME</CHAMP>", "<CHAMP>bar:NAME</CHAMP>")
+    )
+    text = (
+        '<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n'
+        + "\n".join((duplicate, duplicate_second, colon_in_edid, colon_in_champ))
+        + "\n</DocumentElement>\n"
+    )
+    path = tmp_path / "record-uids.xml"
+    path.write_text(text, encoding="utf-8")
+
+    records = list(EetParser().open(path).iter_records())
+
+    assert [record.record_uid for record in records] == [
+        "INFO|0001|duplicate|NAME|-1",
+        "INFO|0001|duplicate|NAME|-1#2",
+        "INFO|0001|foo%3Abar|NAME|-1",
+        "INFO|0001|foo|bar%3ANAME|-1",
+    ]
+    assert records[0].identity.occurrence == 1
+    assert records[1].identity.occurrence == 2
+    assert records[0].record_id == "INFO:0001:duplicate:NAME:-1"
+    assert records[1].record_id == "INFO:0001:duplicate:NAME:-1#2"
+    assert records[0].identity.locator()["record_uid"] == records[0].record_uid
+
+
+def test_record_uid_marks_missing_identity_fields(tmp_path) -> None:
+    record_xml = _RECORD.replace("    <EDID>hello</EDID>\n", "")
+    path = tmp_path / "partial-record.xml"
+    path.write_text(
+        f'<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n{record_xml}\n</DocumentElement>\n',
+        encoding="utf-8",
+    )
+
+    record = next(EetParser().open(path).iter_records())
+
+    assert record.record_uid == "INFO|0001|?EDID|NAME|-1"
+    assert record.identity.missing == ("EDID",)
