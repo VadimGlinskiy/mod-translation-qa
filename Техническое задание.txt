@@ -87,7 +87,7 @@ mod-translation-qa/
 │       │   ├── technical.py        # Форматы, плейсхолдеры (%s, %d), теги, кодировка, пустые строки
 │       │   ├── spelling.py         # Орфография (LanguageTool / Hunspell + исключения)
 │       │   ├── grammar.py          # Грамматика, пунктуация, управление
-│       │   ├── morphology.py       # Падежи, склонения, согласование (pymorphy3 + Natasha)
+│       │   ├── morphology.py       # Падежи, склонения, согласование (pymorphy3 + синтаксические шаблоны)
 │       │   ├── terminology.py      # Сверка с глоссариями, 1С BDD, TM с учётом словоформ
 │       │   ├── consistency.py      # Единообразие терминов, имён, обращений по всему моду
 │       │   ├── context_plot.py     # Сверка с PLOT_SUMMARY.md (пол, роли, фракции, события)

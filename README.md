@@ -49,12 +49,14 @@ uv run --locked python -c "import language_tool_python; tool = language_tool_pyt
 | Компонент | Путь в папке сборки | Назначение |
 | --- | --- | --- |
 | CLI `modqa` | `modqa.exe` | Запускает команды `modqa check`, `modqa fix`, `modqa profile` и другие. |
-| Python runtime и зависимости | `_internal` и `modqa.exe` | Включает CPython 3.12, код QA Engine и Python-пакеты, в том числе клиент LanguageTool и `pymorphy3` с русским морфологическим словарём. |
+| Python runtime и зависимости | `_internal` и `modqa.exe` | Включает CPython 3.12, код QA Engine, `pymorphy3` с `pymorphy3_dicts_ru`, `spylls`, `pydantic`, `PyYAML`, `Typer`, `RapidFuzz`, клиент LanguageTool и их Python-зависимости. |
 | Java runtime | `runtime\java` | Урезанный runtime Java 21, собранный через `jlink`; используется локальным LanguageTool. |
 | LanguageTool | `runtime\languagetool\LanguageTool-6.8` | Локальный грамматический проверяющий сервер версии 6.8 с языковыми правилами. |
 | Hunspell | `data\dictionaries\ru_RU.aff` и `ru_RU.dic` | Русский словарь проверки орфографии. В текущую сборку включён; при сборке его добавляет параметр `-HunspellAff`. |
 
 Текущая папка содержит 2 477 файлов и занимает около 538,5 МиБ. В ней нет весов нейросетей, пользовательских XML модов или данных конкретного перевода. Для переноса нужно копировать всю папку `dist\modqa\`, потому что `modqa.exe` использует соседние `runtime`, `data` и `_internal`.
+
+Из библиотек ТЗ `pymorphy3` и `spylls` уже входят в MVP и сборку; Hunspell-словарь является отдельным файлом данных. `Natasha` и `razdel` отложены как необязательное расширение после оценки качества. `sentence-transformers` и его модель не входят в 1.0; это пункт P2.
 
 При сборке нужны dev-окружение проекта на Python 3.12, JDK 21 с `jlink.exe`, локальный кэш LanguageTool 6.8 и, если нужен Hunspell, пара файлов `.aff`/`.dic`. Portable launcher сам задаёт временный каталог для внутреннего Java-сокета; вручную настраивать `JAVA_TOOL_OPTIONS` для готовой сборки не требуется.
 
