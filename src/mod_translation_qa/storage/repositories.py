@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mod_translation_qa.core.models import Issue, QaRunResult
+from mod_translation_qa.core.models import Issue, QaRunResult, QaStatus, RunHistoryEntry
 
 
 def _now() -> str:
@@ -212,12 +212,31 @@ class QaRepository(_ProjectRepository):
                 )
         return result.run_id
 
-    def recent_runs(self, limit: int = 20) -> list[sqlite3.Row]:
-        return list(
-            self.conn.execute(
-                "SELECT * FROM qa_runs ORDER BY started_at DESC LIMIT ?", (limit,)
-            )
+    def recent_runs(self, limit: int = 20) -> list[RunHistoryEntry]:
+        rows = self.conn.execute(
+            "SELECT * FROM qa_runs ORDER BY started_at DESC LIMIT ?", (limit,)
         )
+        result: list[RunHistoryEntry] = []
+        for row in rows:
+            summary = json.loads(row["summary_json"] or "{}")
+            result.append(
+                RunHistoryEntry(
+                    run_id=row["id"],
+                    file_paths=[row["file_path"]],
+                    file_sha256=row["file_sha256"],
+                    engine_version=row["engine_version"],
+                    profile_id=row["profile_id"],
+                    profile_version=row["profile_version"],
+                    started_at=row["started_at"],
+                    finished_at=row["finished_at"] or row["started_at"],
+                    duration_seconds=row["duration_seconds"],
+                    status=QaStatus(row["status"]),
+                    score=row["score"],
+                    issue_count=summary.get("total", 0),
+                    analyzer_status=json.loads(row["analyzer_status_json"] or "{}"),
+                )
+            )
+        return result
 
     def issues_for_run(self, run_id: str) -> list[sqlite3.Row]:
         return list(

@@ -64,6 +64,7 @@ def _result(run_id: str, file_sha256: str, rule_id: str) -> QaRunResult:
         ),
         status=QaStatus.PASSED_WITH_WARNINGS,
         score=97.0,
+        summary={"total": 1},
         issues=[
             Issue(
                 issue_id=f"issue-{rule_id}",
@@ -109,6 +110,24 @@ def test_failed_run_save_rolls_back_replacement_and_keeps_old_issues(tmp_path) -
     assert run[0] == "a" * 64
     assert [row[0] for row in issues] == ["old_rule"]
     assert [row[0] for row in projects] == ["test"]
+
+
+def test_saved_run_is_read_back_as_versioned_history_contract(tmp_path) -> None:
+    path = tmp_path / "qa.sqlite"
+    init_db(path)
+    connection = open_db(path)
+    repository = QaRepository(connection)
+    repository.save_run(_result("run-history", "e" * 64, "stored_rule"), project_name="test")
+
+    history = repository.recent_runs()
+    connection.close()
+
+    assert len(history) == 1
+    assert history[0].schema_version == "1.0"
+    assert history[0].run_id == "run-history"
+    assert history[0].file_paths == ["test.xml"]
+    assert history[0].issue_count == 1
+    assert history[0].profile_version == "1.0.0"
 
 
 def test_failed_migration_rolls_back_schema_and_version(tmp_path, monkeypatch) -> None:

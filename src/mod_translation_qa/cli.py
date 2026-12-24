@@ -292,8 +292,8 @@ def db_history(
         conn.close()
     for row in rows:
         typer.echo(
-            f"{row['started_at'][:19]}  {row['status']:22} score={row['score']:6.1f}  "
-            f"{Path(row['file_path']).name}  run={row['id']}"
+            f"{row.started_at[:19]}  {row.status.value:22} score={row.score:6.1f}  "
+            f"{Path(row.file_paths[0]).name}  run={row.run_id}"
         )
 
 
