@@ -36,6 +36,17 @@ def _fail(exc: Exception) -> None:
     raise typer.Exit(1)
 
 
+def _configure_utf8_console() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (OSError, ValueError):
+            continue
+
+
 def _config(
     *,
     hunspell_dict: Optional[Path] = None,
@@ -306,6 +317,7 @@ def db_show(
 
 
 def main() -> None:
+    _configure_utf8_console()
     app()
 
 
