@@ -67,6 +67,29 @@ def test_writer_changes_only_translation_bytes_and_preserves_document_format(tmp
     assert written_record.status == "50"
 
 
+def test_writer_applies_sparse_edits_after_unedited_records(tmp_path) -> None:
+    records_xml = "".join(
+        f"""<ESP><GRUP>INFO</GRUP><ID>{index:04}</ID><EDID>item{index}</EDID>
+<CHAMP>FULL</CHAMP><ORIGINAL>Text {index}</ORIGINAL><TRADUIT>Old {index}</TRADUIT>
+<INDEX>-1</INDEX><STATUS>50</STATUS></ESP>"""
+        for index in range(5)
+    )
+    path = tmp_path / "sparse-edits.xml"
+    path.write_text(f"<DocumentElement>{records_xml}</DocumentElement>", encoding="utf-8")
+    doc = EetParser().open(path)
+    records = list(doc.iter_records())
+
+    result = EetWriter().apply(
+        path,
+        [_edit(records[0], "First changed"), _edit(records[4], "Last changed")],
+        expected_file_sha256=doc.raw_sha256,
+    )
+
+    written = list(EetParser().open(path).iter_records())
+    assert result.updated == 2
+    assert [written[0].translation, written[4].translation] == ["First changed", "Last changed"]
+
+
 def _xml_bytes(translation: str, status: str = "50") -> bytes:
     text = f"""<?xml version="1.0" encoding="utf-8"?>
 <DocumentElement>

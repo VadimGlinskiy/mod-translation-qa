@@ -76,6 +76,7 @@ class EetWriter:
         by_record: dict[int, list[TextEdit]] = {}
         for edit in edits:
             by_record.setdefault(edit.record_ordinal, []).append(edit)
+        last_requested_ordinal = max(by_record)
 
         replacements: list[tuple[int, int, str]] = []
         expected_new: dict[int, str] = {}
@@ -84,7 +85,7 @@ class EetWriter:
         for record in doc.iter_records():
             record_edits = by_record.get(record.ordinal)
             if not record_edits:
-                if expected_new and record.ordinal > max(expected_new):
+                if record.ordinal > last_requested_ordinal:
                     break
                 continue
             for edit in record_edits:
