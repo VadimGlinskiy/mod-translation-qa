@@ -44,8 +44,8 @@ class ConsistencyAnalyzer(BaseAnalyzer):
 
     def __init__(self, config=None) -> None:
         super().__init__(config)
-        self._seen: dict[tuple[str, str, str], tuple[str, int, str, str, str]] = {}
-        self._conflicts: dict[tuple[str, str, str], dict[str, tuple[str, int, str, str]]] = {}
+        self._seen: dict[tuple[str, str, str], tuple[str, str, int, str, str, str]] = {}
+        self._conflicts: dict[tuple[str, str, str], dict[str, tuple[str, str, int, str, str]]] = {}
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         if _kind(record, context) in {RecordKind.HEADER, RecordKind.SCRIPT}:
@@ -60,30 +60,43 @@ class ConsistencyAnalyzer(BaseAnalyzer):
         normalized = _replace_approved_variants(
             _translation_key(translation, context.morph), record, context
         )
-        current = (record.record_id, record.ordinal, normalized, translation, context.current_file_path)
+        current = (
+            record.record_id,
+            record.record_uid,
+            record.ordinal,
+            normalized,
+            translation,
+            context.current_file_path,
+        )
         previous = self._seen.get(key)
         if previous is None:
             self._seen[key] = current
             return ()
-        if previous[2] != normalized:
+        if previous[3] != normalized:
             variants = self._conflicts.setdefault(key, {})
-            variants.setdefault(previous[2], (previous[0], previous[1], previous[3], previous[4]))
-            variants.setdefault(normalized, (current[0], current[1], current[3], current[4]))
+            variants.setdefault(previous[3], (previous[0], previous[1], previous[2], previous[4], previous[5]))
+            variants.setdefault(normalized, (current[0], current[1], current[2], current[4], current[5]))
         return ()
 
     def finalize(self, context: AnalyzerContext) -> Iterable[Issue]:
         for (grup, champ, original), variants in self._conflicts.items():
             if len(variants) < 2:
                 continue
-            first_id, first_ordinal, _first_text, first_path = next(iter(variants.values()))
+            first_id, first_uid, first_ordinal, first_text, first_path = next(iter(variants.values()))
             severity = Severity.WARNING if grup in {"BOOK", "DIAL"} else Severity.INFO
             confidence = 0.7 if grup == "BOOK" else 0.45
             examples = [
-                {"record_id": record_id, "translation": text, "file_path": file_path}
-                for record_id, _ordinal, text, file_path in list(variants.values())[:8]
+                {
+                    "record_id": record_id,
+                    "record_uid": record_uid,
+                    "translation": text,
+                    "file_path": file_path,
+                }
+                for record_id, record_uid, _ordinal, text, file_path in list(variants.values())[:8]
             ]
             yield Issue(
                 record_id=first_id,
+                record_uid=first_uid,
                 record_ordinal=first_ordinal,
                 file_path=first_path,
                 analyzer=self.name,
@@ -91,6 +104,8 @@ class ConsistencyAnalyzer(BaseAnalyzer):
                 severity=severity,
                 category=IssueCategory.CONSISTENCY,
                 message=f"Один и тот же оригинал ({grup}.{champ}) переведён по-разному",
+                original_text=original,
+                translated_text=first_text,
                 original_fragment=original[:160],
                 confidence=confidence,
                 source="cross-record",

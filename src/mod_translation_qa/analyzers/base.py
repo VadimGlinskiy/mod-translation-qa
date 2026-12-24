@@ -77,12 +77,15 @@ def make_issue(
 
     return Issue(
         record_id=record.record_id,
+        record_uid=record.record_uid,
         record_ordinal=record.ordinal,
         analyzer=analyzer,
         rule_id=rule_id,
         severity=severity,
         category=category,
         message=message,
+        original_text=record.original,
+        translated_text=record.translation,
         original_fragment=original_fragment,
         suggestion=suggestion,
         fragment_start=fragment_start,

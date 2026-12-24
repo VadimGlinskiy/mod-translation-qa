@@ -167,12 +167,15 @@ class Issue(BaseModel):
     schema_version: Literal["1.0"] = "1.0"
     issue_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     record_id: str
+    record_uid: str = ""
     record_ordinal: int = -1
     analyzer: str
     rule_id: str
     severity: Severity
     category: IssueCategory
     message: str
+    original_text: str = ""
+    translated_text: str = ""
     original_fragment: str = ""
     suggestion: str | None = None
     fragment_start: int | None = Field(default=None, ge=0)
