@@ -119,3 +119,47 @@ def test_open_rejects_dtd_and_entity_declarations(tmp_path, declaration: str) ->
 
     with pytest.raises(UnsafeXmlError, match="DOCTYPE or ENTITY"):
         EetParser().open(path)
+
+
+def test_open_handles_missing_optional_fields_empty_translation_and_escaped_multiline_text(tmp_path) -> None:
+    record_xml = """  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>0002</ID>
+    <EDID>optional_fields</EDID>
+    <CHAMP>TEXT</CHAMP>
+    <ORIGINAL>Первая строка
+&quot;кавычки&quot; &amp; &lt;поле&gt;</ORIGINAL>
+    <TRADUIT />
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+    <EXTRA>Дополнительное &amp; неизвестное поле</EXTRA>
+  </ESP>"""
+    path = tmp_path / "optional-fields.xml"
+    path.write_text(
+        f'<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n{record_xml}\n</DocumentElement>\n',
+        encoding="utf-8",
+    )
+
+    record = next(EetParser().open(path).iter_records())
+
+    assert record.original == 'Первая строка\n"кавычки" & <поле>'
+    assert record.translation == ""
+    assert record.trad_self_closing is True
+    assert record.translation_span is None
+    assert record.perso == ""
+    assert record.idstexte == ""
+    assert record.comment == ""
+    assert record.icon == ""
+    assert record.fields["EXTRA"] == "Дополнительное & неизвестное поле"
+
+
+def test_open_rejects_nested_xml_inside_record_field(tmp_path) -> None:
+    text = _document_text().replace(
+        "<ORIGINAL>Привет, мир</ORIGINAL>",
+        "<ORIGINAL><EM>Привет</EM></ORIGINAL>",
+    )
+    path = tmp_path / "nested-field.xml"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(EetParseError, match=r"Field <ORIGINAL> contains nested XML elements"):
+        list(EetParser().open(path).iter_records())
