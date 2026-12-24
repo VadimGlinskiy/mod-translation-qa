@@ -17,6 +17,7 @@ def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
 
 class SyntaxAnalyzer(BaseAnalyzer):
     name = "syntax"
+    thread_safe = True
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         if _kind(record, context) in {RecordKind.HEADER, RecordKind.SCRIPT}:

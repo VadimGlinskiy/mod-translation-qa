@@ -24,3 +24,18 @@ def test_style_recommendations_have_no_autofix_level(context, make_record) -> No
     repeated = next(issue for issue in issues if issue.rule_id == "repeated_word")
     assert repeated.severity.value == "warning"
     assert repeated.autofix_level.value == "none"
+
+
+def test_style_accepts_a_clean_short_sentence(context, make_record) -> None:
+    record = make_record("Go home quickly.", "Быстро иди домой.")
+
+    assert list(StyleAnalyzer().analyze(record, context)) == []
+
+
+def test_semantic_analyzer_accepts_preserved_numbers_negation_and_sentences(context, make_record) -> None:
+    record = make_record(
+        "You have 3 keys. Do not lose them!",
+        "У тебя 3 ключа. Не потеряй их!",
+    )
+
+    assert list(SemanticAnalyzer().analyze(record, context)) == []

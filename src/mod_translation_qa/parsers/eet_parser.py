@@ -198,12 +198,14 @@ class EetParser:
                 offset=0,
             )
         with p.open("rb") as stream:
-            raw = stream.read(self.max_file_bytes + 1)
+            raw = stream.read(min(size_bytes + 1, self.max_file_bytes + 1))
         if len(raw) > self.max_file_bytes:
             raise EetParseError(
                 f"File is too large: at least {len(raw)} bytes > limit {self.max_file_bytes}",
                 offset=0,
             )
+        if len(raw) != size_bytes:
+            raise EetParseError("File changed while it was being read", offset=0)
         encoding, bom, text = self._decode(p, raw)
         reject_dtd_entities(text)
         crlf = raw.count(b"\r\n")

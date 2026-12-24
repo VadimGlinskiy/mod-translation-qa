@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from mod_translation_qa.analyzers import context_plot as context_plot_module
 from mod_translation_qa.analyzers.context_plot import ContextPlotAnalyzer
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.context.models import GlossaryEntry, PlotFact, ProjectContext
@@ -106,6 +107,23 @@ def test_plot_analyzer_does_not_guess_gender_without_a_source(context, make_reco
     record = make_record("I was ready.", "Я был готов.", comment="NPC: Ada")
 
     assert list(ContextPlotAnalyzer().analyze(record, context)) == []
+
+
+def test_plot_entity_catalog_is_cached_for_the_run(context, make_record, monkeypatch) -> None:
+    calls = []
+    original = context_plot_module._entity_entries
+
+    def track(context, category):
+        calls.append(category)
+        return original(context, category)
+
+    monkeypatch.setattr(context_plot_module, "_entity_entries", track)
+    analyzer = ContextPlotAnalyzer()
+    for index in range(3):
+        record = make_record("Hello.", "Привет.", edid=f"test_{index}", ordinal=index)
+        list(analyzer.analyze(record, context))
+
+    assert calls == ["character", "character", "faction", "faction"]
 
 
 def test_pipeline_loads_plot_facts_and_runs_context_plot(tmp_path) -> None:

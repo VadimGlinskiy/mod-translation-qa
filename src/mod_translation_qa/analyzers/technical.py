@@ -133,6 +133,7 @@ def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> I
         )
 class TechnicalAnalyzer(BaseAnalyzer):
     name = "technical"
+    thread_safe = True
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         rules = context.profile.rules

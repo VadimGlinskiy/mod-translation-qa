@@ -87,6 +87,38 @@ def test_open_rejects_oversized_file_before_reading_it(tmp_path, monkeypatch) ->
         EetParser(max_file_bytes=16).open(path)
 
 
+def test_open_requests_only_the_file_size_instead_of_the_configured_maximum(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "small.xml"
+    path.write_text(_document_text(), encoding="utf-8")
+    original_open = Path.open
+    requested_sizes: list[int] = []
+
+    class ReadSpy:
+        def __init__(self, stream) -> None:
+            self.stream = stream
+
+        def __enter__(self):
+            self.stream.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.stream.__exit__(*args)
+
+        def read(self, size: int = -1) -> bytes:
+            requested_sizes.append(size)
+            return self.stream.read(size)
+
+    def tracked_open(target: Path, *args, **kwargs):
+        return ReadSpy(original_open(target, *args, **kwargs))
+
+    monkeypatch.setattr(Path, "open", tracked_open)
+
+    document = EetParser().open(path)
+
+    assert document.expected_blocks == 1
+    assert requested_sizes == [path.stat().st_size + 1]
+
+
 def test_open_rejects_a_field_over_the_configured_limit(tmp_path) -> None:
     path = tmp_path / "long-field.xml"
     path.write_text(_document_text(), encoding="utf-8")

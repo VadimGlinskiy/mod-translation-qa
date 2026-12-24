@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from threading import Lock
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.context.models import GlossaryEntry, PlotFact
@@ -17,7 +18,10 @@ _MALE_SELF_RE = re.compile(
 _FEMALE_SELF_RE = re.compile(
     r"(?iu)\bя\s+(?:не\s+)?(?:была|стала|родилась|готова|должна|уверена|рада|жива|согласна|устала|занята|права|ранена|вернулась|попросила|говорила)\b"
 )
-_ENTITY_BOUNDARY = r"(?<![A-Za-zА-Яа-яЁё0-9]){}(?![A-Za-zА-Яа-яЁё0-9])"
+_ENTITY_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]+(?:[’'-][A-Za-zА-Яа-яЁё0-9]+)*")
+_EntityEntry = tuple[str, list[str], str]
+_EntityMatch = tuple[_EntityEntry, str]
+_EntityIndex = tuple[dict[tuple[str, ...], list[_EntityMatch]], int]
 
 
 def _gender(value: str) -> str:
@@ -60,10 +64,6 @@ def _subject_facts(speaker: str | None, facts: list[PlotFact]) -> list[PlotFact]
     return [fact for fact in facts if fact.attributes and _same_name(fact.subject, speaker)]
 
 
-def _contains(text: str, phrase: str) -> bool:
-    return bool(phrase and re.search(_ENTITY_BOUNDARY.format(re.escape(phrase)), text, re.IGNORECASE))
-
-
 def _entity_entries(context: AnalyzerContext, category: str) -> list[tuple[str, list[str], str]]:
     result: list[tuple[str, list[str], str]] = []
     project = context.project_context
@@ -95,6 +95,63 @@ class ContextPlotAnalyzer(BaseAnalyzer):
     """Use explicit character metadata and trace every finding to its source."""
 
     name = "context_plot"
+    thread_safe = True
+
+    def __init__(self, config=None) -> None:
+        super().__init__(config)
+        self._entity_patterns: dict[
+            tuple[int, int, str, bool],
+            _EntityIndex,
+        ] = {}
+        self._entity_cache_lock = Lock()
+
+    def _entity_matcher(
+        self,
+        context: AnalyzerContext,
+        category: str,
+        *,
+        translated: bool,
+    ) -> _EntityIndex:
+        key = (id(context.profile), id(context.project_context), category, translated)
+        with self._entity_cache_lock:
+            matcher = self._entity_patterns.get(key)
+            if matcher is not None:
+                return matcher
+            matches: dict[tuple[str, ...], list[_EntityMatch]] = {}
+            max_words = 1
+            for entry in _entity_entries(context, category):
+                phrases = entry[1] if translated else [entry[0]]
+                for phrase in phrases:
+                    tokens = tuple(match.group(0).casefold() for match in _ENTITY_TOKEN_RE.finditer(phrase))
+                    if tokens:
+                        matches.setdefault(tokens, []).append((entry, phrase))
+                        max_words = max(max_words, len(tokens))
+            matcher = (matches, max_words)
+            self._entity_patterns[key] = matcher
+            return matcher
+
+    def _matched_entities(
+        self,
+        text: str,
+        context: AnalyzerContext,
+        category: str,
+        *,
+        translated: bool,
+    ) -> list[_EntityMatch]:
+        known, max_words = self._entity_matcher(context, category, translated=translated)
+        if not known:
+            return []
+        tokens = [match.group(0).casefold() for match in _ENTITY_TOKEN_RE.finditer(text)]
+        found: list[_EntityMatch] = []
+        found_sources: set[str] = set()
+        for start in range(len(tokens)):
+            for end in range(start + 1, min(len(tokens), start + max_words) + 1):
+                for entry, phrase in known.get(tuple(tokens[start:end]), []):
+                    source_key = entry[0].casefold()
+                    if source_key not in found_sources:
+                        found_sources.add(source_key)
+                        found.append((entry, phrase))
+        return found
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         kind = record.kind if record.kind != RecordKind.UNKNOWN else context.profile.classify(record)
@@ -105,26 +162,21 @@ class ContextPlotAnalyzer(BaseAnalyzer):
             ("character", "name_mismatch", "имя персонажа"),
             ("faction", "faction_mismatch", "название фракции"),
         ):
-            entries = _entity_entries(context, category)
-            expected = [entry for entry in entries if _contains(record.original, entry[0])]
-            translated = [
-                entry
-                for entry in entries
-                if any(_contains(record.translation, form) for form in entry[1])
-            ]
-            expected_sources = {entry[0].casefold() for entry in expected}
-            translated_sources = {entry[0].casefold() for entry in translated}
+            expected = self._matched_entities(record.original, context, category, translated=False)
+            translated = self._matched_entities(record.translation, context, category, translated=True)
+            expected_sources = {entry[0][0].casefold() for entry in expected}
+            translated_sources = {entry[0][0].casefold() for entry in translated}
             if len(expected_sources) != 1 or len(translated_sources) != 1 or expected_sources == translated_sources:
                 continue
-            expected_entry = expected[0]
-            actual_entry = translated[0]
+            expected_entry = expected[0][0]
+            actual_entry, actual_target = translated[0]
             expected_target = next(
-                (form for form in expected_entry[1] if _contains(record.translation, form)),
+                (
+                    form
+                    for entry, form in translated
+                    if entry[0].casefold() == expected_entry[0].casefold()
+                ),
                 expected_entry[1][0],
-            )
-            actual_target = next(
-                (form for form in actual_entry[1] if _contains(record.translation, form)),
-                actual_entry[1][0],
             )
             yield make_issue(
                 record,

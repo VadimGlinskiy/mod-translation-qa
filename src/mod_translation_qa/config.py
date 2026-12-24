@@ -15,6 +15,7 @@ class QaConfig(BaseModel):
     language_tool_language: str = "ru-RU"
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
     max_field_chars: int = DEFAULT_MAX_FIELD_CHARS
+    analyzer_workers: int = Field(default=1, ge=1, le=4)
     db_path: Path | None = None
     chunk_patterns: list[str] = Field(default_factory=list)
     backup_dir: Path | None = None
@@ -43,6 +44,11 @@ class QaConfig(BaseModel):
             data["backup_dir"] = Path(value)
         if os.environ.get("QA_DISABLE_LANGUAGE_TOOL") == "1":
             data["language_tool"] = False
+        if value := os.environ.get("QA_ANALYZER_WORKERS"):
+            try:
+                data["analyzer_workers"] = int(value)
+            except ValueError as exc:
+                raise ValueError("QA_ANALYZER_WORKERS must be an integer from 1 to 4") from exc
         data["ai_enabled"] = os.environ.get("QA_AI_ENABLED", "").strip().casefold() in {"1", "true", "yes"}
         data["ai_allow_external"] = (
             os.environ.get("QA_AI_ALLOW_EXTERNAL", "").strip().casefold() in {"1", "true", "yes"}

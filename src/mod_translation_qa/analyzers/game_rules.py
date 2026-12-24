@@ -15,6 +15,7 @@ def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
 
 class GameRulesAnalyzer(BaseAnalyzer):
     name = "game_rules"
+    thread_safe = True
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         kind = _kind(record, context)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import time
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +45,11 @@ _CACHEABLE_ANALYZERS = frozenset(
         "context_plot",
     }
 )
+
+
+def _materialize_analyzer(analyzer, record: EetRecord, context: AnalyzerContext) -> list[Issue] | None:
+    produced = analyzer.analyze(record, context)
+    return list(produced) if produced is not None else None
 
 
 class Pipeline:
@@ -108,6 +114,15 @@ class Pipeline:
         cache_misses = 0
         interrupted = False
         first_document = None
+        parallel_names = [name for name, analyzer in self.analyzers.items() if analyzer.thread_safe]
+        executor = (
+            ThreadPoolExecutor(
+                max_workers=min(self.config.analyzer_workers, len(parallel_names)),
+                thread_name_prefix="modqa-analyzer",
+            )
+            if self.config.analyzer_workers > 1 and len(parallel_names) > 1
+            else None
+        )
         try:
             for path in resolved:
                 document = parser.open(path)
@@ -161,11 +176,32 @@ class Pipeline:
                                 issues.append(issue)
                     cached_analyzer_issues: list[Issue] = []
                     cacheable_error = False
+                    active_names = [
+                        name
+                        for name in self.analyzers
+                        if cached_issues is None or name not in _CACHEABLE_ANALYZERS
+                    ]
+                    active_parallel_names = [
+                        name
+                        for name in active_names
+                        if name in parallel_names
+                    ]
+                    futures: dict[str, Future[list[Issue] | None]] = {}
+                    if executor is not None and len(active_parallel_names) > 1:
+                        futures = {
+                            name: executor.submit(
+                                _materialize_analyzer,
+                                self.analyzers[name],
+                                record,
+                                context,
+                            )
+                            for name in active_parallel_names
+                        }
                     for name, analyzer in self.analyzers.items():
-                        if cached_issues is not None and name in _CACHEABLE_ANALYZERS:
+                        if name not in active_names:
                             continue
                         try:
-                            produced = analyzer.analyze(record, context)
+                            produced = futures[name].result() if name in futures else analyzer.analyze(record, context)
                             if produced is None:
                                 continue
                             for issue in produced:
@@ -216,20 +252,32 @@ class Pipeline:
             interrupted = True
             stats.analyzer_errors.append("interrupted by user")
         finally:
-            if not interrupted:
-                for name, analyzer in self.analyzers.items():
+            try:
+                if not interrupted:
+                    for name, analyzer in self.analyzers.items():
+                        try:
+                            produced = analyzer.finalize(context)
+                            if produced is None:
+                                continue
+                            for issue in produced:
+                                issues.append(issue)
+                        except KeyboardInterrupt:
+                            interrupted = True
+                            stats.analyzer_errors.append("interrupted by user")
+                            break
+                        except Exception as exc:  # noqa: BLE001
+                            stats.analyzer_status[name] = "error"
+                            stats.analyzer_errors.append(f"{name}.finalize: {type(exc).__name__}: {exc}")
+            finally:
+                try:
+                    if executor is not None:
+                        executor.shutdown(wait=True, cancel_futures=True)
+                finally:
                     try:
-                        produced = analyzer.finalize(context)
-                        if produced is None:
-                            continue
-                        for issue in produced:
-                            issues.append(issue)
-                    except Exception as exc:  # noqa: BLE001
-                        stats.analyzer_status[name] = "error"
-                        stats.analyzer_errors.append(f"{name}.finalize: {type(exc).__name__}: {exc}")
-            services.close()
-            if cache_connection is not None:
-                cache_connection.close()
+                        services.close()
+                    finally:
+                        if cache_connection is not None:
+                            cache_connection.close()
 
         assert first_document is not None
         status_map = self._analyzer_status(stats, services)
@@ -265,6 +313,7 @@ class Pipeline:
                 "only_translated": self.record_filter.only_translated,
                 "statuses": sorted(self.record_filter.statuses) if self.record_filter.statuses else None,
                 "limit": self.record_filter.limit,
+                "analyzer_workers": self.config.analyzer_workers,
                 "interrupted": interrupted,
                 "chunk_patterns": list(self.config.chunk_patterns),
             },

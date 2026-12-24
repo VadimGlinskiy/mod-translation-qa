@@ -36,6 +36,7 @@ class AnalyzerContext:
 
 class BaseAnalyzer(ABC):
     name: str = "base"
+    thread_safe: bool = False
 
     def __init__(self, config: AnalyzerConfig | None = None) -> None:
         self.config = config or AnalyzerConfig()

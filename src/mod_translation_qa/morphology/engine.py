@@ -45,8 +45,13 @@ class MorphInfo:
 class MorphEngine:
     def __init__(self, dictionaries: DictionaryManager) -> None:
         self.dictionaries = dictionaries
-        self._morph = pymorphy3.MorphAnalyzer()
+        self._morph = None
         self._cache: dict[str, tuple[MorphInfo, ...]] = {}
+
+    def _ensure_morph(self):
+        if self._morph is None:
+            self._morph = pymorphy3.MorphAnalyzer()
+        return self._morph
 
     def parse(self, token: str) -> tuple[MorphInfo, ...]:
         key = token.casefold()
@@ -71,7 +76,7 @@ class MorphEngine:
             )
         else:
             parsed = []
-            for p in self._morph.parse(token):
+            for p in self._ensure_morph().parse(token):
                 tag = p.tag
                 case = _CASE_MAP.get(str(tag.case)) if tag.case else None
                 pos = str(tag.POS) if tag.POS else "UNKN"

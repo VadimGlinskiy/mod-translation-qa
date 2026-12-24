@@ -17,6 +17,7 @@ def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
 
 class StyleAnalyzer(BaseAnalyzer):
     name = "style"
+    thread_safe = True
 
     def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
         kind = _kind(record, context)
