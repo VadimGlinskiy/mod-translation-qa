@@ -42,7 +42,7 @@ uv run --locked python -c "import language_tool_python; tool = language_tool_pyt
 
 ## Portable-сборка для Windows
 
-Скрипт `packaging/build_windows.ps1` собирает `dist\modqa\modqa.exe` вместе с Python-зависимостями, Java runtime, LanguageTool 6.8 и переданной парой словарей Hunspell. Для сборки нужны dev-окружение проекта, JDK 21 с `jlink.exe` и локальный кэш LanguageTool. На компьютере, где запускают готовую папку, Python, `uv` и Java устанавливать не нужно.
+Скрипт `packaging/build_windows.ps1` собирает `dist\modqa\modqa.exe` вместе с Python-зависимостями, Java runtime, LanguageTool 6.8 и переданной парой словарей Hunspell. Для сборки нужны dev-окружение проекта, JDK 21 с `jlink.exe` и локальный кэш LanguageTool. На компьютере, где запускают готовую папку, Python, `uv` и Java устанавливать не нужно. Launcher автоматически задаёт временный каталог для внутреннего Java-сокета, поэтому вручную настраивать `JAVA_TOOL_OPTIONS` не требуется.
 
 ```powershell
 .\packaging\build_windows.ps1 `

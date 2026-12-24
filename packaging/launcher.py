@@ -18,6 +18,13 @@ def _configure_portable_runtime() -> None:
     if java_bin.is_dir():
         os.environ["JAVA_HOME"] = str(java_home)
         os.environ["PATH"] = str(java_bin) + os.pathsep + os.environ.get("PATH", "")
+        java_tool_options = os.environ.get("JAVA_TOOL_OPTIONS", "").strip()
+        if "jdk.net.unixdomain.tmpdir=" not in java_tool_options:
+            socket_temp = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Temp"
+            java_tool_options = (
+                f"{java_tool_options} -Djdk.net.unixdomain.tmpdir={socket_temp}"
+            ).strip()
+            os.environ["JAVA_TOOL_OPTIONS"] = java_tool_options
     if language_tool_root.is_dir():
         os.environ["LTP_PATH"] = str(language_tool_root)
     if hunspell_aff.is_file():
