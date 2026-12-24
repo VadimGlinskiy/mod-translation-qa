@@ -40,6 +40,24 @@ uv run --locked python -c "import language_tool_python; tool = language_tool_pyt
 
 Если Java или сервер недоступны, LanguageTool пропускается, а остальные проверки продолжаются. Hunspell использует отдельные файлы словаря `.aff` и `.dic`; например, укажите `D:\Projects\ESP\Dictionaries\ru_RU.aff` через `--hunspell-dict`. Файлы уже есть в каталоге `D:\Projects\ESP\Dictionaries`, скачивать их не нужно.
 
+## Portable-сборка для Windows
+
+Скрипт `packaging/build_windows.ps1` собирает `dist\modqa\modqa.exe` вместе с Python-зависимостями, Java runtime, LanguageTool 6.8 и переданной парой словарей Hunspell. Для сборки нужны dev-окружение проекта, JDK 21 с `jlink.exe` и локальный кэш LanguageTool. На компьютере, где запускают готовую папку, Python, `uv` и Java устанавливать не нужно.
+
+```powershell
+.\packaging\build_windows.ps1 `
+  -JavaHome "C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot" `
+  -HunspellAff "D:\Projects\ESP\Dictionaries\ru_RU.aff"
+```
+
+Запуск из папки проекта:
+
+```powershell
+.\dist\modqa\modqa.exe check "D:\path\to\mod.xml" --profile morrowind
+```
+
+Чтобы вызывать команду как `modqa` из любого каталога, добавьте `dist\modqa` в `PATH`. Готовая сборка содержит сторонние runtime-файлы и словарь; перед публичным распространением проверьте условия их лицензий.
+
 ## Быстрый старт
 
 ```powershell

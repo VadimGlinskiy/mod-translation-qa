@@ -1,0 +1,99 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$JavaHome,
+    [string]$LanguageToolHome = (Join-Path $env:USERPROFILE ".cache\language_tool_python"),
+    [string]$HunspellAff
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$pythonPath = Join-Path $repoRoot ".venv\Scripts\python.exe"
+$javaHomePath = (Resolve-Path -LiteralPath $JavaHome).Path
+$jlinkPath = Join-Path $javaHomePath "bin\jlink.exe"
+$languageToolDirectory = Join-Path $LanguageToolHome "LanguageTool-6.8"
+$outputRoot = Join-Path $repoRoot "dist"
+$bundleRoot = Join-Path $outputRoot "modqa"
+$workRoot = Join-Path $repoRoot "build\pyinstaller"
+
+if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
+    throw "Project Python environment not found. Run uv sync --locked --extra dev --python 3.12 first."
+}
+if (-not (Test-Path -LiteralPath $jlinkPath -PathType Leaf)) {
+    throw "jlink.exe not found under JavaHome: $javaHomePath (pass a JDK, not a JRE)."
+}
+if (-not (Test-Path -LiteralPath $languageToolDirectory -PathType Container)) {
+    throw "LanguageTool 6.8 not found: $languageToolDirectory"
+}
+
+$hunspellAffPath = $null
+$hunspellDicPath = $null
+if ($HunspellAff) {
+    $hunspellAffPath = (Resolve-Path -LiteralPath $HunspellAff).Path
+    $hunspellDicPath = [System.IO.Path]::ChangeExtension($hunspellAffPath, ".dic")
+    if (-not (Test-Path -LiteralPath $hunspellDicPath -PathType Leaf)) {
+        throw "Matching Hunspell .dic file not found: $hunspellDicPath"
+    }
+}
+
+if (Test-Path -LiteralPath $bundleRoot) {
+    $rootPrefix = [System.IO.Path]::GetFullPath($repoRoot).TrimEnd("\") + "\"
+    $resolvedBundleRoot = [System.IO.Path]::GetFullPath($bundleRoot)
+    if (-not $resolvedBundleRoot.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to remove a build output outside the repository: $resolvedBundleRoot"
+    }
+    Remove-Item -LiteralPath $resolvedBundleRoot -Recurse -Force
+}
+
+New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
+$arguments = @(
+    "-m", "PyInstaller",
+    "--noconfirm",
+    "--clean",
+    "--onedir",
+    "--console",
+    "--name", "modqa",
+    "--paths", (Join-Path $repoRoot "src"),
+    "--collect-all", "mod_translation_qa",
+    "--collect-all", "language_tool_python",
+    "--collect-all", "pymorphy3",
+    "--collect-all", "pymorphy3_dicts_ru",
+    "--copy-metadata", "mod-translation-qa",
+    "--copy-metadata", "language_tool_python",
+    "--distpath", $outputRoot,
+    "--workpath", $workRoot,
+    "--specpath", $workRoot,
+    (Join-Path $PSScriptRoot "launcher.py")
+)
+
+& $pythonPath @arguments
+if ($LASTEXITCODE -ne 0) {
+    throw "PyInstaller failed with exit code $LASTEXITCODE"
+}
+
+$runtimeRoot = Join-Path $bundleRoot "runtime"
+$javaRuntime = Join-Path $runtimeRoot "java"
+New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
+& $jlinkPath `
+    --add-modules ALL-MODULE-PATH `
+    --strip-debug `
+    --no-header-files `
+    --no-man-pages `
+    --compress=2 `
+    --output $javaRuntime
+if ($LASTEXITCODE -ne 0) {
+    throw "jlink failed with exit code $LASTEXITCODE"
+}
+
+$languageToolParent = Join-Path $runtimeRoot "languagetool"
+New-Item -ItemType Directory -Path $languageToolParent -Force | Out-Null
+Copy-Item -LiteralPath $languageToolDirectory -Destination $languageToolParent -Recurse
+
+if ($hunspellAffPath) {
+    $dictionaryDirectory = Join-Path $bundleRoot "data\dictionaries"
+    New-Item -ItemType Directory -Path $dictionaryDirectory -Force | Out-Null
+    Copy-Item -LiteralPath $hunspellAffPath -Destination (Join-Path $dictionaryDirectory "ru_RU.aff")
+    Copy-Item -LiteralPath $hunspellDicPath -Destination (Join-Path $dictionaryDirectory "ru_RU.dic")
+}
+
+Write-Output "Portable CLI created: $(Join-Path $bundleRoot 'modqa.exe')"
