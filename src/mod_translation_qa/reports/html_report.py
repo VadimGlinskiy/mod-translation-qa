@@ -41,9 +41,9 @@ _CATEGORY_LABELS = {
     "style": "Стиль", "semantic": "Смысл", "technical": "Техническая ошибка", "game_rules": "Правила игры",
 }
 _PROFILE_LABELS = {
-    "morrowind": "Морровинд", "oblivion": "Обливион", "skyrim": "Скайрим",
-    "fallout3": "Фоллаут 3", "fallout4": "Фоллаут 4", "vegas": "Фоллаут: Нью-Вегас",
-    "falloutnv": "Фоллаут: Нью-Вегас",
+    "morrowind": "Morrowind", "oblivion": "Oblivion", "skyrim": "Skyrim",
+    "fallout3": "Fallout 3", "fallout4": "Fallout 4", "vegas": "Fallout: New Vegas",
+    "falloutnv": "Fallout: New Vegas",
 }
 _SOURCE_LABELS = {
     "profile": "Профиль", "eet": "XML-файл", "canon": "Канон", "project": "Проект",
