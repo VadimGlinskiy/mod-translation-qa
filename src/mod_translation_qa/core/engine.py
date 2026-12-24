@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.context.discovery import ContextDiscovery
@@ -50,6 +51,17 @@ class QAEngine:
         progress: bool = True,
     ) -> QaRunResult:
         """Post-translation QA with automatic context discovery across all mod XML files."""
+        if isinstance(translation, (str, Path)):
+            work_dir = Path(translation)
+            if (work_dir / "out").is_dir() and (work_dir / "orig_backup.xml").is_file():
+                return self._check_translator_work(
+                    work_dir,
+                    analyzers=analyzers,
+                    only_translated=only_translated,
+                    statuses=statuses,
+                    limit=limit,
+                    progress=progress,
+                )
         files = _xml_files(translation)
         if context is None:
             context_dirs = None
@@ -68,6 +80,44 @@ class QAEngine:
             progress=progress,
             project_context=project_context,
         ).run_many(files)
+
+    def _check_translator_work(
+        self,
+        work_dir: Path,
+        *,
+        analyzers: set[str] | None,
+        only_translated: bool,
+        statuses: set[str] | None,
+        limit: int | None,
+        progress: bool,
+    ) -> QaRunResult:
+        from mod_translation_qa.integrations.eet import EetTranslatorIntegration
+
+        work = work_dir.resolve()
+        adapter = EetTranslatorIntegration()
+        with TemporaryDirectory(prefix="modqa-eet-") as temp_dir:
+            effective_xml, source_kind, context_xml = adapter.materialize_work_xml(
+                work, Path(temp_dir) / "effective.xml"
+            )
+            project_context = ContextDiscovery().discover(context_xml, work)
+            result = Pipeline(
+                self.profile,
+                self.config,
+                analyzers=analyzers,
+                record_filter=RecordFilter(
+                    only_translated=only_translated,
+                    statuses=statuses,
+                    limit=limit,
+                ),
+                progress=progress,
+                project_context=project_context,
+            ).run(effective_xml)
+            result.file_path = str(work)
+            result.files = [str(work)]
+            result.document.path = str(context_xml)
+            result.options["translator_work_dir"] = str(work)
+            result.options["translator_source"] = source_kind
+            return result
 
     def check_file(
         self,

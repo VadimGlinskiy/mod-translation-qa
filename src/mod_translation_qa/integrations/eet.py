@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -20,21 +21,46 @@ def load_work_translations(work_dir: str | Path) -> dict[int, str]:
     for path in sorted(out_dir.glob("*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            continue
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise IntegrationError(f"Invalid translator output {path}: {exc}") from exc
         if not isinstance(data, dict):
-            continue
+            raise IntegrationError(f"Translator output must be an index-to-text JSON object: {path}")
         for key, value in data.items():
-            try:
-                merged[int(key)] = value
-            except (TypeError, ValueError):
-                continue
+            if not isinstance(key, str) or not key.isdecimal() or not isinstance(value, str):
+                raise IntegrationError(
+                    f"Translator output entries must map numeric indices to text in {path}; got {key!r}"
+                )
+            merged[int(key)] = value
     dups = work / "dups.json"
     if dups.exists():
-        for duplicate, primary in json.loads(dups.read_text(encoding="utf-8")).items():
+        try:
+            duplicate_map = json.loads(dups.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise IntegrationError(f"Invalid duplicate map {dups}: {exc}") from exc
+        if not isinstance(duplicate_map, dict):
+            raise IntegrationError(f"Duplicate map must be a JSON object: {dups}")
+        for duplicate, primary in duplicate_map.items():
+            if not str(duplicate).isdecimal() or not str(primary).isdecimal():
+                raise IntegrationError(f"Duplicate map indices must be numeric in {dups}")
             if int(primary) in merged:
                 merged[int(duplicate)] = merged[int(primary)]
     return merged
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _manifest_path(work: Path, manifest: dict) -> Path | None:
+    raw = manifest.get("mod_xml") or manifest.get("xml_path")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    path = Path(raw)
+    return path if path.is_absolute() else (work / path).resolve()
 
 
 class EetTranslatorIntegration(BaseIntegration):
@@ -42,16 +68,53 @@ class EetTranslatorIntegration(BaseIntegration):
 
     name = "morrowind-mod-translator"
 
-    def __init__(self, translator_repo: str | Path) -> None:
-        self.repo = Path(translator_repo)
+    def __init__(self, translator_repo: str | Path | None = None) -> None:
+        self.repo = Path(translator_repo) if translator_repo is not None else None
 
     def available(self) -> bool:
-        return (self.repo / "eet_tool.py").is_file()
+        return self.repo is None or (self.repo / "eet_tool.py").is_file()
+
+    def materialize_work_xml(
+        self, work_dir: str | Path, destination: str | Path
+    ) -> tuple[Path, str, Path]:
+        """Choose a hash-verified final XML or overlay pending out/*.json on the backup."""
+        work = Path(work_dir).resolve()
+        out_dir = work / "out"
+        if not out_dir.is_dir():
+            raise IntegrationError(f"Not an EET translator work directory (missing out/): {work}")
+
+        manifest_path = work / "manifest.json"
+        manifest: dict = {}
+        if manifest_path.exists():
+            try:
+                payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                raise IntegrationError(f"Invalid translator manifest {manifest_path}: {exc}") from exc
+            if not isinstance(payload, dict):
+                raise IntegrationError(f"Translator manifest must be a JSON object: {manifest_path}")
+            manifest = payload
+
+        final_xml = _manifest_path(work, manifest)
+        applied_hash = str(manifest.get("applied_xml_sha256") or "").casefold().removeprefix("sha256:")
+        if final_xml is not None and final_xml.is_file() and applied_hash:
+            if _file_sha256(final_xml).casefold() == applied_hash:
+                return final_xml, "verified_final_xml", final_xml
+
+        backup = work / "orig_backup.xml"
+        if not backup.is_file():
+            raise IntegrationError(
+                f"No verified final XML or orig_backup.xml in {work}; cannot safely use translator outputs"
+            )
+        source_hash = str(manifest.get("source_xml_sha256") or "").casefold().removeprefix("sha256:")
+        if source_hash and _file_sha256(backup).casefold() != source_hash:
+            raise IntegrationError(f"orig_backup.xml does not match manifest source hash: {backup}")
+
+        effective = Path(destination)
+        self.overlay_pending(backup, work, effective)
+        return effective, "pending_out_json", backup
 
     def overlay_pending(self, source_xml: str | Path, work_dir: str | Path, destination: str | Path) -> Path:
         """Copy the XML and overlay pending translations, so QA can check them before apply."""
-        if not self.available():
-            raise IntegrationError(f"eet_tool.py not found in {self.repo}")
         source = Path(source_xml)
         dest = Path(destination)
         merged = load_work_translations(work_dir)
