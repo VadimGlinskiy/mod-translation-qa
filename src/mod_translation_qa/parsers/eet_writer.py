@@ -57,7 +57,7 @@ class EetWriter:
         path: str | Path,
         edits: list[TextEdit],
         *,
-        expected_file_sha256: str | None = None,
+        expected_file_sha256: str,
         backup_dir: str | Path | None = None,
         journal_dir: str | Path | None = None,
         run_id: str | None = None,
@@ -68,9 +68,9 @@ class EetWriter:
             return WriteResult(0, None, None, sha256_bytes(target.read_bytes()))
         run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         doc = self.parser.open(target)
-        if expected_file_sha256 and doc.raw_sha256 != expected_file_sha256:
+        if doc.raw_sha256 != expected_file_sha256:
             raise EetWriteError(
-                "File changed since QA run; refusing to write. Re-run the check or pass --force."
+                "File changed since QA run; refusing to write. Re-run the check before applying fixes."
             )
         by_record: dict[int, list[TextEdit]] = {}
         for edit in edits:
@@ -150,6 +150,9 @@ class EetWriter:
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             backup_path = bdir / f"{target.name}.{stamp}.{run_id[:8]}.bak"
             shutil.copy2(target, backup_path)
+            if sha256_bytes(backup_path.read_bytes()) != doc.raw_sha256:
+                backup_path.unlink(missing_ok=True)
+                raise EetWriteError("Backup hash does not match the checked source; refusing to write")
 
         tmp = target.with_name(f"{target.name}.{run_id[:8]}.tmp")
         journal_path = None

@@ -42,9 +42,16 @@ def test_writer_changes_only_translation_bytes_and_preserves_document_format(tmp
     original_bytes = b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode("utf-8")
     path = tmp_path / "writer.xml"
     path.write_bytes(original_bytes)
-    record = next(EetParser().open(path).iter_records())
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+    backup_dir = tmp_path / "backups"
 
-    result = EetWriter().apply(path, [_edit(record, "Новый перевод")])
+    result = EetWriter().apply(
+        path,
+        [_edit(record, "Новый перевод")],
+        expected_file_sha256=doc.raw_sha256,
+        backup_dir=backup_dir,
+    )
 
     expected_bytes = original_bytes.replace(
         "<TRADUIT>Старый перевод</TRADUIT>".encode("utf-8"),
@@ -52,6 +59,8 @@ def test_writer_changes_only_translation_bytes_and_preserves_document_format(tmp
         1,
     )
     assert result.updated == 1
+    assert result.backup_path is not None
+    assert result.backup_path.read_bytes() == original_bytes
     assert path.read_bytes() == expected_bytes
     assert next(EetParser().open(path).iter_records()).translation == "Новый перевод"
 
@@ -80,7 +89,8 @@ def test_writer_verifies_temp_before_atomic_replace(tmp_path, monkeypatch) -> No
     path = tmp_path / "atomic.xml"
     original_bytes = _xml_bytes("Старый перевод")
     path.write_bytes(original_bytes)
-    record = next(EetParser().open(path).iter_records())
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
     replace = writer_module.os.replace
     observed = []
 
@@ -94,7 +104,9 @@ def test_writer_verifies_temp_before_atomic_replace(tmp_path, monkeypatch) -> No
         replace(source, destination)
 
     monkeypatch.setattr(writer_module.os, "replace", inspect_then_replace)
-    result = EetWriter().apply(path, [_edit(record, "Новый перевод")])
+    result = EetWriter().apply(
+        path, [_edit(record, "Новый перевод")], expected_file_sha256=doc.raw_sha256
+    )
 
     assert result.updated == 1
     assert len(observed) == 1
@@ -147,6 +159,39 @@ def test_writer_refuses_file_changed_since_analysis(tmp_path) -> None:
 
     assert path.read_bytes() == changed_bytes
 
+
+def test_writer_refuses_backup_that_does_not_match_checked_source(tmp_path, monkeypatch) -> None:
+    import pytest
+
+    import mod_translation_qa.parsers.eet_writer as writer_module
+    from mod_translation_qa.core.exceptions import EetWriteError
+
+    path = tmp_path / "backup-race.xml"
+    original_bytes = _xml_bytes("Исходный перевод")
+    path.write_bytes(original_bytes)
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+    real_copy2 = writer_module.shutil.copy2
+
+    def copy_changed_source(source, destination):
+        result = real_copy2(source, destination)
+        Path(destination).write_bytes(_xml_bytes("другой файл"))
+        return result
+
+    monkeypatch.setattr(writer_module.shutil, "copy2", copy_changed_source)
+
+    with pytest.raises(EetWriteError, match="Backup hash does not match"):
+        EetWriter().apply(
+            path,
+            [_edit(record, "Новый перевод")],
+            expected_file_sha256=doc.raw_sha256,
+            backup_dir=tmp_path / "backups",
+        )
+
+    assert path.read_bytes() == original_bytes
+    assert list((tmp_path / "backups").iterdir()) == []
+    assert list(tmp_path.glob("*.tmp")) == []
+
 def test_writer_expands_empty_translation_and_escapes_text(tmp_path) -> None:
     text = """<?xml version="1.0" encoding="utf-8"?>
 <DocumentElement>
@@ -168,7 +213,9 @@ def test_writer_expands_empty_translation_and_escapes_text(tmp_path) -> None:
     record = next(EetParser().open(path).iter_records())
     after_text = 'A & B <C> > "quoted" and \'apostrophe\'\nnext line'
 
-    result = EetWriter().apply(path, [_edit(record, after_text)])
+    result = EetWriter().apply(
+        path, [_edit(record, after_text)], expected_file_sha256=EetParser().open(path).raw_sha256
+    )
 
     expected_fragment = (
         '<TRADUIT>A &amp; B &lt;C&gt; &gt; "quoted" and \'apostrophe\'\r\nnext line</TRADUIT>'
