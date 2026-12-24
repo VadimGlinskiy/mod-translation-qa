@@ -33,13 +33,13 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
         return False, "replacement overlaps a tag or placeholder"
 
     before_placeholders = Counter(
-        x.casefold() for x in placeholder_tokens(record.translation, rules.placeholder_patterns)
+        x for x in placeholder_tokens(record.translation, rules.placeholder_patterns)
     )
     after_placeholders = Counter(
-        x.casefold() for x in placeholder_tokens(proposal.after_text, rules.placeholder_patterns)
+        x for x in placeholder_tokens(proposal.after_text, rules.placeholder_patterns)
     )
     original_placeholders = Counter(
-        x.casefold() for x in placeholder_tokens(record.original, rules.placeholder_patterns)
+        x for x in placeholder_tokens(record.original, rules.placeholder_patterns)
     )
     if before_placeholders != after_placeholders:
         return False, "replacement changes placeholders"

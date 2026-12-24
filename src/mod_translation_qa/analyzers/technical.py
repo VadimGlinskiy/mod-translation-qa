@@ -71,40 +71,26 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 message="Есть перевод, но пуст ORIGINAL",
             )
 
-        if rules.placeholder_patterns:
-            expected = placeholder_tokens(record.original, rules.placeholder_patterns)
-            actual = placeholder_tokens(text, rules.placeholder_patterns)
-            expected_cf = Counter(x.casefold() for x in expected)
-            actual_cf = Counter(x.casefold() for x in actual)
-            missing = expected_cf - actual_cf
-            extra = actual_cf - expected_cf
-            if missing or extra:
-                yield make_issue(
-                    record,
-                    analyzer=self.name,
-                    rule_id="placeholder_mismatch",
-                    severity=Severity.ERROR,
-                    category=IssueCategory.TECHNICAL,
-                    message=(
-                        "Не совпадают плейсхолдеры: "
-                        f"потеряны {dict(missing) or '{}'}, лишние {dict(extra) or '{}'}"
-                    ),
-                    original_fragment=" ".join(expected),
-                    context={"missing": dict(missing), "extra": dict(extra)},
-                )
-            elif expected != actual:
-                yield make_issue(
-                    record,
-                    analyzer=self.name,
-                    rule_id="placeholder_case_or_order",
-                    severity=Severity.INFO,
-                    category=IssueCategory.TECHNICAL,
-                    message="Плейсхолдеры совпадают без учёта регистра, но отличаются регистром или порядком",
-                    original_fragment=" ".join(expected),
-                    suggestion=" ".join(actual),
-                    confidence=0.7,
-                )
-
+        expected = placeholder_tokens(record.original, rules.placeholder_patterns)
+        actual = placeholder_tokens(text, rules.placeholder_patterns)
+        expected_counts = Counter(expected)
+        actual_counts = Counter(actual)
+        missing = expected_counts - actual_counts
+        extra = actual_counts - expected_counts
+        if missing or extra:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="placeholder_mismatch",
+                severity=Severity.ERROR,
+                category=IssueCategory.TECHNICAL,
+                message=(
+                    "Не совпадают форматные метки: "
+                    f"потеряны {dict(missing) or '{}'}, лишние {dict(extra) or '{}'}"
+                ),
+                original_fragment=" ".join(expected),
+                context={"missing": dict(missing), "extra": dict(extra)},
+            )
         if kind == RecordKind.BOOK_TEXT or rules.check_tags_all:
             expected_tags = tag_counter(record.original)
             actual_tags = tag_counter(text)

@@ -4,6 +4,12 @@ import re
 from collections import Counter
 
 TAG_RE = re.compile(r"<[^<>]+>")
+_BUILTIN_PLACEHOLDER_PATTERNS = (
+    r"%(?:\d+\$)?[-+#0 ]*\d*(?:\.\d+)?(?:hh|ll|[hlLzjt])?[diuoxXfFeEgGaAcspn]",
+    r"%[A-Za-z][A-Za-z0-9_]*",
+    r"(?<!\{)\{(?:\d+|[A-Za-z_][A-Za-z0-9_]*)(?::[^{}]*)?\}(?!\})",
+    r"<Alias=[^<>]+>",
+)
 
 
 def normalized_tag(tag: str) -> str:
@@ -22,14 +28,11 @@ def tag_counter(text: str) -> Counter[str]:
     return Counter(normalized_tag(tag) for tag in TAG_RE.findall(text or ""))
 
 
-def placeholder_regex(patterns: list[str]):
-    if not patterns:
-        return None
-    return re.compile("|".join(f"(?:{p})" for p in patterns))
+def placeholder_regex(patterns: list[str]) -> re.Pattern[str]:
+    combined = tuple(dict.fromkeys((*patterns, *_BUILTIN_PLACEHOLDER_PATTERNS)))
+    return re.compile("|".join(f"(?:{pattern})" for pattern in combined))
 
 
 def placeholder_tokens(text: str, patterns: list[str]) -> list[str]:
     regex = placeholder_regex(patterns)
-    if regex is None:
-        return []
-    return [m.group(0) for m in regex.finditer(text or "")]
+    return [match.group(0) for match in regex.finditer(text or "")]
