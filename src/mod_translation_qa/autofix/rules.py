@@ -43,6 +43,8 @@ def build_proposal(issue: Issue, record: EetRecord) -> FixProposal:
     start, end = issue.fragment_start, issue.fragment_end
     if not (0 <= start <= end <= len(record.translation)):
         raise ProposalRejected("fragment span is outside the translation")
+    if start == end:
+        raise ProposalRejected("empty fragment span is ambiguous")
     before_fragment = record.translation[start:end]
     if before_fragment != issue.original_fragment:
         raise ProposalRejected(

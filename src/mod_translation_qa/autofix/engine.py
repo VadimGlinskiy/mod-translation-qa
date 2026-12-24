@@ -46,7 +46,12 @@ class AutoFixEngine:
             )
         target = Path(path)
         qa_result = self.qa.check_file(target, progress=progress)
-        candidates = [
+        conflicting_records = {
+            issue.record_ordinal
+            for issue in qa_result.issues
+            if issue.rule_id == "context_source_conflict" and issue.record_ordinal >= 0
+        }
+        all_candidates = [
             issue
             for issue in qa_result.issues
             if (not issue_ids or issue.issue_id in issue_ids)
@@ -54,14 +59,28 @@ class AutoFixEngine:
             and issue.suggestion
             and issue.fragment_start is not None
         ]
+        blocked_by_glossary = [issue for issue in all_candidates if issue.record_ordinal in conflicting_records]
+        candidates = [issue for issue in all_candidates if issue.record_ordinal not in conflicting_records]
         if not candidates:
-            return FixResult(run_id=qa_result.run_id, file_path=str(target.resolve()), status="no_changes")
+            return FixResult(
+                run_id=qa_result.run_id,
+                file_path=str(target.resolve()),
+                status="no_changes",
+                skipped=len(blocked_by_glossary),
+                messages=[
+                    f"{issue.record_id}/{issue.rule_id}: skipped because the source term has a glossary conflict"
+                    for issue in blocked_by_glossary[:50]
+                ],
+            )
 
         needed = {issue.record_ordinal for issue in candidates if issue.record_ordinal >= 0}
         records = self._load_records(target, needed)
         proposals: list[FixProposal] = []
-        skipped = 0
-        messages: list[str] = []
+        skipped = len(blocked_by_glossary)
+        messages: list[str] = [
+            f"{issue.record_id}/{issue.rule_id}: skipped because the source term has a glossary conflict"
+            for issue in blocked_by_glossary[:50]
+        ]
         for issue in candidates:
             if not eligible(issue, mode):
                 skipped += 1

@@ -23,6 +23,13 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
         return False, "fragment span outside translation"
     if record.translation[proposal.fragment_start : proposal.fragment_end] != proposal.before_fragment:
         return False, "fragment no longer matches"
+    expected_after = (
+        record.translation[: proposal.fragment_start]
+        + proposal.after_fragment
+        + record.translation[proposal.fragment_end :]
+    )
+    if proposal.after_text != expected_after:
+        return False, "replacement does not match the declared local span"
     if proposal.after_text == proposal.before_text:
         return False, "replacement changes nothing"
     if proposal.level == AutofixLevel.SAFE:
