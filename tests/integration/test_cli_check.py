@@ -215,6 +215,37 @@ def test_context_file_metadata_is_present_in_all_report_formats(tmp_path) -> Non
     assert item["sha256"] in outputs["html"]
 
 
+def test_repeat_check_reuses_only_unchanged_record_cache(tmp_path) -> None:
+    from mod_translation_qa.config import QaConfig
+    from mod_translation_qa.core.engine import QAEngine
+
+    source = tmp_path / "two_records.xml"
+    first = """  <ESP>
+    <GRUP>INFO</GRUP><ID>0001</ID><EDID>one</EDID><CHAMP>NAME</CHAMP>
+    <ORIGINAL>First line.</ORIGINAL><TRADUIT>Первая строка.</TRADUIT><INDEX>-1</INDEX><STATUS>50</STATUS>
+  </ESP>"""
+    second = """  <ESP>
+    <GRUP>INFO</GRUP><ID>0002</ID><EDID>two</EDID><CHAMP>NAME</CHAMP>
+    <ORIGINAL>Second line.</ORIGINAL><TRADUIT>Вторая строка.</TRADUIT><INDEX>-1</INDEX><STATUS>50</STATUS>
+  </ESP>"""
+    source.write_text(f'<DocumentElement>\n{first}\n{second}\n</DocumentElement>\n', encoding="utf-8")
+    config = QaConfig(language_tool=False, db_path=tmp_path / "qa.sqlite", progress_every=0)
+    engine = QAEngine("morrowind", config)
+
+    initial = engine.check_file(source, analyzers={"technical"}, progress=False)
+    repeated = engine.check_file(source, analyzers={"technical"}, progress=False)
+    source.write_text(
+        f'<DocumentElement>\n{first}\n{second.replace("Вторая строка.", "Обновлённая строка.")}\n</DocumentElement>\n',
+        encoding="utf-8",
+    )
+    changed = engine.check_file(source, analyzers={"technical"}, progress=False)
+
+    assert (initial.cache_hits, initial.cache_misses) == (0, 2)
+    assert (repeated.cache_hits, repeated.cache_misses) == (2, 0)
+    assert (changed.cache_hits, changed.cache_misses) == (1, 1)
+    assert repeated.summary.total == initial.summary.total
+
+
 def _write_single_record(path: Path, original: str, translation: str) -> None:
     path.write_text(
         f"""<?xml version="1.0" encoding="utf-8"?>

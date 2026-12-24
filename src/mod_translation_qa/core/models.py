@@ -231,6 +231,8 @@ class QaRunResult(BaseModel):
     analyzer_status: dict[str, str] = Field(default_factory=dict)
     skipped_analyzers: list[str] = Field(default_factory=list)
     analyzer_errors: list[str] = Field(default_factory=list)
+    cache_hits: int = Field(default=0, ge=0)
+    cache_misses: int = Field(default=0, ge=0)
     context_files: list[ContextFile] = Field(default_factory=list)
     context_conflicts: list[SourceConflict] = Field(default_factory=list)
     context_warnings: list[str] = Field(default_factory=list)

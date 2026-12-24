@@ -94,6 +94,9 @@ def check(
     if report not in {"console", "json", "html"}:
         raise typer.BadParameter("report must be console, json or html")
     config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
+    if save and config.db_path is None:
+        config.db_path = default_db_path(Path.cwd())
+        init_db(config.db_path)
     try:
         engine = QAEngine(profile, config)
         result = engine.check_file(
