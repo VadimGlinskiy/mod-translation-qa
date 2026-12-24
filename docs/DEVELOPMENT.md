@@ -2,7 +2,7 @@
 
 ## Поддерживаемая среда
 
-Проект поддерживает Windows 10/11 x64 и CPython 3.12.x. Локально проверена версия Python 3.12.10. Java 21 нужна только для локального сервера LanguageTool; без неё остальные анализаторы продолжают работу.
+Проект поддерживает Windows 10/11 x64 и CPython 3.12.x. Локально проверена версия Python 3.12.10. Для локального сервера LanguageTool 6.8 нужна Java 17 или новее; без Java остальные анализаторы продолжают работу.
 
 ## Установка
 
@@ -21,7 +21,18 @@ uv run --locked modqa version
 uv run --locked modqa profile list
 ```
 
-При первой настройке LanguageTool скачивает локальный сервер. После этого его проверки работают без сети. Словарь Hunspell в репозиторий не входит; его путь передаётся параметром `--hunspell-dict`.
+При первом использовании `language_tool_python` автоматически скачивает локальный сервер LanguageTool. Для этого запуска нужна сеть. Сервер сохраняется в `%USERPROFILE%\.cache\language_tool_python`; после загрузки проверки работают офлайн. Скачать его заранее можно командой:
+
+```powershell
+uv run --locked python -c "import language_tool_python; tool = language_tool_python.LanguageTool('ru-RU'); tool.close()"
+```
+
+Hunspell запускается через Python-пакет `spylls` и использует словари Hunspell в виде пары `.aff` + `.dic`. Словарь в репозиторий не входит. В этой среде файлы уже находятся в `D:\Projects\ESP\Dictionaries\ru_RU.aff` и `ru_RU.dic`; передайте путь к одному из файлов параметром `--hunspell-dict`, например:
+
+```powershell
+uv run --locked modqa check .\mod.xml --profile morrowind --hunspell-dict "D:\Projects\ESP\Dictionaries\ru_RU.aff"
+```
+
 ## Проверки
 
 Когда в тестовых каталогах есть тесты, запускайте их из корня:
