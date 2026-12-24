@@ -27,7 +27,7 @@ def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
 
 
 def _mask_profile_source_terms(text: str, context: AnalyzerContext) -> str:
-    masked = mask_tags_and_placeholders(text)
+    masked = mask_tags_and_placeholders(text, context.profile.rules.placeholder_patterns)
     sources = {term.source.strip() for term in context.profile.terminology.terms if term.source.strip()}
     sources.update(name.source.strip() for name in context.profile.proper_names.names if name.source.strip())
     for source in sorted(sources, key=len, reverse=True):

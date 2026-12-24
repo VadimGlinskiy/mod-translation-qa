@@ -24,7 +24,7 @@ class SyntaxAnalyzer(BaseAnalyzer):
         text = record.translation
         if not text.strip():
             return
-        masked = mask_tags_and_placeholders(text)
+        masked = mask_tags_and_placeholders(text, context.profile.rules.placeholder_patterns)
         for opening, closing in _PAIRS.items():
             if masked.count(opening) != masked.count(closing):
                 yield make_issue(

@@ -54,7 +54,7 @@ class StyleAnalyzer(BaseAnalyzer):
                 fragment_end=match.end(),
                 confidence=0.8,
             )
-        masked = mask_tags_and_placeholders(text)
+        masked = mask_tags_and_placeholders(text, context.profile.rules.placeholder_patterns)
         max_words = context.profile.rules.max_sentence_words
         for start, end in split_sentence_spans(masked):
             sentence = masked[start:end]

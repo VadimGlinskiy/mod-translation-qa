@@ -3,9 +3,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from mod_translation_qa.parsers.format_tokens import placeholder_regex
+
 WHITESPACE_RE = re.compile(r"\s+")
 HTML_TAG_RE = re.compile(r"<[^<>]+>")
-PLACEHOLDER_RE = re.compile(r"%[A-Za-z][A-Za-z0-9_]*|%[0-9.]*[A-Za-z]")
+PLACEHOLDER_RE = placeholder_regex([])
 BRACKET_TOKEN_RE = re.compile(r"\[(?:PAGEBREAK|[A-Z][A-Z0-9_]*)\]", re.IGNORECASE)
 CYRILLIC_TOKEN_RE = re.compile(r"[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*")
 WORD_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё]+(?:['’\-][A-Za-zА-Яа-яЁё]+)*")
@@ -34,16 +36,18 @@ def mask_ranges(text: str, ranges: list[tuple[int, int]]) -> str:
     return "".join(chars)
 
 
-def mask_tags_and_placeholders(text: str) -> str:
+def mask_tags_and_placeholders(text: str, placeholder_patterns: list[str] | None = None) -> str:
     ranges = [(m.start(), m.end()) for m in HTML_TAG_RE.finditer(text)]
-    ranges += [(m.start(), m.end()) for m in PLACEHOLDER_RE.finditer(text)]
+    placeholders = placeholder_regex(placeholder_patterns or [])
+    ranges += [(m.start(), m.end()) for m in placeholders.finditer(text)]
     ranges += [(m.start(), m.end()) for m in BRACKET_TOKEN_RE.finditer(text)]
     return mask_ranges(text, ranges)
 
 
-def protected_ranges(text: str) -> list[tuple[int, int]]:
+def protected_ranges(text: str, placeholder_patterns: list[str] | None = None) -> list[tuple[int, int]]:
     ranges = [(m.start(), m.end()) for m in HTML_TAG_RE.finditer(text)]
-    ranges += [(m.start(), m.end()) for m in PLACEHOLDER_RE.finditer(text)]
+    placeholders = placeholder_regex(placeholder_patterns or [])
+    ranges += [(m.start(), m.end()) for m in placeholders.finditer(text)]
     ranges += [(m.start(), m.end()) for m in BRACKET_TOKEN_RE.finditer(text)]
     return sorted(ranges)
 

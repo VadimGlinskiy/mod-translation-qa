@@ -26,6 +26,7 @@ class MorphologyAnalyzer(BaseAnalyzer):
             check_agreement_enabled=bool(self.option("check_agreement", True)),
             check_prepositions_enabled=bool(self.option("check_prepositions", True)),
             check_numerals_enabled=bool(self.option("check_numerals", True)),
+            placeholder_patterns=context.profile.rules.placeholder_patterns,
         )
         for finding in findings:
             yield make_issue(

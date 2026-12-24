@@ -29,8 +29,9 @@ class SemanticAnalyzer(BaseAnalyzer):
         original, translation = record.original, record.translation
         if not original.strip() or not translation.strip():
             return
-        orig_plain = mask_tags_and_placeholders(original)
-        trans_plain = mask_tags_and_placeholders(translation)
+        placeholder_patterns = context.profile.rules.placeholder_patterns
+        orig_plain = mask_tags_and_placeholders(original, placeholder_patterns)
+        trans_plain = mask_tags_and_placeholders(translation, placeholder_patterns)
 
         missing_digits = Counter(_DIGITS.findall(orig_plain)) - Counter(_DIGITS.findall(trans_plain))
         if missing_digits:

@@ -46,13 +46,15 @@ class SpellingAnalyzer(BaseAnalyzer):
         text = record.translation
         if not text.strip():
             return
-        protected = protected_ranges(text)
+        placeholder_patterns = context.profile.rules.placeholder_patterns
+        protected = protected_ranges(text, placeholder_patterns)
         flagged: set[tuple[int, int]] = set()
         use_lt = bool(self.option("use_language_tool", True))
         use_hunspell = bool(self.option("use_hunspell", True))
 
         if use_lt:
-            for match in context.services.language_tool.check(text):
+            masked = mask_tags_and_placeholders(text, placeholder_patterns)
+            for match in context.services.language_tool.check(masked):
                 category = str(getattr(match, "category", ""))
                 rule_id = str(getattr(match, "rule_id", ""))
                 if category not in _SPELLING_CATEGORIES and "SPELL" not in rule_id.upper():
@@ -85,7 +87,7 @@ class SpellingAnalyzer(BaseAnalyzer):
                 )
 
         if use_hunspell and context.services.hunspell.available:
-            masked = mask_tags_and_placeholders(text)
+            masked = mask_tags_and_placeholders(text, placeholder_patterns)
             for token in tokenize_words(masked):
                 if token.start < 0 or token.end <= token.start:
                     continue

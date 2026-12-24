@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from mod_translation_qa.profiles.base import AnalyzerConfig
+from mod_translation_qa.analyzers.grammar import GrammarAnalyzer
+from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
+from mod_translation_qa.analyzers.spelling import SpellingAnalyzer
+
+
+class CapturingLanguageTool:
+    def __init__(self, matches=()) -> None:
+        self.matches = list(matches)
+        self.checked_texts: list[str] = []
+
+    def check(self, text: str):
+        self.checked_texts.append(text)
+        return self.matches
+
+
+def test_grammar_analyzer_masks_placeholders_before_check_and_keeps_source_offsets(
+    context, make_record
+) -> None:
+    text = "Иди {0} домой."
+    start = text.index("домой")
+    tool = CapturingLanguageTool(
+        [
+            SimpleNamespace(
+                category="GRAMMAR",
+                rule_id="TestGrammarRule",
+                message="Проверьте фразу",
+                offset=start,
+                error_length=len("домой"),
+                replacements=["домой"],
+            )
+        ]
+    )
+    context.services.language_tool = tool
+    record = make_record("Go home.", text)
+
+    issues = list(GrammarAnalyzer().analyze(record, context))
+
+    assert len(tool.checked_texts) == 1
+    assert len(tool.checked_texts[0]) == len(text)
+    assert tool.checked_texts[0][text.index("{0}") : text.index("{0}") + 3] == "   "
+    assert len(issues) == 1
+    assert issues[0].original_fragment == "домой"
+
+
+def test_spelling_analyzer_masks_profile_variables_before_language_tool(
+    context, make_record
+) -> None:
+    text = "Имя @Игрок@ сохранено."
+    context.profile.rules.placeholder_patterns.append(r"@[^@]+@")
+    tool = CapturingLanguageTool()
+    context.services.language_tool = tool
+    analyzer = SpellingAnalyzer(AnalyzerConfig(options={"use_hunspell": False}))
+    record = make_record("Name @Player@ saved.", text)
+
+    issues = list(analyzer.analyze(record, context))
+
+    start = text.index("@Игрок@")
+    assert tool.checked_texts[0][start : start + len("@Игрок@")] == " " * len("@Игрок@")
+    assert issues == []
+
+
+def test_morphology_does_not_join_words_across_profile_variable(context, make_record) -> None:
+    context.profile.rules.placeholder_patterns.append(r"@[^@]+@")
+    record = make_record("To the house.", "К @дом@.")
+
+    issues = list(MorphologyAnalyzer().analyze(record, context))
+
+    assert issues == []

@@ -4,7 +4,11 @@ from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.core.models import AutofixLevel, EetRecord, Issue, IssueCategory, RecordKind, Severity
-from mod_translation_qa.parsers.text_normalizer import in_ranges, protected_ranges
+from mod_translation_qa.parsers.text_normalizer import (
+    in_ranges,
+    mask_tags_and_placeholders,
+    protected_ranges,
+)
 
 _GRAMMAR_CATEGORIES = {"GRAMMAR", "PUNCTUATION"}
 _STYLE_CATEGORIES = {"STYLE", "REDUNDANCY", "TYPOGRAPHY", "CASING", "MISC"}
@@ -24,9 +28,11 @@ class GrammarAnalyzer(BaseAnalyzer):
         text = record.translation
         if not text.strip():
             return
-        protected = protected_ranges(text)
+        placeholder_patterns = context.profile.rules.placeholder_patterns
+        masked = mask_tags_and_placeholders(text, placeholder_patterns)
+        protected = protected_ranges(text, placeholder_patterns)
         seen: set[tuple[int, int, str]] = set()
-        for match in context.services.language_tool.check(text):
+        for match in context.services.language_tool.check(masked):
             category = str(getattr(match, "category", ""))
             rule_id = str(getattr(match, "rule_id", ""))
             if category not in _GRAMMAR_CATEGORIES and category not in _STYLE_CATEGORIES:
@@ -34,7 +40,12 @@ class GrammarAnalyzer(BaseAnalyzer):
             start = int(match.offset)
             end = start + int(match.error_length)
             key = (start, end, rule_id)
-            if key in seen or in_ranges(start, protected):
+            overlaps_protected = any(
+                (start < protected_end and protected_start < end)
+                or protected_start <= start < protected_end
+                for protected_start, protected_end in protected
+            )
+            if key in seen or overlaps_protected or in_ranges(start, protected):
                 continue
             seen.add(key)
             fragment = text[start:end]
