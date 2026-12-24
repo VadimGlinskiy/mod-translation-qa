@@ -32,12 +32,18 @@ def init_db(path: str | Path) -> Path:
                 continue
             if version in applied:
                 continue
-            conn.executescript(migration.read_text(encoding="utf-8"))
-            conn.execute(
-                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
-                (version, datetime.now(timezone.utc).isoformat()),
+            applied_at = datetime.now(timezone.utc).isoformat().replace("'", "''")
+            script = (
+                "BEGIN IMMEDIATE;\n"
+                + migration.read_text(encoding="utf-8")
+                + f"\nINSERT INTO schema_migrations(version, applied_at) VALUES ({version}, '{applied_at}');\n"
+                + "COMMIT;"
             )
-            conn.commit()
+            try:
+                conn.executescript(script)
+            except Exception:
+                conn.rollback()
+                raise
         return p
     finally:
         conn.close()
@@ -60,5 +66,13 @@ def integrity_check(path: str | Path) -> str:
     conn = sqlite3.connect(str(path))
     try:
         return conn.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def foreign_key_check(path: str | Path) -> list[tuple]:
+    conn = sqlite3.connect(str(path))
+    try:
+        return [tuple(row) for row in conn.execute("PRAGMA foreign_key_check")]
     finally:
         conn.close()
