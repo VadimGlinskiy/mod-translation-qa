@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CASES = ("nomn", "gent", "datv", "accs", "ablt", "loct")
 
 
 class ProperNameEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     canonical: str
     source: str = ""
     gender: Literal["masc", "femn", "neut", ""] = ""
@@ -34,4 +36,6 @@ class ProperNameEntry(BaseModel):
 
 
 class ProperNamesData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     names: list[ProperNameEntry] = Field(default_factory=list)

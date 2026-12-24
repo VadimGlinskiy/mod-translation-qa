@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from mod_translation_qa.core.models import EetRecord, RecordKind
 from mod_translation_qa.dictionaries.exceptions import ExceptionsData
@@ -12,6 +13,8 @@ from mod_translation_qa.dictionaries.terminology import TerminologyData
 
 
 class ProfileMeta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     name: str
     language: str = "ru"
@@ -21,11 +24,15 @@ class ProfileMeta(BaseModel):
 
 
 class AnalyzerConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     enabled: bool = True
     options: dict[str, Any] = Field(default_factory=dict)
 
 
 class GameRules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     forbidden_glyphs: str = ""
     glyph_replacements: dict[str, str] = Field(default_factory=dict)
     check_cp1251: bool = True
@@ -49,6 +56,16 @@ class GameRules(BaseModel):
     informal_address: str = "ты"
     max_sentence_words: int = 45
 
+    @field_validator("placeholder_patterns")
+    @classmethod
+    def _valid_placeholder_patterns(cls, patterns: list[str]) -> list[str]:
+        for pattern in patterns:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"invalid placeholder regex {pattern!r}: {exc}") from exc
+        return patterns
+
     @staticmethod
     def _field(record: EetRecord) -> str:
         return f"{record.identity.grup}.{record.identity.champ}"
@@ -58,6 +75,8 @@ class GameRules(BaseModel):
 
 
 class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     meta: ProfileMeta
     analyzers: dict[str, AnalyzerConfig] = Field(default_factory=dict)
     rules: GameRules = Field(default_factory=GameRules)
