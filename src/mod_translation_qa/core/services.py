@@ -55,7 +55,19 @@ class LanguageToolService:
         try:
             import language_tool_python
 
-            self._tool = language_tool_python.LanguageTool(self.language)
+            language_tool_type = language_tool_python.LanguageTool
+
+            class SingleAttemptLanguageTool(language_tool_type):
+                # language_tool_python 4.0.0 otherwise cycles through every port after
+                # a local server startup failure, keeping QA blocked for a long time.
+                def _start_server_on_free_port(self) -> None:
+                    try:
+                        self._start_local_server()
+                    except Exception:
+                        self._terminate_server()
+                        raise
+
+            self._tool = SingleAttemptLanguageTool(self.language)
             self.status = "ok"
         except Exception as exc:  # noqa: BLE001 - optional external service
             self.status = "unavailable"
@@ -119,8 +131,15 @@ class LanguageToolService:
                     continue
                 result.extend(self._to_match(raw, start) for raw in tool.check(chunk))
         except Exception as exc:  # noqa: BLE001
-            self.status = "error"
+            self.status = "unavailable"
             self.error = f"{type(exc).__name__}: {exc}"
+            tool = self._tool
+            self._tool = None
+            if tool is not None:
+                try:
+                    tool.close()
+                except Exception:  # noqa: BLE001
+                    pass
             return []
         self._cache.set(key, result)
         return result
