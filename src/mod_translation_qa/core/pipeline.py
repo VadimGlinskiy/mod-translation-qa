@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import sys
+import time
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+from mod_translation_qa._version import __version__
+from mod_translation_qa.analyzers.base import AnalyzerContext, RunStats
+from mod_translation_qa.config import QaConfig
+from mod_translation_qa.context.models import ProjectContext
+from mod_translation_qa.context.records import RecordNeighbors
+from mod_translation_qa.core.exceptions import QaError
+from mod_translation_qa.core.models import (
+    DocumentInfoModel,
+    EetRecord,
+    Issue,
+    QaRunResult,
+    RecordFilter,
+)
+from mod_translation_qa.core.registry import build_analyzers
+from mod_translation_qa.core.scoring import qa_status, score_issues, summarize
+from mod_translation_qa.core.services import Services
+from mod_translation_qa.dictionaries.manager import DictionaryManager
+from mod_translation_qa.morphology.engine import MorphEngine
+from mod_translation_qa.parsers.eet_parser import EetParser
+from mod_translation_qa.profiles.base import Profile
+
+
+class Pipeline:
+    def __init__(
+        self,
+        profile: Profile,
+        config: QaConfig | None = None,
+        *,
+        analyzers: set[str] | None = None,
+        record_filter: RecordFilter | None = None,
+        progress: bool = True,
+        project_context: ProjectContext | None = None,
+    ) -> None:
+        self.profile = profile
+        self.config = config or QaConfig()
+        self.analyzers = build_analyzers(profile, analyzers)
+        self.record_filter = record_filter or RecordFilter()
+        self.progress = progress
+        self.project_context = project_context
+
+    def run(self, path: str | Path) -> QaRunResult:
+        return self.run_many([path])
+
+    def run_many(self, paths: list[str | Path]) -> QaRunResult:
+        if not paths:
+            raise QaError("No XML files to check")
+        resolved = [Path(p).resolve() for p in paths]
+        started_at = datetime.now(timezone.utc)
+        timer = time.perf_counter()
+        parser = EetParser(
+            max_file_bytes=self.config.max_file_bytes,
+            max_field_chars=self.config.max_field_chars,
+        )
+        dictionaries = DictionaryManager(self.profile, self.project_context)
+        morph = MorphEngine(dictionaries)
+        services = Services(self.config)
+        stats = RunStats()
+        context = AnalyzerContext(
+            profile=self.profile,
+            dictionaries=dictionaries,
+            morph=morph,
+            services=services,
+            config=self.config,
+            stats=stats,
+            project_context=self.project_context,
+        )
+        issues: list[Issue] = []
+        interrupted = False
+        first_document = None
+        try:
+            for path in resolved:
+                document = parser.open(path)
+                if first_document is None:
+                    first_document = document
+                neighbors = RecordNeighbors()
+                for record in document.iter_records():
+                    stats.records_seen += 1
+                    record.kind = self.profile.classify(record)
+                    neighbors.observe(record)
+                    if not self.record_filter.accepts(record):
+                        continue
+                    stats.records_checked += 1
+                    for name, analyzer in self.analyzers.items():
+                        try:
+                            produced = analyzer.analyze(record, context)
+                            if produced is None:
+                                continue
+                            for issue in produced:
+                                if dictionaries.is_excepted(
+                                    issue.analyzer,
+                                    issue.rule_id,
+                                    record.translation,
+                                    issue.original_fragment,
+                                ):
+                                    continue
+                                issue.file_path = str(path)
+                                if not issue.evidence:
+                                    if issue.source and issue.source != "profile":
+                                        issue.evidence = [issue.source]
+                                    elif self.project_context:
+                                        issue.evidence = ["profile:" + self.profile.meta.id]
+                                issue.context = neighbors.enrich_issue_context(record, issue.context)
+                                issues.append(issue)
+                        except Exception as exc:  # noqa: BLE001 - one analyzer must not stop the run
+                            stats.analyzer_status[name] = "error"
+                            stats.analyzer_errors.append(
+                                f"{name} at {path.name}:{record.record_id}: {type(exc).__name__}: {exc}"
+                            )
+                    if self.progress and self.config.progress_every and stats.records_checked % self.config.progress_every == 0:
+                        print(
+                            f"checked {stats.records_checked:,} records, {len(issues):,} issues",
+                            file=sys.stderr,
+                        )
+                    if self.record_filter.limit and stats.records_checked >= self.record_filter.limit:
+                        break
+                if self.record_filter.limit and stats.records_checked >= self.record_filter.limit:
+                    break
+        except KeyboardInterrupt:
+            interrupted = True
+            stats.analyzer_errors.append("interrupted by user")
+        finally:
+            if not interrupted:
+                for name, analyzer in self.analyzers.items():
+                    try:
+                        produced = analyzer.finalize(context)
+                        if produced is None:
+                            continue
+                        for issue in produced:
+                            issues.append(issue)
+                    except Exception as exc:  # noqa: BLE001
+                        stats.analyzer_status[name] = "error"
+                        stats.analyzer_errors.append(f"{name}.finalize: {type(exc).__name__}: {exc}")
+            services.close()
+
+        assert first_document is not None
+        status_map = self._analyzer_status(stats, services)
+        summary = summarize(issues, records_checked=stats.records_checked)
+        status = qa_status(issues, analyzer_errors=stats.analyzer_errors, interrupted=interrupted)
+        finished_at = datetime.now(timezone.utc)
+        info = first_document.info(record_count=stats.records_seen)
+        return QaRunResult(
+            engine_version=__version__,
+            profile_id=self.profile.meta.id,
+            profile_version=self.profile.version,
+            file_path=str(resolved[0]),
+            file_sha256=first_document.raw_sha256,
+            started_at=started_at.isoformat(),
+            finished_at=finished_at.isoformat(),
+            duration_seconds=round(time.perf_counter() - timer, 3),
+            document=DocumentInfoModel(**asdict(info)),
+            status=status,
+            score=round(score_issues(issues), 2),
+            issues=issues,
+            summary=summary,
+            analyzer_status=status_map,
+            analyzer_errors=stats.analyzer_errors,
+            context_files=self.project_context.files if self.project_context else [],
+            context_conflicts=self.project_context.conflicts if self.project_context else [],
+            context_warnings=self.project_context.warnings if self.project_context else [],
+            files=[str(p) for p in resolved],
+            options={
+                "analyzers": list(self.analyzers),
+                "only_translated": self.record_filter.only_translated,
+                "statuses": sorted(self.record_filter.statuses) if self.record_filter.statuses else None,
+                "limit": self.record_filter.limit,
+                "interrupted": interrupted,
+            },
+        )
+
+    def _analyzer_status(self, stats: RunStats, services: Services) -> dict[str, str]:
+        service_status = services.status()
+        result: dict[str, str] = {}
+        for name in self.analyzers:
+            if stats.analyzer_status.get(name) == "error":
+                result[name] = "error"
+            elif name == "spelling":
+                lt_ok = service_status.get("language_tool") in {"ok", "not_started"}
+                hs_ok = service_status.get("hunspell") in {"ok", "not_started"}
+                if not lt_ok and not hs_ok:
+                    result[name] = "unavailable"
+                elif not lt_ok or not hs_ok:
+                    result[name] = "partial"
+                else:
+                    result[name] = "ok"
+            elif name == "grammar":
+                result[name] = "ok" if service_status.get("language_tool") in {"ok", "not_started"} else "unavailable"
+            else:
+                result[name] = "ok"
+        return result

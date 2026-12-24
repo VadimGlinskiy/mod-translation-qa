@@ -1,0 +1,100 @@
+names:
+  - canonical: Неревар
+    source: Nerevar
+    gender: masc
+    animacy: anim
+    forms:
+      nomn: Неревар
+      gent: Неревара
+      datv: Неревару
+      accs: Неревара
+      ablt: Нереваром
+      loct: Нереваре
+  - canonical: Нереварин
+    source: Nerevarine
+    gender: masc
+    animacy: anim
+    forms:
+      nomn: Нереварин
+      gent: Нереварина
+      datv: Нереварину
+      accs: Нереварина
+      ablt: Нереварином
+      loct: Нереварине
+  - canonical: Вивек
+    source: Vivec
+    gender: masc
+    animacy: anim
+    forms:
+      nomn: Вивек
+      gent: Вивека
+      datv: Вивеку
+      accs: Вивека
+      ablt: Вивеком
+      loct: Вивеке
+  - canonical: Вварденфелл
+    source: Vvardenfell
+    gender: masc
+    animacy: inan
+    forms:
+      nomn: Вварденфелл
+      gent: Вварденфелла
+      datv: Вварденфеллу
+      accs: Вварденфелл
+      ablt: Вварденфеллом
+      loct: Вварденфелле
+  - canonical: Балмора
+    source: Balmora
+    gender: femn
+    animacy: inan
+    forms:
+      nomn: Балмора
+      gent: Балморы
+      datv: Балморе
+      accs: Балмору
+      ablt: Балморой
+      loct: Балморе
+  - canonical: Альмалексия
+    source: Almalexia
+    gender: femn
+    animacy: anim
+    forms:
+      nomn: Альмалексия
+      gent: Альмалексии
+      datv: Альмалексии
+      accs: Альмалексию
+      ablt: Альмалексией
+      loct: Альмалексии
+  - canonical: "Альд'рун"
+    source: "Ald'ruhn"
+    gender: masc
+    animacy: inan
+    forms:
+      nomn: "Альд'рун"
+      gent: "Альд'руна"
+      datv: "Альд'руну"
+      accs: "Альд'рун"
+      ablt: "Альд'руном"
+      loct: "Альд'руне"
+  - canonical: Морнхолд
+    source: Mournhold
+    gender: masc
+    animacy: inan
+    forms:
+      nomn: Морнхолд
+      gent: Морнхолда
+      datv: Морнхолду
+      accs: Морнхолд
+      ablt: Морнхолдом
+      loct: Морнхолде
+  - canonical: Солстхейм
+    source: Solstheim
+    gender: masc
+    animacy: inan
+    forms:
+      nomn: Солстхейм
+      gent: Солстхейма
+      datv: Солстхейму
+      accs: Солстхейм
+      ablt: Солстхеймом
+      loct: Солстхейме

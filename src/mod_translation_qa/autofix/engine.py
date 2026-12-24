@@ -1,0 +1,195 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from mod_translation_qa.autofix.rollback import rollback_run
+from mod_translation_qa.autofix.rules import (
+    ProposalRejected,
+    build_proposal,
+    eligible,
+    resolve_conflicts,
+)
+from mod_translation_qa.autofix.validator import validate
+from mod_translation_qa.core.engine import QAEngine
+from mod_translation_qa.core.models import (
+    EetRecord,
+    FixProposal,
+    FixResult,
+    Issue,
+    Severity,
+)
+from mod_translation_qa.parsers.eet_parser import EetParser
+from mod_translation_qa.parsers.eet_writer import EetWriter, TextEdit
+
+
+class AutoFixEngine:
+    def __init__(self, qa_engine: QAEngine) -> None:
+        self.qa = qa_engine
+
+    def run(
+        self,
+        path: str | Path,
+        *,
+        mode: str = "safe",
+        dry_run: bool = False,
+        interactive: bool = False,
+        yes: bool = False,
+        progress: bool = True,
+        issue_ids: set[str] | None = None,
+    ) -> FixResult:
+        target = Path(path)
+        qa_result = self.qa.check_file(target, progress=progress)
+        candidates = [
+            issue
+            for issue in qa_result.issues
+            if (not issue_ids or issue.issue_id in issue_ids)
+            and issue.autofix_level.value != "none"
+            and issue.suggestion
+            and issue.fragment_start is not None
+        ]
+        if not candidates:
+            return FixResult(run_id=qa_result.run_id, file_path=str(target.resolve()), status="no_changes")
+
+        needed = {issue.record_ordinal for issue in candidates if issue.record_ordinal >= 0}
+        records = self._load_records(target, needed)
+        proposals: list[FixProposal] = []
+        skipped = 0
+        messages: list[str] = []
+        for issue in candidates:
+            if not eligible(issue, mode):
+                skipped += 1
+                continue
+            record = records.get(issue.record_ordinal)
+            if record is None:
+                skipped += 1
+                messages.append(f"{issue.record_id}: record not found")
+                continue
+            try:
+                proposal = build_proposal(issue, record)
+            except ProposalRejected as exc:
+                skipped += 1
+                messages.append(f"{issue.record_id}/{issue.rule_id}: {exc}")
+                continue
+            ok, reason = validate(proposal, record, self.qa.profile)
+            if not ok:
+                skipped += 1
+                messages.append(f"{issue.record_id}/{issue.rule_id}: {reason}")
+                continue
+            proposals.append(proposal)
+
+        kept, conflicts = resolve_conflicts(proposals)
+        if interactive and not yes:
+            kept = self._ask(kept)
+        result = FixResult(
+            run_id=qa_result.run_id,
+            file_path=str(target.resolve()),
+            skipped=skipped,
+            conflicts=conflicts,
+            proposals=kept,
+            messages=messages[:50],
+        )
+        if not kept:
+            result.status = "no_changes"
+            return result
+        if dry_run:
+            result.status = "preview"
+            return result
+
+        backup_dir = self.qa.config.backup_dir or target.parent / ".qa_backups"
+        journal_dir = self.qa.config.journal_dir or target.parent / ".qa_journal"
+        edits = [
+            TextEdit(
+                record_ordinal=p.record_ordinal,
+                record_id=p.record_id,
+                fragment_start=p.fragment_start,
+                fragment_end=p.fragment_end,
+                before_fragment=p.before_fragment,
+                after_fragment=p.after_fragment,
+                before_text=p.before_text,
+                after_text=p.after_text,
+                rule_id=p.rule_id,
+                level=p.level.value,
+            )
+            for p in kept
+        ]
+        writer = EetWriter(
+            EetParser(
+                max_file_bytes=self.qa.config.max_file_bytes,
+                max_field_chars=self.qa.config.max_field_chars,
+            )
+        )
+        written = writer.apply(
+            target,
+            edits,
+            expected_file_sha256=qa_result.file_sha256,
+            backup_dir=backup_dir,
+            journal_dir=journal_dir,
+            run_id=qa_result.run_id,
+            metadata={"profile": self.qa.profile.meta.id, "mode": mode},
+        )
+        result.applied = written.updated
+        result.backup_path = str(written.backup_path) if written.backup_path else None
+        result.journal_path = str(written.journal_path) if written.journal_path else None
+        result.status = "applied"
+
+        changed_ids = {p.record_id for p in kept}
+        if changed_ids:
+            post = self.qa.check_file(
+                target,
+                analyzers={"technical", "morphology", "terminology"},
+                record_ids=changed_ids,
+                progress=False,
+            )
+            result.post_check_status = post.status.value
+            before_errors = sum(
+                1
+                for issue in qa_result.issues
+                if issue.record_id in changed_ids and issue.severity in {Severity.ERROR, Severity.CRITICAL}
+            )
+            after_errors = sum(
+                1 for issue in post.issues if issue.severity in {Severity.ERROR, Severity.CRITICAL}
+            )
+            if after_errors > before_errors:
+                rollback_run(qa_result.run_id, journal_dir)
+                result.status = "rolled_back"
+                result.messages.append("post-check found new errors; changes rolled back")
+        return result
+
+    def _load_records(self, path: Path, needed: set[int]) -> dict[int, EetRecord]:
+        if not needed:
+            return {}
+        parser = EetParser(
+            max_file_bytes=self.qa.config.max_file_bytes,
+            max_field_chars=self.qa.config.max_field_chars,
+        )
+        document = parser.open(path)
+        records: dict[int, EetRecord] = {}
+        for record in document.iter_records():
+            if record.ordinal in needed:
+                records[record.ordinal] = record
+                if len(records) == len(needed):
+                    break
+        return records
+
+    def _ask(self, proposals: list[FixProposal]) -> list[FixProposal]:
+        selected: list[FixProposal] = []
+        apply_all = False
+        for proposal in proposals:
+            if apply_all:
+                selected.append(proposal)
+                continue
+            print(
+                f"\n{proposal.record_id} [{proposal.analyzer}/{proposal.rule_id}] "
+                f"({proposal.level.value}, conf={proposal.confidence:.2f})\n"
+                f"  before: {proposal.before_fragment!r}\n"
+                f"  after : {proposal.after_fragment!r}"
+            )
+            answer = input("Apply? [y/N/a/q] ").strip().lower()
+            if answer == "q":
+                break
+            if answer == "a":
+                apply_all = True
+                selected.append(proposal)
+            elif answer in {"y", "yes", "д", "да"}:
+                selected.append(proposal)
+        return selected

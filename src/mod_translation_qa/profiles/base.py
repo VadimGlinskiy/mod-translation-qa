@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from mod_translation_qa.core.models import EetRecord, RecordKind
+from mod_translation_qa.dictionaries.exceptions import ExceptionsData
+from mod_translation_qa.dictionaries.proper_names import ProperNamesData
+from mod_translation_qa.dictionaries.terminology import TerminologyData
+
+
+class ProfileMeta(BaseModel):
+    id: str
+    name: str
+    language: str = "ru"
+    source_language: str = "en"
+    version: str = "1.0.0"
+    description: str = ""
+
+
+class AnalyzerConfig(BaseModel):
+    enabled: bool = True
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class GameRules(BaseModel):
+    forbidden_glyphs: str = ""
+    glyph_replacements: dict[str, str] = Field(default_factory=dict)
+    check_cp1251: bool = True
+    charset: str = "cp1251"
+    html_tags: list[str] = Field(default_factory=list)
+    placeholder_patterns: list[str] = Field(default_factory=list)
+    skip_fields: list[str] = Field(default_factory=list)
+    script_fields: list[str] = Field(default_factory=list)
+    book_text_fields: list[str] = Field(default_factory=list)
+    dialogue_fields: list[str] = Field(default_factory=list)
+    ui_fields: list[str] = Field(default_factory=list)
+    header_groups: list[str] = Field(default_factory=lambda: ["TES3", "TES4"])
+    entity_groups: list[str] = Field(default_factory=list)
+    empty_translation_statuses: list[int] = Field(default_factory=lambda: [50, 52, 80, 98, 99])
+    check_tags_all: bool = False
+    player_address_fields: list[str] = Field(default_factory=list)
+    formal_address: str = "вы"
+    informal_address: str = "ты"
+    max_sentence_words: int = 45
+
+    @staticmethod
+    def _field(record: EetRecord) -> str:
+        return f"{record.identity.grup}.{record.identity.champ}"
+
+    def in_fields(self, record: EetRecord, refs: list[str]) -> bool:
+        return self._field(record) in refs
+
+
+class Profile(BaseModel):
+    meta: ProfileMeta
+    analyzers: dict[str, AnalyzerConfig] = Field(default_factory=dict)
+    rules: GameRules = Field(default_factory=GameRules)
+    terminology: TerminologyData = Field(default_factory=TerminologyData)
+    proper_names: ProperNamesData = Field(default_factory=ProperNamesData)
+    exceptions: ExceptionsData = Field(default_factory=ExceptionsData)
+    directory: Path | None = Field(default=None, exclude=True)
+
+    @property
+    def version(self) -> str:
+        return self.meta.version
+
+    def classify(self, record: EetRecord) -> RecordKind:
+        grup, champ = record.identity.grup, record.identity.champ
+        field = f"{grup}.{champ}"
+        if grup in self.rules.header_groups:
+            return RecordKind.HEADER
+        if field in self.rules.script_fields or field in self.rules.skip_fields:
+            return RecordKind.SCRIPT
+        if field in self.rules.book_text_fields:
+            return RecordKind.BOOK_TEXT
+        if field in self.rules.dialogue_fields:
+            return RecordKind.DIALOGUE
+        if field in self.rules.ui_fields:
+            return RecordKind.UI
+        if self.rules.entity_groups and grup in self.rules.entity_groups:
+            return RecordKind.ENTITY
+        if grup in {"DIAL", "INFO", "QUST"}:
+            return RecordKind.DIALOGUE
+        if grup in {"BOOK"}:
+            return RecordKind.BOOK_TEXT
+        if grup in {"GMST", "MESG"}:
+            return RecordKind.UI
+        return RecordKind.ENTITY
+
+    def analyzer_enabled(self, name: str) -> bool:
+        config = self.analyzers.get(name)
+        return bool(config and config.enabled)

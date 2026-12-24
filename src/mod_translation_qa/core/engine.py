@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from mod_translation_qa.config import QaConfig
+from mod_translation_qa.context.discovery import ContextDiscovery
+from mod_translation_qa.context.models import ProjectContext
+from mod_translation_qa.context.records import RecordNeighbors, quest_of, speaker_of
+from mod_translation_qa.core.models import QaRunResult, RecordFilter
+from mod_translation_qa.core.pipeline import Pipeline
+from mod_translation_qa.parsers.eet_parser import EetParser
+from mod_translation_qa.profiles.base import Profile
+from mod_translation_qa.profiles.loader import load_profile
+
+
+def _xml_files(translation: str | Path | list[str | Path]) -> list[Path]:
+    if isinstance(translation, (list, tuple)):
+        files = [Path(p) for p in translation]
+    else:
+        target = Path(translation)
+        if target.is_dir():
+            files = sorted(target.glob("*.xml"))
+        else:
+            files = [target]
+    if not files:
+        raise ValueError(f"No XML files found in {translation}")
+    return [p.resolve() for p in files]
+
+
+class QAEngine:
+    """Stable entry point for Python callers and AI agents."""
+
+    def __init__(
+        self,
+        profile: str | Path | Profile = "morrowind",
+        config: QaConfig | None = None,
+    ) -> None:
+        self.profile = profile if isinstance(profile, Profile) else load_profile(profile)
+        self.config = config or QaConfig.from_env()
+
+    def check_project(
+        self,
+        translation: str | Path | list[str | Path],
+        context: str | Path | list[str | Path] | None = None,
+        *,
+        analyzers: set[str] | None = None,
+        only_translated: bool = True,
+        statuses: set[str] | None = None,
+        limit: int | None = None,
+        progress: bool = True,
+    ) -> QaRunResult:
+        """Post-translation QA with automatic context discovery across all mod XML files."""
+        files = _xml_files(translation)
+        if context is None:
+            context_dirs = None
+        else:
+            context_dirs = context if isinstance(context, (list, tuple)) else [context]
+        project_context = ContextDiscovery().discover(files[0], context_dirs)
+        return Pipeline(
+            self.profile,
+            self.config,
+            analyzers=analyzers,
+            record_filter=RecordFilter(
+                only_translated=only_translated,
+                statuses=statuses,
+                limit=limit,
+            ),
+            progress=progress,
+            project_context=project_context,
+        ).run_many(files)
+
+    def check_file(
+        self,
+        path: str | Path,
+        *,
+        analyzers: set[str] | None = None,
+        only_translated: bool = True,
+        statuses: set[str] | None = None,
+        record_ids: set[str] | None = None,
+        limit: int | None = None,
+        progress: bool = True,
+        context: str | Path | ProjectContext | None = None,
+    ) -> QaRunResult:
+        if isinstance(context, ProjectContext):
+            project_context = context
+        elif context is not None:
+            project_context = ContextDiscovery().discover(path, context)
+        else:
+            project_context = None
+        record_filter = RecordFilter(
+            only_translated=only_translated,
+            statuses=statuses,
+            record_ids=record_ids,
+            limit=limit,
+        )
+        pipeline = Pipeline(
+            self.profile,
+            self.config,
+            analyzers=analyzers,
+            record_filter=record_filter,
+            progress=progress,
+            project_context=project_context,
+        )
+        return pipeline.run(path)
+
+    def apply_fixes(
+        self,
+        path: str | Path,
+        *,
+        mode: str = "safe",
+        dry_run: bool = False,
+        interactive: bool = False,
+        yes: bool = False,
+        progress: bool = True,
+        issue_ids: set[str] | None = None,
+    ):
+        from mod_translation_qa.autofix.engine import AutoFixEngine
+
+        return AutoFixEngine(self).run(
+            path,
+            mode=mode,
+            dry_run=dry_run,
+            interactive=interactive,
+            yes=yes,
+            progress=progress,
+            issue_ids=issue_ids,
+        )
+
+    def get_record_context(self, xml_path: str | Path, record_id: str) -> dict:
+        """Return a single record with original, translation, neighbors and glossary matches."""
+        parser = EetParser(
+            max_file_bytes=self.config.max_file_bytes,
+            max_field_chars=self.config.max_field_chars,
+        )
+        document = parser.open(xml_path)
+        neighbors = RecordNeighbors()
+        from mod_translation_qa.dictionaries.manager import DictionaryManager
+
+        dictionaries = DictionaryManager(self.profile)
+        found = None
+        for record in document.iter_records():
+            neighbors.observe(record)
+            if record.record_id == record_id:
+                found = record
+                break
+        if found is None:
+            raise KeyError(f"Record not found: {record_id}")
+        matches = [
+            {"source": m.text, "approved": m.entry.all_targets(), "origin": m.entry.origin}
+            for m in dictionaries.terminology_matches(
+                found.original, found.identity.grup, found.identity.champ
+            )
+        ]
+        return {
+            "name": "QA-AGENT-RECORD",
+            "locator": found.identity.locator(),
+            "ordinal": found.ordinal,
+            "file_path": str(Path(xml_path).resolve()),
+            "original": found.original,
+            "translation": found.translation,
+            "status": found.status,
+            "comment": found.comment,
+            "speaker": speaker_of(found),
+            "quest": quest_of(found),
+            "previous": neighbors.enrich_issue_context(found, {}).get("previous"),
+            "glossary_matches": matches,
+        }
+
+    def recheck_record(
+        self,
+        xml_path: str | Path,
+        record_id: str,
+        *,
+        analyzers: set[str] | None = None,
+        progress: bool = False,
+    ) -> QaRunResult:
+        return self.check_file(
+            xml_path,
+            analyzers=analyzers,
+            record_ids={record_id},
+            only_translated=False,
+            progress=progress,
+        )

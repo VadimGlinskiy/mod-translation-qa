@@ -1,0 +1,69 @@
+forbidden_glyphs: "—–…"
+glyph_replacements:
+  "…": "..."
+  "—": "-"
+  "–": "-"
+check_cp1251: true
+charset: cp1251
+html_tags: [BR, DIV, FONT, IMG, P]
+placeholder_patterns:
+  - '%[A-Za-z][A-Za-z0-9_]*'
+  - '%[0-9.]*[A-Za-z]'
+skip_fields:
+  - SCPT.SCTX
+  - INFO.SCTX
+  - INFO.BNAM
+  - INFO.SCVR
+script_fields:
+  - SCPT.SCTX
+  - INFO.SCTX
+  - INFO.BNAM
+  - INFO.SCVR
+book_text_fields:
+  - BOOK.TEXT
+dialogue_fields:
+  - DIAL.NAME
+  - INFO.NAME
+  - INFO.ANAM
+ui_fields:
+  - GMST.STRV
+  - MESG.DESC
+header_groups: [TES3, TES4]
+entity_groups:
+  - ACTI
+  - ALCH
+  - APPA
+  - ARMO
+  - BOOK
+  - BSGN
+  - CELL
+  - CLAS
+  - CLOT
+  - CONT
+  - CREA
+  - DOOR
+  - FACT
+  - GMST
+  - INGR
+  - LIGH
+  - LOCK
+  - MGEF
+  - MISC
+  - NPC_
+  - PGRD
+  - PROB
+  - RACE
+  - REGN
+  - REPA
+  - SCPT
+  - SKIL
+  - SPEL
+  - WEAP
+empty_translation_statuses: [50, 52, 80, 98, 99]
+check_tags_all: false
+player_address_fields:
+  - DIAL.NAME
+  - INFO.NAME
+formal_address: "вы"
+informal_address: "ты"
+max_sentence_words: 45

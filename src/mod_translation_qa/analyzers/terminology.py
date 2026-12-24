@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+
+from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
+from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
+from mod_translation_qa.dictionaries.terminology import TerminologyEntry
+
+
+def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
+    return record.kind if record.kind != RecordKind.UNKNOWN else context.profile.classify(record)
+
+
+def _contains_sequence(haystack: list[str], needle: list[str]) -> bool:
+    if not needle or len(needle) > len(haystack):
+        return False
+    first = needle[0]
+    for index in range(len(haystack) - len(needle) + 1):
+        if haystack[index] == first and haystack[index : index + len(needle)] == needle:
+            return True
+    return False
+
+
+def _boundary(text: str) -> str:
+    return rf"(?<![A-Za-zА-Яа-яЁё0-9]){re.escape(text)}(?![A-Za-zА-Яа-яЁё0-9])"
+
+
+class TerminologyAnalyzer(BaseAnalyzer):
+    name = "terminology"
+
+    def __init__(self, config=None) -> None:
+        super().__init__(config)
+        self._variant_sequences: dict[tuple[str, str], list[str]] = {}
+        self._forbidden_counts: dict[tuple[str, str], int] = {}
+
+    def _sequences(self, entry: TerminologyEntry, variant: str, context: AnalyzerContext) -> list[str]:
+        key = (entry.source, variant)
+        cached = self._variant_sequences.get(key)
+        if cached is None:
+            cached = context.morph.lemmas(variant)
+            self._variant_sequences[key] = cached
+        return cached
+
+    def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+        kind = _kind(record, context)
+        if kind in {RecordKind.HEADER, RecordKind.SCRIPT}:
+            return
+        text = record.translation
+        if not text.strip() or not record.original.strip():
+            return
+        min_source = int(self.option("min_source_length", 2))
+        translation_lemmas = context.morph.lemmas(text)
+        for match in context.dictionaries.terminology_matches(
+            record.original, record.identity.grup, record.identity.champ
+        ):
+            entry = match.entry
+            if len(entry.source) < min_source:
+                continue
+            variants = entry.all_targets()
+            matched_variant = None
+            for variant in variants:
+                if _contains_sequence(translation_lemmas, self._sequences(entry, variant, context)):
+                    matched_variant = variant
+                    break
+            if matched_variant is not None:
+                continue
+            forbidden_hit = None
+            for forbidden in entry.forbidden:
+                regex = re.compile(_boundary(forbidden), re.IGNORECASE)
+                found = regex.search(text)
+                if found:
+                    forbidden_hit = (forbidden, found)
+                    key = (entry.source, forbidden)
+                    self._forbidden_counts[key] = self._forbidden_counts.get(key, 0) + 1
+                    break
+            if forbidden_hit is not None:
+                forbidden, found = forbidden_hit
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="forbidden_term_variant",
+                    severity=Severity.WARNING,
+                    category=IssueCategory.TERMINOLOGY,
+                    message=(
+                        f"Для термина «{entry.source}» используется запрещённый вариант "
+                        f"«{forbidden}» вместо «{entry.target}»"
+                    ),
+                    original_fragment=found.group(0),
+                    suggestion=entry.target,
+                    fragment_start=found.start(),
+                    fragment_end=found.end(),
+                    confidence=0.85,
+                    source=entry.origin,
+                    evidence=[entry.origin],
+                    context={"source_term": entry.source, "approved": variants},
+                )
+            else:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="missing_approved_term",
+                    severity=Severity.WARNING,
+                    category=IssueCategory.TERMINOLOGY,
+                    message=(
+                        f"В оригинале есть термин «{match.text}», "
+                        f"но в переводе нет утверждённого варианта «{entry.target}»"
+                    ),
+                    original_fragment=match.text,
+                    suggestion=entry.target,
+                    confidence=0.6,
+                    source=entry.origin,
+                    evidence=[entry.origin],
+                    context={
+                        "source_term": entry.source,
+                        "approved": variants,
+                        "original_span": [match.start, match.end],
+                    },
+                )
+        if context.project_context:
+            for conflict in context.project_context.conflicts:
+                if re.search(rf"(?<![A-Za-zА-Яа-яЁё]){re.escape(conflict.source)}(?![A-Za-zА-Яа-яЁё])", record.original, re.IGNORECASE):
+                    yield make_issue(
+                        record,
+                        analyzer=self.name,
+                        rule_id="context_source_conflict",
+                        severity=Severity.INFO,
+                        category=IssueCategory.TERMINOLOGY,
+                        message=(
+                            f"{conflict.message}: «{conflict.value_a}» ({conflict.origin_a}) "
+                            f"против «{conflict.value_b}» ({conflict.origin_b})"
+                        ),
+                        original_fragment=conflict.source,
+                        confidence=0.4,
+                        source="context-conflict",
+                        evidence=[conflict.origin_a, conflict.origin_b],
+                    )
+
+    def finalize(self, context: AnalyzerContext) -> Iterable[Issue]:
+        return ()

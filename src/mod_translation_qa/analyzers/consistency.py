@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer
+from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
+from mod_translation_qa.parsers.text_normalizer import norm_text
+
+
+def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
+    return record.kind if record.kind != RecordKind.UNKNOWN else context.profile.classify(record)
+
+
+class ConsistencyAnalyzer(BaseAnalyzer):
+    name = "consistency"
+
+    def __init__(self, config=None) -> None:
+        super().__init__(config)
+        self._seen: dict[tuple[str, str, str], tuple[str, int, str, str]] = {}
+        self._conflicts: dict[tuple[str, str, str], dict[str, tuple[str, int, str]]] = {}
+
+    def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+        if _kind(record, context) in {RecordKind.HEADER, RecordKind.SCRIPT}:
+            return ()
+        original = norm_text(record.original)
+        translation = norm_text(record.translation)
+        if not original or not translation:
+            return ()
+        if len(original) < int(self.option("min_original_length", 25)):
+            return ()
+        key = (record.identity.grup, record.identity.champ, original.casefold())
+        normalized = translation.casefold()
+        current = (record.record_id, record.ordinal, normalized, translation)
+        previous = self._seen.get(key)
+        if previous is None:
+            self._seen[key] = current
+            return ()
+        if previous[2] != normalized:
+            variants = self._conflicts.setdefault(key, {})
+            variants.setdefault(previous[2], (previous[0], previous[1], previous[3]))
+            variants.setdefault(normalized, (current[0], current[1], current[3]))
+        return ()
+
+    def finalize(self, context: AnalyzerContext) -> Iterable[Issue]:
+        for (grup, champ, original), variants in self._conflicts.items():
+            if len(variants) < 2:
+                continue
+            first_id, first_ordinal, _first_text = next(iter(variants.values()))
+            severity = Severity.WARNING if grup in {"BOOK", "DIAL"} else Severity.INFO
+            confidence = 0.7 if grup == "BOOK" else 0.45
+            examples = [
+                {"record_id": record_id, "translation": text}
+                for record_id, _ordinal, text in list(variants.values())[:8]
+            ]
+            yield Issue(
+                record_id=first_id,
+                record_ordinal=first_ordinal,
+                analyzer=self.name,
+                rule_id="inconsistent_translation",
+                severity=severity,
+                category=IssueCategory.CONSISTENCY,
+                message=f"Один и тот же оригинал ({grup}.{champ}) переведён по-разному",
+                original_fragment=original[:160],
+                confidence=confidence,
+                source="cross-record",
+                evidence=["translation"],
+                context={"variants": examples, "variant_count": len(variants)},
+            )

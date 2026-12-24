@@ -1,0 +1,206 @@
+terms:
+  - source: Morrowind
+    target: Морроувинд
+    origin: 1C BDD
+  - source: Vvardenfell
+    target: Вварденфелл
+    origin: 1C BDD
+  - source: Nerevarine
+    target: Нереварин
+    origin: 1C BDD
+  - source: Nerevar
+    target: Неревар
+    origin: 1C BDD
+  - source: Vivec
+    target: Вивек
+    origin: 1C BDD
+  - source: Tribunal
+    target: Трибунал
+    origin: 1C BDD
+  - source: Dagoth Ur
+    target: Дагот Ур
+    origin: 1C BDD
+  - source: Almalexia
+    target: Альмалексия
+    origin: 1C BDD
+  - source: Sotha Sil
+    target: Сота Сил
+    origin: 1C BDD
+  - source: Balmora
+    target: Балмора
+    origin: 1C BDD
+  - source: Seyda Neen
+    target: Сейда Нин
+    origin: 1C BDD
+  - source: "Ald'ruhn"
+    target: "Альд'рун"
+    origin: 1C BDD
+  - source: Sadrith Mora
+    target: Садрит Мора
+    origin: 1C BDD
+  - source: Red Mountain
+    target: Красная Гора
+    origin: 1C BDD
+  - source: Ghostgate
+    target: Призрачные Врата
+    origin: 1C BDD
+  - source: Mournhold
+    target: Морнхолд
+    origin: 1C BDD
+  - source: Solstheim
+    target: Солстхейм
+    origin: 1C BDD
+  - source: Azura
+    target: Азура
+    origin: 1C BDD
+  - source: Boethiah
+    target: Боэта
+    origin: 1C BDD
+  - source: Mephala
+    target: Мефала
+    origin: 1C BDD
+  - source: Mehrunes Dagon
+    target: Мехрун Дагон
+    origin: 1C BDD
+  - source: Malacath
+    target: Малакат
+    origin: 1C BDD
+  - source: Sheogorath
+    target: Шигорат
+    origin: 1C BDD
+  - source: Molag Bal
+    target: Молаг Бал
+    origin: 1C BDD
+  - source: Hircine
+    target: Гирцин
+    origin: 1C BDD
+  - source: House Telvanni
+    target: Дом Телванни
+    origin: 1C BDD
+  - source: House Hlaalu
+    target: Дом Хлаалу
+    origin: 1C BDD
+  - source: House Redoran
+    target: Дом Редоран
+    origin: 1C BDD
+  - source: Imperial Legion
+    target: Имперский Легион
+    origin: 1C BDD
+  - source: Blades
+    target: Клинки
+    origin: 1C BDD
+  - source: Camonna Tong
+    target: Камонна Тонг
+    origin: 1C BDD
+  - source: Morag Tong
+    target: Мораг Тонг
+    origin: 1C BDD
+  - source: Sixth House
+    target: Шестой Дом
+    origin: 1C BDD
+  - source: Tribunal Temple
+    target: Храм Трибунала
+    origin: 1C BDD
+  - source: Mages Guild
+    target: Гильдия Магов
+    origin: 1C BDD
+  - source: Fighters Guild
+    target: Гильдия Бойцов
+    origin: 1C BDD
+  - source: Thieves Guild
+    target: Гильдия Воров
+    origin: 1C BDD
+  - source: Dark Brotherhood
+    target: Темное Братство
+    origin: 1C BDD
+  - source: Imperial Cult
+    target: Имперский культ
+    variants: [Культ Империи]
+    origin: 1C BDD
+  - source: Dunmer
+    target: Данмер
+    origin: 1C BDD
+  - source: Daedra
+    target: Даэдра
+    origin: 1C BDD
+  - source: Dwemer
+    target: Двемер
+    origin: 1C BDD
+  - source: Chimer
+    target: Кимер
+    origin: 1C BDD
+  - source: Khajiit
+    target: Хаджит
+    origin: 1C BDD
+  - source: Argonian
+    target: Аргонианин
+    origin: 1C BDD
+  - source: Nord
+    target: Нордлинг
+    origin: 1C BDD
+  - source: Breton
+    target: Бретон
+    origin: 1C BDD
+  - source: Redguard
+    target: Редгард
+    origin: 1C BDD
+  - source: Orc
+    target: Орк
+    origin: 1C BDD
+  - source: Cyrodiil
+    target: Киродиил
+    origin: 1C BDD
+  - source: Skyrim
+    target: Скайрим
+    origin: 1C BDD
+  - source: Hammerfell
+    target: Хаммерфелл
+    origin: 1C BDD
+  - source: High Rock
+    target: Хай Рок
+    origin: 1C BDD
+  - source: Black Marsh
+    target: Чернотопье
+    origin: 1C BDD
+  - source: Elsweyr
+    target: Эльсвейр
+    origin: 1C BDD
+  - source: Valenwood
+    target: Валленвуд
+    origin: 1C BDD
+  - source: Great House
+    target: Великий Дом
+    origin: community canon
+  - source: Ashlander
+    target: Эшлендер
+    origin: community canon
+  - source: Corprus
+    target: Корпрус
+    origin: 1C BDD
+  - source: Blight
+    target: Мор
+    origin: 1C BDD
+  - source: Guar
+    target: Гуар
+    origin: 1C BDD
+  - source: Kagouti
+    target: Кагути
+    origin: 1C BDD
+  - source: Netch
+    target: Нетч
+    origin: 1C BDD
+  - source: Silt Strider
+    target: Силт Страйдер
+    origin: 1C BDD
+  - source: Cliff Racer
+    target: Скальный наездник
+    origin: 1C BDD
+  - source: Ordinator
+    target: Ординатор
+    origin: 1C BDD
+  - source: Buoyant Armiger
+    target: Вечный Страж
+    origin: 1C BDD
+  - source: Moon-and-Star
+    target: Луна-и-Звезда
+    origin: 1C BDD
