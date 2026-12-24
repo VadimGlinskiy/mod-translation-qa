@@ -107,20 +107,91 @@ def glossary_from_json(path: Path, *, origin: str, priority: str = "project") ->
         data = json.loads(_read_text(path))
     except json.JSONDecodeError:
         return []
-    if not isinstance(data, dict):
+    if not isinstance(data, (dict, list)):
         return []
     result: list[GlossaryEntry] = []
-    for key, value in data.items():
-        if isinstance(value, str) and re.search(r"[А-ЯЁа-яё]", value):
+    items = data.items() if isinstance(data, dict) else enumerate(data)
+    for key, value in items:
+        if isinstance(value, str):
+            source = str(key).strip()
+            canonical = value.strip()
+            groups: list[str] = []
+            champs: list[str] = []
+            gender = ""
+            animacy = ""
+            indeclinable = False
+            forms: dict[str, str] = {}
+            variants: list[str] = []
+            notes = ""
+        elif isinstance(value, dict):
+            source = str(value.get("orig") or value.get("source") or value.get("original") or key).strip()
+            canonical = str(
+                value.get("ru") or value.get("canonical") or value.get("target") or value.get("translation") or ""
+            ).strip()
+            group = value.get("grup", value.get("group", ""))
+            groups = _string_list(value.get("groups", group))
+            champs = _string_list(value.get("champs", value.get("champ", "")))
+            gender = _normalize_gender(value.get("gender", value.get("sex", "")))
+            animacy = str(value.get("animacy") or "").strip().casefold()
+            if animacy not in {"anim", "inan"}:
+                animacy = ""
+            indeclinable = bool(value.get("indeclinable", False))
+            raw_forms = value.get("forms", {})
+            forms = {
+                str(case): str(form).strip()
+                for case, form in raw_forms.items()
+                if isinstance(raw_forms, dict) and isinstance(form, str) and form.strip()
+            } if isinstance(raw_forms, dict) else {}
+            variants = _string_list(value.get("allowed_variants", value.get("variants", [])))
+            notes = str(value.get("notes", value.get("note", "")) or "")
+        else:
+            continue
+        if source and canonical:
             result.append(
                 GlossaryEntry(
-                    source=key,
-                    canonical=value.strip(),
+                    source=source,
+                    canonical=canonical,
+                    gender=gender,
+                    animacy=animacy,
+                    indeclinable=indeclinable,
+                    forms=forms,
+                    allowed_variants=variants,
+                    groups=groups,
+                    champs=champs,
+                    notes=notes,
                     origin=origin,
                     priority=priority,
                 )
             )
     return result
+
+
+def _string_list(value) -> list[str]:
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return []
+
+
+def _normalize_gender(value) -> str:
+    normalized = str(value or "").strip().casefold()
+    return {
+        "м": "masc",
+        "m": "masc",
+        "male": "masc",
+        "masc": "masc",
+        "мужской": "masc",
+        "ж": "femn",
+        "f": "femn",
+        "female": "femn",
+        "femn": "femn",
+        "женский": "femn",
+        "с": "neut",
+        "n": "neut",
+        "neuter": "neut",
+        "neut": "neut",
+    }.get(normalized, "")
 
 
 def parse_manifest(path: Path) -> dict:

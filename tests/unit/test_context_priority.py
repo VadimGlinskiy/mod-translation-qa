@@ -157,3 +157,55 @@ def test_chunk_glossary_is_recorded_as_micro_priority(tmp_path) -> None:
 
     assert len(context.glossary) == 1
     assert context.glossary[0].priority == "micro"
+
+
+def test_discovery_loads_master_canon_and_chunk_glossaries_with_priority(tmp_path) -> None:
+    project = tmp_path / "TestMod"
+    project.mkdir()
+    xml_path = project / "TestMod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    (project / "GLOSSARY.md").write_text(
+        "# Mod Master Glossary\n\n- [ACTI] Shrine -> Святилище\n",
+        encoding="utf-8",
+    )
+    (project / "CANON_GLOSSARY.md").write_text(
+        "# Canon\n\n- Vivec -> Вивек\n",
+        encoding="utf-8",
+    )
+    (project / "glossary.json").write_text(
+        '{"npc_001": {"orig": "Celia of Addor", "ru": "Селия из Аддора", '
+        '"grup": "NPC_", "sex": "Ж"}}',
+        encoding="utf-8",
+    )
+    chunks = project / "chunks"
+    chunks.mkdir()
+    (chunks / "scripts_glossary.md").write_text(
+        "# Micro glossary\n\n- [SCPT] Door -> Дверь\n",
+        encoding="utf-8",
+    )
+
+    context = ContextDiscovery().discover(xml_path, project)
+
+    found = {entry.source: entry for entry in context.glossary}
+    assert found["Shrine"].priority == "project"
+    assert found["Vivec"].priority == "canon"
+    assert found["Door"].priority == "micro"
+    assert found["Celia of Addor"].canonical == "Селия из Аддора"
+    assert found["Celia of Addor"].groups == ["NPC_"]
+    assert found["Celia of Addor"].gender == "femn"
+
+
+def test_context_resolution_keeps_same_source_for_distinct_groups(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    (tmp_path / "GLOSSARY.md").write_text(
+        "# Mod Master Glossary\n\n- Door -> Дверь\n- [SCPT] Door -> Дверца\n",
+        encoding="utf-8",
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert {(entry.canonical, tuple(entry.groups)) for entry in context.glossary} == {
+        ("Дверь", ()),
+        ("Дверца", ("SCPT",)),
+    }

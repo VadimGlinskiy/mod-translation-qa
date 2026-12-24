@@ -49,6 +49,8 @@ def _matches_mod(text: str, target_stem: str) -> bool:
 
 def _classify(path: Path) -> str:
     name = path.name.casefold()
+    if name == "glossary.json":
+        return "project_glossary_json"
     if "canon_glossary" in name:
         return "canon_glossary"
     if "plot_summary" in name or "plot summary" in name:
@@ -163,6 +165,8 @@ class ContextDiscovery:
                 ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="canon"))
             elif kind == "master_glossary":
                 ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="project"))
+            elif kind == "project_glossary_json":
+                ctx.glossary.extend(glossary_from_json(path, origin=origin, priority="project"))
             elif kind == "micro_glossary":
                 ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="micro"))
             elif kind == "plot_summary":
@@ -183,10 +187,14 @@ class ContextDiscovery:
 
     def _resolve(self, ctx: ProjectContext, stem: str) -> None:
         """Deduplicate glossary by priority; record contradictions explicitly."""
-        by_key: dict[str, tuple[int, object]] = {}
+        by_key: dict[tuple[str, tuple[str, ...], tuple[str, ...]], tuple[int, object]] = {}
         resolved: list = []
         for entry in sorted(ctx.glossary, key=lambda e: (PRIORITY_ORDER.get(e.priority, 9), e.origin)):
-            key = " ".join(entry.source.casefold().split())
+            key = (
+                " ".join(entry.source.casefold().split()),
+                tuple(sorted(group.casefold() for group in entry.groups)),
+                tuple(sorted(champ.casefold() for champ in entry.champs)),
+            )
             existing = by_key.get(key)
             if existing is None:
                 by_key[key] = (PRIORITY_ORDER.get(entry.priority, 9), entry)
