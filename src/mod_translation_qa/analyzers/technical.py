@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterable
+from difflib import SequenceMatcher
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.core.models import (
@@ -14,16 +15,76 @@ from mod_translation_qa.core.models import (
     Severity,
 )
 from mod_translation_qa.parsers.format_tokens import html_tag_names, placeholder_tokens, tag_counter
+from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _SPACE_PUNCT_RE = re.compile(r"[ \t]+([!?])")
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*")
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
     return record.kind if record.kind != RecordKind.UNKNOWN else context.profile.classify(record)
 
 
+def _mask_profile_source_terms(text: str, context: AnalyzerContext) -> str:
+    masked = mask_tags_and_placeholders(text)
+    sources = {term.source.strip() for term in context.profile.terminology.terms if term.source.strip()}
+    sources.update(name.source.strip() for name in context.profile.proper_names.names if name.source.strip())
+    for source in sorted(sources, key=len, reverse=True):
+        pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(source)}(?![A-Za-z0-9])", re.IGNORECASE)
+        masked = pattern.sub(lambda match: re.sub(r"[^\r\n]", " ", match.group(0)), masked)
+    return masked
 
+
+def _untranslated_issues(record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+    original = _mask_profile_source_terms(record.original, context)
+    translation = _mask_profile_source_terms(record.translation, context)
+    original_words = list(_LATIN_WORD_RE.finditer(original))
+    translated_words = list(_LATIN_WORD_RE.finditer(translation))
+    if not original_words or not translated_words:
+        return
+
+    if " ".join(original.split()).casefold() == " ".join(translation.split()).casefold():
+        yield make_issue(
+            record,
+            analyzer="technical",
+            rule_id="copied_original",
+            severity=Severity.WARNING,
+            category=IssueCategory.TECHNICAL,
+            message="Перевод совпадает с исходным текстом",
+            original_fragment=record.original[:240],
+            confidence=0.9,
+            source="heuristic",
+            evidence=["ORIGINAL", "TRADUIT"],
+        )
+        return
+
+    minimum_words = max(2, context.profile.rules.untranslated_min_words)
+    matcher = SequenceMatcher(
+        a=[match.group(0).casefold() for match in original_words],
+        b=[match.group(0).casefold() for match in translated_words],
+        autojunk=False,
+    )
+    for block in matcher.get_matching_blocks():
+        if block.size < minimum_words:
+            continue
+        first = translated_words[block.b]
+        last = translated_words[block.b + block.size - 1]
+        start, end = first.start(), last.end()
+        yield make_issue(
+            record,
+            analyzer="technical",
+            rule_id="untranslated_fragment",
+            severity=Severity.WARNING,
+            category=IssueCategory.TECHNICAL,
+            message="В переводе найден фрагмент, дословно оставленный на английском",
+            original_fragment=record.translation[start:end],
+            fragment_start=start,
+            fragment_end=end,
+            confidence=0.75,
+            source="heuristic",
+            evidence=["ORIGINAL", "TRADUIT"],
+        )
 class TechnicalAnalyzer(BaseAnalyzer):
     name = "technical"
 
@@ -32,8 +93,19 @@ class TechnicalAnalyzer(BaseAnalyzer):
         kind = _kind(record, context)
         if kind == RecordKind.HEADER:
             return
-        if kind == RecordKind.SCRIPT:
-            return
+        missing_fields = list(record.identity.missing)
+        if "ORIGINAL" not in record.fields:
+            missing_fields.append("ORIGINAL")
+        if missing_fields:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="missing_record_fields",
+                severity=Severity.ERROR,
+                category=IssueCategory.TECHNICAL,
+                message=f"В записи отсутствуют обязательные поля: {', '.join(missing_fields)}",
+                context={"fields": list(dict.fromkeys(missing_fields))},
+            )
         if record.trad_tag_start < 0:
             yield make_issue(
                 record,
@@ -49,7 +121,7 @@ class TechnicalAnalyzer(BaseAnalyzer):
         if not text.strip():
             status = record.status.strip()
             should_report = status.lstrip("-").isdigit() and int(status) in rules.empty_translation_statuses
-            if record.original.strip() and should_report:
+            if kind != RecordKind.SCRIPT and record.original.strip() and should_report:
                 yield make_issue(
                     record,
                     analyzer=self.name,
@@ -91,6 +163,9 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 original_fragment=" ".join(expected),
                 context={"missing": dict(missing), "extra": dict(extra)},
             )
+        if kind != RecordKind.SCRIPT:
+            yield from _untranslated_issues(record, context)
+
         if kind == RecordKind.BOOK_TEXT or rules.check_tags_all:
             expected_tags = tag_counter(record.original)
             actual_tags = tag_counter(text)
@@ -155,6 +230,8 @@ class TechnicalAnalyzer(BaseAnalyzer):
                     message="Не совпадает количество переносов строк",
                     context={"original": original_breaks, "translation": translation_breaks},
                 )
+        if kind == RecordKind.SCRIPT:
+            return
         for offset, char in enumerate(text):
             if char in rules.forbidden_glyphs:
                 replacement = rules.glyph_replacements.get(char)

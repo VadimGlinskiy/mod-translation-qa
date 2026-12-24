@@ -62,8 +62,8 @@ def test_check_applies_profile_analyzer_status_and_limit_options(tmp_path) -> No
     records = []
     for form_id, status, translation in (
         ("0001", "10", "Wait !"),
-        ("0002", "50", "Ready."),
-        ("0003", "60", "Done."),
+        ("0002", "50", "Готово."),
+        ("0003", "60", "Завершено."),
     ):
         records.append(
             f"""  <ESP>

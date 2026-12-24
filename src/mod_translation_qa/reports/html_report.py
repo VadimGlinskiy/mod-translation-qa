@@ -51,7 +51,10 @@ _SOURCE_LABELS = {
 }
 _RULE_LABELS = {
     "missing_traduit_field": "Отсутствует поле перевода", "empty_translation": "Пустой перевод",
+    "missing_record_fields": "Повреждена запись",
     "translation_without_original": "Перевод без исходного текста", "placeholder_mismatch": "Не совпадают подстановочные метки",
+    "copied_original": "Перевод совпадает с оригиналом",
+    "untranslated_fragment": "Найден непереведённый фрагмент",
     "placeholder_case_or_order": "Отличается порядок или регистр подстановочных меток",
     "tag_mismatch": "Не совпадают форматные теги",
     "control_marker_mismatch": "Не совпадают управляющие метки",

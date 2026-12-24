@@ -195,3 +195,108 @@ def test_profile_can_disable_charset_check(context, make_record) -> None:
     issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "charset_error"]
 
     assert issues == []
+
+
+def test_empty_translation_is_reported_for_translated_status(context, make_record) -> None:
+    record = make_record("A line to translate.", "", status="50")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "empty_translation"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.WARNING
+
+
+def test_empty_translation_is_ignored_for_untranslated_status(context, make_record) -> None:
+    record = make_record("A line to translate.", "", status="-1")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "empty_translation"]
+
+    assert issues == []
+
+
+def test_exact_copy_of_english_original_is_reported(context, make_record) -> None:
+    text = "You have found a hidden door."
+    record = make_record(text, text)
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "copied_original"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.WARNING
+    assert issues[0].original_fragment == text
+
+
+def test_untranslated_source_phrase_inside_russian_text_is_reported(context, make_record) -> None:
+    record = make_record(
+        "The guard found a hidden door.",
+        "Страж нашёл дверь: found a hidden door.",
+    )
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "untranslated_fragment"]
+
+    assert len(issues) == 1
+    assert issues[0].original_fragment == "found a hidden door"
+    assert issues[0].severity == Severity.WARNING
+
+
+def test_fully_translated_text_has_no_untranslated_fragment(context, make_record) -> None:
+    record = make_record("The guard found a hidden door.", "Страж нашёл скрытую дверь.")
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id in {"copied_original", "untranslated_fragment"}
+    ]
+
+    assert issues == []
+
+
+def test_profile_name_left_as_single_word_is_not_flagged(context, make_record) -> None:
+    record = make_record("Vivec", "Vivec")
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id in {"copied_original", "untranslated_fragment"}
+    ]
+
+    assert issues == []
+
+
+def test_record_with_missing_required_field_is_reported(context, make_record) -> None:
+    record = make_record("A line to translate.", "Переведённая строка.")
+    record.identity.missing = ("EDID",)
+    record.fields.pop("EDID")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_record_fields"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.ERROR
+    assert issues[0].context["fields"] == ["EDID"]
+
+
+def test_record_without_original_field_is_reported(context, make_record) -> None:
+    record = make_record("A line to translate.", "Переведённая строка.")
+    record.fields.pop("ORIGINAL")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_record_fields"]
+
+    assert len(issues) == 1
+    assert issues[0].context["fields"] == ["ORIGINAL"]
+
+
+def test_script_placeholder_preservation_is_checked(context, make_record) -> None:
+    record = make_record('MessageBox "%s"', "MessageBox", grup="SCPT", champ="SCTX")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "placeholder_mismatch"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.ERROR
+
+
+def test_script_line_breaks_are_checked(context, make_record) -> None:
+    record = make_record("MessageBox \"Hello\"\nEnd", 'MessageBox "Привет" End', grup="SCPT", champ="SCTX")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "line_break_mismatch"]
+
+    assert len(issues) == 1
+    assert issues[0].context == {"original": 1, "translation": 0}
