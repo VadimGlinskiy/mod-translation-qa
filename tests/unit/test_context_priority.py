@@ -236,3 +236,30 @@ def test_plot_summary_discovery_keeps_paragraphs_and_source(filename, tmp_path) 
     assert context.glossary[0].source == "Ashlander"
     assert context.glossary[0].priority == "plot"
     assert context.style_notes == ["К игроку обращаются на ты."]
+
+
+def test_discovery_records_translator_artifact_files(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    (tmp_path / "manifest.json").write_text('{"mod_xml": "mod.esp.xml"}', encoding="utf-8")
+    (tmp_path / "orig_backup.xml").write_text("<DocumentElement />", encoding="utf-8")
+    (tmp_path / "dups.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "status_issues.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "_1c_refs.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "audit_report.json").write_text("{}", encoding="utf-8")
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "INFO_0001.json").write_text("{}", encoding="utf-8")
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    found = {item.file_name: item.kind for item in context.files}
+    assert found == {
+        "_1c_refs.json": "one_c_references",
+        "audit_report.json": "translator_audit_report",
+        "dups.json": "translator_duplicates",
+        "INFO_0001.json": "translator_output",
+        "manifest.json": "translator_manifest",
+        "orig_backup.xml": "original_backup",
+        "status_issues.json": "translator_status_issues",
+    }

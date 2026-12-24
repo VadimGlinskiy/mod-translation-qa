@@ -59,8 +59,20 @@ def _classify(path: Path) -> str:
         return "master_glossary"
     if "glossary" in name and name.endswith(".md"):
         return "micro_glossary"
-    if name in {"manifest.json", "orig_backup.xml", "status_issues.json", "dups.json"}:
+    if name == "manifest.json":
         return "translator_manifest"
+    if name == "orig_backup.xml":
+        return "original_backup"
+    if name == "dups.json":
+        return "translator_duplicates"
+    if name == "status_issues.json":
+        return "translator_status_issues"
+    if name.endswith("_1c_refs.json"):
+        return "one_c_references"
+    if name == "audit_report.json":
+        return "translator_audit_report"
+    if path.parent.name.casefold() == "out" and path.suffix.casefold() == ".json":
+        return "translator_output"
     if "rules" in name and name.endswith(".md"):
         return "style_rules"
     if path.suffix.casefold() == ".md":
@@ -101,6 +113,9 @@ class ContextDiscovery:
             chunks = root / "chunks"
             if chunks.is_dir():
                 self._scan_dir(chunks, target, stem, ctx, seen, explicit=explicit_mode)
+            output = root / "out"
+            if output.is_dir():
+                self._scan_dir(output, target, stem, ctx, seen, explicit=explicit_mode)
             if not explicit_mode:
                 for sibling in root.iterdir():
                     if sibling.is_dir() and _stem_tokens(sibling.name) & _stem_tokens(stem):
@@ -130,8 +145,6 @@ class ContextDiscovery:
                 continue
             kind = _classify(path)
             if kind == "other":
-                continue
-            if kind == "translator_manifest" and path.name != "manifest.json":
                 continue
             if kind == "notes" and not explicit and "readme" in path.name.casefold():
                 continue
