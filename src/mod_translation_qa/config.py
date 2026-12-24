@@ -16,6 +16,7 @@ class QaConfig(BaseModel):
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
     max_field_chars: int = DEFAULT_MAX_FIELD_CHARS
     db_path: Path | None = None
+    chunk_patterns: list[str] = Field(default_factory=list)
     backup_dir: Path | None = None
     journal_dir: Path | None = None
     min_confidence: float = 0.5

@@ -83,6 +83,11 @@ def check(
     output: Optional[Path] = typer.Option(None, "--output", "-o"),
     only_translated: bool = typer.Option(True, "--only-translated/--all-records"),
     status: list[str] = typer.Option([], "--status", help="Filter by EET STATUS, repeatable"),
+    chunk_pattern: list[str] = typer.Option(
+        [],
+        "--chunk-pattern",
+        help="Glob-шаблон имени XML для группировки, например girls-*.xml",
+    ),
     limit: Optional[int] = typer.Option(None, "--limit", min=1),
     save: bool = typer.Option(False, "--save", help="Save the run to SQLite"),
     db: Optional[Path] = typer.Option(None, "--db"),
@@ -94,6 +99,7 @@ def check(
     if report not in {"console", "json", "html"}:
         raise typer.BadParameter("report must be console, json or html")
     config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
+    config.chunk_patterns = chunk_pattern
     if save and config.db_path is None:
         config.db_path = default_db_path(Path.cwd())
         init_db(config.db_path)

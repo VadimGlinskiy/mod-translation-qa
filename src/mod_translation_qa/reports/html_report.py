@@ -436,6 +436,8 @@ def _render_issue(issue: Issue, game_id: str) -> str:
         detail_values.append(("Основание", escape(", ".join(issue.evidence))))
     if issue.file_path:
         detail_values.append(("Файл", escape(issue.file_path)))
+    if issue.chunk:
+        detail_values.append(("Группа файла", escape(issue.chunk)))
 
     detail_items = "".join(
         f'<div class="detail-item"><dt>{escape(name)}</dt><dd>{value}</dd></div>'

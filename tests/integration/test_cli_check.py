@@ -246,6 +246,39 @@ def test_repeat_check_reuses_only_unchanged_record_cache(tmp_path) -> None:
     assert repeated.summary.total == initial.summary.total
 
 
+def test_chunk_pattern_groups_versioned_xml_but_keeps_exact_file_identity(tmp_path) -> None:
+    source = tmp_path / "girls-7441178D.xml"
+    report = tmp_path / "girls.json"
+    _write_single_record(source, "Ready.", "Ready.")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "check",
+            str(source),
+            "--profile",
+            "morrowind",
+            "--analyzers",
+            "technical",
+            "--chunk-pattern",
+            "girls-*.xml",
+            "--report",
+            "json",
+            "--output",
+            str(report),
+            "--no-language-tool",
+            "--quiet",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    issue = payload["issues"][0]
+    assert issue["chunk"] == "girls"
+    assert issue["file_path"] == str(source.resolve())
+    assert payload["options"]["chunk_patterns"] == ["girls-*.xml"]
+
+
 def _write_single_record(path: Path, original: str, translation: str) -> None:
     path.write_text(
         f"""<?xml version="1.0" encoding="utf-8"?>

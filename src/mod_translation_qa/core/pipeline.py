@@ -27,6 +27,7 @@ from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.morphology.engine import MorphEngine
 from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.profiles.base import Profile
+from mod_translation_qa.reports.file_groups import chunk_label
 from mod_translation_qa.storage.cache import analyzer_set_hash, glossary_hash, record_cache_hash
 from mod_translation_qa.storage.database import init_db, open_db
 from mod_translation_qa.storage.repositories import QaRepository, RecordCacheRepository
@@ -143,7 +144,10 @@ class Pipeline:
                                 issue.issue_id = uuid.uuid4().hex
                                 issue.record_ordinal = record.ordinal
                                 issue.file_path = str(path)
-                                issue.chunk = str(issue.context.get("chunk") or path.stem)
+                                issue.chunk = str(
+                                    issue.context.get("chunk")
+                                    or chunk_label(path, self.config.chunk_patterns)
+                                )
                                 issue.context = neighbors.enrich_issue_context(record, issue.context)
                                 issues.append(issue)
                     cached_analyzer_issues: list[Issue] = []
@@ -164,7 +168,10 @@ class Pipeline:
                                 ):
                                     continue
                                 issue.file_path = str(path)
-                                issue.chunk = str(issue.context.get("chunk") or path.stem)
+                                issue.chunk = str(
+                                    issue.context.get("chunk")
+                                    or chunk_label(path, self.config.chunk_patterns)
+                                )
                                 if not issue.evidence:
                                     if issue.source and issue.source != "profile":
                                         issue.evidence = [issue.source]
@@ -250,6 +257,7 @@ class Pipeline:
                 "statuses": sorted(self.record_filter.statuses) if self.record_filter.statuses else None,
                 "limit": self.record_filter.limit,
                 "interrupted": interrupted,
+                "chunk_patterns": list(self.config.chunk_patterns),
             },
         )
 

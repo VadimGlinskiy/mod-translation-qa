@@ -81,8 +81,11 @@ uv run --locked modqa version
 uv run --locked modqa profile list
 uv run --locked modqa check "D:\Projects\ESP\morriwnd\00 Core\TR_Mainland_D6BB02AC.xml" --profile morrowind --report json --output report.json
 uv run --locked modqa check mod.xml --analyzers technical,terminology --only-translated
+uv run --locked modqa check "girls-7441178D.xml" --chunk-pattern "girls-*.xml" --report html --output report.html
 uv run --locked modqa fix mod.xml --safe --dry-run
 ```
+
+`--chunk-pattern` groups versioned XML filenames by a stable prefix. For example, `girls-*.xml` gives files such as `girls-7441178D.xml` the filter label `girls`; the full filename and its ID remain in each finding's details. Repeat the option to add more groups.
 
 ## Документация
 

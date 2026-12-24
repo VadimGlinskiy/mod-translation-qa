@@ -9,6 +9,14 @@ from mod_translation_qa.core.models import (
     Severity,
 )
 from mod_translation_qa.reports.html_report import render_html
+from mod_translation_qa.reports.file_groups import chunk_label
+
+
+def test_chunk_pattern_groups_versioned_xml_names_without_removing_file_id() -> None:
+    filename = "girls-7441178D.xml"
+
+    assert chunk_label(filename, ["girls-*.xml"]) == "girls"
+    assert chunk_label("other-7441178D.xml", ["girls-*.xml"]) == "other-7441178D"
 
 
 def test_html_report_filters_by_game_category_severity_and_chunk() -> None:
