@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from mod_translation_qa.core.exceptions import EetParseError, UnsafeXmlError
+from mod_translation_qa.parsers import eet_parser as eet_parser_module
 from mod_translation_qa.parsers.eet_parser import EetParser
 
 
@@ -211,3 +212,39 @@ def test_record_uid_marks_missing_identity_fields(tmp_path) -> None:
 
     assert record.record_uid == "INFO|0001|?EDID|NAME|-1"
     assert record.identity.missing == ("EDID",)
+
+
+def test_large_document_yields_records_one_esp_at_a_time(tmp_path, monkeypatch) -> None:
+    record_count = 10_000
+    text = (
+        '<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n'
+        + "\n".join([_RECORD] * record_count)
+        + "\n</DocumentElement>\n"
+    )
+    path = tmp_path / "large.xml"
+    path.write_text(text, encoding="utf-8")
+
+    parsed_block_lengths: list[int] = []
+    original_parse = eet_parser_module.parse_xml_block
+
+    def track_block_parse(block: str, **kwargs):
+        parsed_block_lengths.append(len(block))
+        return original_parse(block, **kwargs)
+
+    monkeypatch.setattr(eet_parser_module, "parse_xml_block", track_block_parse)
+    document = EetParser().open(path)
+
+    assert document.expected_blocks == record_count
+    assert document.size_bytes > 1_000_000
+    assert parsed_block_lengths == []
+
+    records = document.iter_records()
+    first = next(records)
+    assert first.ordinal == 0
+    assert len(parsed_block_lengths) == 1
+
+    parsed_count = 1 + sum(1 for _ in records)
+
+    assert parsed_count == record_count
+    assert len(parsed_block_lengths) == record_count
+    assert max(parsed_block_lengths) < len(document.text)
