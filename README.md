@@ -37,13 +37,9 @@ modqa fix mod.xml --safe --dry-run
 
 ## Документация
 
-- `docs/STAGE0_RESEARCH.md` — исследование реальных файлов и архитектурный план.
-- `docs/ARCHITECTURE.md` — устройство движка.
-- `docs/API.md` — Python API и JSON-отчёт.
-- `docs/CONFIGURATION.md` — конфигурация и профили.
-- `docs/GAME_PROFILES.md` — как добавить игру.
-- `docs/DEVELOPMENT.md` — тесты и разработка.
-
+- [docs/STAGE0_RESEARCH.md](docs/STAGE0_RESEARCH.md) — исследование и архитектурные решения.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — установка и разработка.
+- [docs/GAME_PROFILES.md](docs/GAME_PROFILES.md) — создание игрового профиля.
 ## Статус
 
 Релиз 1.0 охватывает независимый офлайн-движок, локальные языковые проверки, профили Morrowind и Oblivion и отдельный QA Skill. AI Reviewer, модельная семантическая проверка и остальные игровые профили вынесены в последующие этапы. Движок не обещает стопроцентной грамотности: качество измеряется на тестовом корпусе.
