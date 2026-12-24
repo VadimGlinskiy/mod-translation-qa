@@ -54,3 +54,118 @@ def test_check_runs_one_xml_without_work_or_context_files(tmp_path, monkeypatch)
     assert payload["context_files"] == []
     assert source.read_bytes() == before
     assert {item.name for item in tmp_path.iterdir()} == {"single.xml", "report.json"}
+
+
+def test_check_applies_profile_analyzer_status_and_limit_options(tmp_path) -> None:
+    source = tmp_path / "filtered.xml"
+    report = tmp_path / "filtered.json"
+    records = []
+    for form_id, status, translation in (
+        ("0001", "10", "Wait !"),
+        ("0002", "50", "Ready."),
+        ("0003", "60", "Done."),
+    ):
+        records.append(
+            f"""  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>{form_id}</ID>
+    <EDID>item_{form_id}</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Ready.</ORIGINAL>
+    <TRADUIT>{translation}</TRADUIT>
+    <INDEX>-1</INDEX>
+    <STATUS>{status}</STATUS>
+  </ESP>"""
+        )
+    xml = '<?xml version="1.0" encoding="utf-8"?>\
+<DocumentElement>\
+' + "\
+".join(records) + "\
+</DocumentElement>\
+"
+    source.write_text(xml, encoding="utf-8", newline="")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "check",
+            str(source),
+            "--profile",
+            "morrowind",
+            "--analyzers",
+            "technical",
+            "--all-records",
+            "--status",
+            "50",
+            "--status",
+            "60",
+            "--limit",
+            "2",
+            "--report",
+            "json",
+            "--output",
+            str(report),
+            "--no-language-tool",
+            "--quiet",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert payload["profile_id"] == "morrowind"
+    assert payload["options"]["analyzers"] == ["technical"]
+    assert payload["options"]["only_translated"] is False
+    assert payload["options"]["statuses"] == ["50", "60"]
+    assert payload["options"]["limit"] == 2
+    assert payload["summary"]["records_checked"] == 2
+    assert payload["issues"] == []
+
+
+def test_check_writes_each_report_format(tmp_path) -> None:
+    import pytest
+
+    source = tmp_path / "formats.xml"
+    xml = """<?xml version="1.0" encoding="utf-8"?>
+<DocumentElement>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>0001</ID>
+    <EDID>format</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Ready.</ORIGINAL>
+    <TRADUIT>Ready.</TRADUIT>
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+  </ESP>
+</DocumentElement>
+"""
+    source.write_text(xml, encoding="utf-8", newline="")
+
+    for report_format in ("console", "json", "html"):
+        report = tmp_path / f"report.{report_format}"
+        result = CliRunner().invoke(
+            app,
+            [
+                "check",
+                str(source),
+                "--profile",
+                "morrowind",
+                "--analyzers",
+                "technical",
+                "--report",
+                report_format,
+                "--output",
+                str(report),
+                "--no-language-tool",
+                "--quiet",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        contents = report.read_text(encoding="utf-8")
+        assert contents
+        if report_format == "json":
+            assert json.loads(contents)["profile_id"] == "morrowind"
+        elif report_format == "html":
+            assert contents.startswith("<!doctype html>")
+        else:
+            assert "Morrowind" in contents or "morrowind" in contents.lower()
