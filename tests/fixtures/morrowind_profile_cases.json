@@ -1,0 +1,29 @@
+{
+  "profile": "morrowind",
+  "cases": [
+    {
+      "name": "book tags, player placeholder, and page marker survive",
+      "grup": "BOOK",
+      "champ": "TEXT",
+      "original": "<DIV>Gather %PCName.[PAGEBREAK]</DIV>",
+      "translation": "<DIV>Собери %PCName.[PAGEBREAK]</DIV>",
+      "issues": []
+    },
+    {
+      "name": "script format placeholder is still checked",
+      "grup": "SCPT",
+      "champ": "SCTX",
+      "original": "MessageBox \"%s\"",
+      "translation": "MessageBox",
+      "issues": ["placeholder_mismatch"]
+    },
+    {
+      "name": "book line break and unsupported glyph are reported",
+      "grup": "BOOK",
+      "champ": "TEXT",
+      "original": "<P>First line.[PAGEBREAK]\nSecond line.</P>",
+      "translation": "<P>Первая строка.[PAGEBREAK]… Вторая строка.</P>",
+      "issues": ["forbidden_glyph", "line_break_mismatch"]
+    }
+  ]
+}
