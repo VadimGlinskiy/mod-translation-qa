@@ -46,6 +46,7 @@ class DictionaryManager:
         )
         self._name_forms: dict[str, tuple[ProperNameEntry, str]] = {}
         for name in self.proper_names.names:
+            self._name_forms.setdefault(name.canonical.casefold(), (name, "nomn"))
             for case, form in name.forms.items():
                 self._name_forms.setdefault(form.casefold(), (name, case))
             for variant in name.allowed_variants:

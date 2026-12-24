@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
+from mod_translation_qa.dictionaries.manager import DictionaryManager
+from mod_translation_qa.dictionaries.proper_names import ProperNameEntry
+from mod_translation_qa.morphology.engine import MorphEngine
 
 
 def _rule_issues(record, context, rule_id: str):
@@ -53,3 +56,18 @@ def test_numeral_noun_agreement_is_accepted(context, make_record) -> None:
     record = make_record("A short line.", "Два меча лежат на столе.")
 
     assert _rule_issues(record, context, "numeral_noun_agreement") == []
+
+
+def test_approved_profile_paradigm_supplies_name_inflection(context) -> None:
+    assert context.morph.inflect("Неревар", {"gent"}) == "Неревара"
+
+
+def test_name_without_approved_paradigm_is_not_auto_inflected(profile) -> None:
+    profile = profile.model_copy(deep=True)
+    profile.proper_names.names.append(
+        ProperNameEntry(canonical="Дуб", source="Oak", gender="masc")
+    )
+    morph = MorphEngine(DictionaryManager(profile))
+
+    assert morph.best("Дуб").source == "profile:name"
+    assert morph.inflect("Дуб", {"gent"}) is None
