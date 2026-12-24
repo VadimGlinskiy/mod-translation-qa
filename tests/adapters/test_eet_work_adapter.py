@@ -92,3 +92,95 @@ def test_adapter_uses_final_xml_only_when_manifest_hash_matches(tmp_path) -> Non
     assert source_kind == "pending_out_json"
     assert selected != final
     assert next(EetParser().open(selected).iter_records()).translation == "Pending"
+
+
+def test_work_check_imports_only_nonduplicate_current_audit_findings(tmp_path) -> None:
+    work = tmp_path / "work" / "ExampleMod"
+    (work / "out").mkdir(parents=True)
+    backup_bytes = b'''<?xml version="1.0" encoding="utf-8"?>
+<DocumentElement><ESP><GRUP>DIAL</GRUP><ID>0001</ID><EDID>Greeting</EDID>
+<CHAMP>FULL</CHAMP><ORIGINAL>Hello.</ORIGINAL><TRADUIT></TRADUIT>
+<INDEX>-1</INDEX><STATUS>0</STATUS></ESP></DocumentElement>
+'''
+    (work / "orig_backup.xml").write_bytes(backup_bytes)
+    out_path = work / "out" / "dial.json"
+    out_path.write_text(json.dumps({"0": "Вы пришли !"}, ensure_ascii=False), encoding="utf-8")
+    digest = hashlib.sha256()
+    digest.update(out_path.name.encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(out_path.read_bytes())
+    digest.update(b"\0")
+    audit = {
+        "schema_version": "1.0",
+        "producer": "oblivion-mod-translator",
+        "mod_xml": "mod.xml",
+        "source_xml_sha256": hashlib.sha256(backup_bytes).hexdigest(),
+        "outputs_sha256": digest.hexdigest(),
+        "summary": {"blocking_count": 1, "warning_count": 1},
+        "issues": [
+            {
+                "record_index": 0,
+                "record_id": "DIAL:0001:Greeting:FULL:-1",
+                "rule_id": "space_before_punctuation",
+                "severity": "error",
+                "message": "Перед ! или ? стоит пробел.",
+                "original": "Hello.",
+                "translation": "Вы пришли !",
+                "details": {},
+            },
+            {
+                "record_index": 0,
+                "record_id": "DIAL:0001:Greeting:FULL:-1",
+                "rule_id": "dialogue_vy",
+                "severity": "warning",
+                "message": "Проверьте обращение.",
+                "original": "Hello.",
+                "translation": "Вы пришли !",
+                "details": {},
+            },
+        ],
+    }
+    (work / "audit_report.json").write_text(json.dumps(audit, ensure_ascii=False), encoding="utf-8")
+
+    result = QAEngine("morrowind", QaConfig(language_tool=False)).check_project(
+        work,
+        analyzers={"technical"},
+        progress=False,
+    )
+
+    imported = [issue for issue in result.issues if issue.analyzer == "translator_audit"]
+    assert result.options["translator_audit_imported"] == 1
+    assert result.options["translator_audit_duplicates_skipped"] == 1
+    assert [(issue.rule_id, issue.source) for issue in imported] == [("dialogue_vy", "audit_report.json")]
+    assert any(issue.rule_id == "space_before_punctuation" for issue in result.issues)
+
+
+def test_work_check_skips_stale_audit_report(tmp_path) -> None:
+    work = tmp_path / "work" / "ExampleMod"
+    (work / "out").mkdir(parents=True)
+    backup_bytes = _xml()
+    (work / "orig_backup.xml").write_bytes(backup_bytes)
+    out_path = work / "out" / "chunk.json"
+    out_path.write_text(json.dumps({"0": "Добро пожаловать."}), encoding="utf-8")
+    (work / "audit_report.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "producer": "oblivion-mod-translator",
+                "source_xml_sha256": hashlib.sha256(backup_bytes).hexdigest(),
+                "outputs_sha256": "0" * 64,
+                "summary": {},
+                "issues": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = QAEngine("morrowind", QaConfig(language_tool=False)).check_project(
+        work,
+        analyzers={"technical"},
+        progress=False,
+    )
+
+    assert result.options["translator_audit_imported"] == 0
+    assert any("Skipped stale audit_report.json" in warning for warning in result.context_warnings)

@@ -55,6 +55,43 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _outputs_sha256(work_dir: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted((work_dir / "out").glob("*.json")):
+        digest.update(path.name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def load_audit_report(work_dir: str | Path) -> tuple[dict | None, str | None]:
+    """Return only a supported audit report bound to the current backup and outputs."""
+    work = Path(work_dir)
+    report_path = work / "audit_report.json"
+    if not report_path.is_file():
+        return None, None
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return None, f"Cannot import {report_path.name}: {exc}"
+    required = {"schema_version", "producer", "source_xml_sha256", "outputs_sha256", "summary", "issues"}
+    if not isinstance(report, dict) or not required <= report.keys():
+        return None, f"Cannot import {report_path.name}: report schema is incomplete"
+    if report["schema_version"] != "1.0" or report["producer"] != "oblivion-mod-translator":
+        return None, f"Cannot import {report_path.name}: unsupported producer or schema version"
+    backup = work / "orig_backup.xml"
+    if not backup.is_file():
+        return None, f"Cannot verify {report_path.name}: orig_backup.xml is missing"
+    if report["source_xml_sha256"] != _file_sha256(backup):
+        return None, f"Skipped stale {report_path.name}: source XML hash does not match"
+    if report["outputs_sha256"] != _outputs_sha256(work):
+        return None, f"Skipped stale {report_path.name}: translator outputs have changed"
+    if not isinstance(report["summary"], dict) or not isinstance(report["issues"], list):
+        return None, f"Cannot import {report_path.name}: invalid summary or issues"
+    return report, None
+
+
 def _manifest_path(work: Path, manifest: dict) -> Path | None:
     raw = manifest.get("mod_xml") or manifest.get("xml_path")
     if not isinstance(raw, str) or not raw.strip():
