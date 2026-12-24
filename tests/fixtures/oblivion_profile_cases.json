@@ -1,0 +1,32 @@
+{
+  "profile": "oblivion",
+  "cases": [
+    {
+      "name": "translated_book_dropcap_matches_letter",
+      "grup": "BOOK",
+      "champ": "DESC",
+      "edid": "TestBook",
+      "original": "<IMG src=\"Book/fancy_font/cap_01.dds\">A page",
+      "translation": "<IMG src=\"Book_rus/fancy_font/r_01.dds\">А страница",
+      "issues": []
+    },
+    {
+      "name": "book_dropcap_asset_mismatch",
+      "grup": "BOOK",
+      "champ": "DESC",
+      "edid": "TestBook",
+      "original": "<IMG src=\"Book/fancy_font/cap_01.dds\">A page",
+      "translation": "<IMG src=\"Book_rus/fancy_font/r_02.dds\">А страница",
+      "issues": ["book_dropcap_mismatch"]
+    },
+    {
+      "name": "empty_known_dialogue_exception",
+      "grup": "DIAL",
+      "champ": "FULL",
+      "edid": "GREETING",
+      "original": "Greeting",
+      "translation": "",
+      "issues": []
+    }
+  ]
+}

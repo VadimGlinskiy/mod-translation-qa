@@ -20,6 +20,13 @@ from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholder
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _SPACE_PUNCT_RE = re.compile(r"[ \t]+([!?])")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*")
+_DROPCAP_TAG_RE = re.compile(
+    r'(?i:(<IMG\b[^>]*?\bsrc=["\']))([^"\']*fancy_font/[^"\']+)(["\'][^>]*>)(?=[A-ZА-ЯЁ])'
+)
+_DROPCAP_RE = re.compile(
+    r'<IMG\b[^>]*\bsrc=["\'](?P<asset>[^"\']*fancy_font/[^"\']+)["\'][^>]*>(?P<initial>[А-ЯЁ])',
+    re.IGNORECASE,
+)
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -85,6 +92,45 @@ def _untranslated_issues(record: EetRecord, context: AnalyzerContext) -> Iterabl
             source="heuristic",
             evidence=["ORIGINAL", "TRADUIT"],
         )
+
+
+def _mask_dropcap_assets(text: str, context: AnalyzerContext) -> str:
+    if not context.profile.rules.book_dropcap_assets:
+        return text
+    return _DROPCAP_TAG_RE.sub(lambda match: f'{match.group(1)}dropcap{match.group(3)}', text)
+
+
+def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> Iterable[Issue]:
+    assets = context.profile.rules.book_dropcap_assets
+    if not assets:
+        return
+    for match in _DROPCAP_RE.finditer(text):
+        initial = match.group("initial")
+        if not initial.isupper():
+            continue
+        expected = assets.get(initial.upper())
+        actual = match.group("asset").replace("\\", "/")
+        if expected and actual.casefold() == expected.replace("\\", "/").casefold():
+            continue
+        expected_text = expected or "буквица без изображения"
+        yield make_issue(
+            record,
+            analyzer="technical",
+            rule_id="book_dropcap_mismatch",
+            severity=Severity.WARNING,
+            category=IssueCategory.TECHNICAL,
+            message=(
+                f"Для буквицы «{initial}» ожидался ресурс «{expected_text}», "
+                f"найден «{actual}»"
+            ),
+            original_fragment=match.group(0),
+            fragment_start=match.start(),
+            fragment_end=match.end(),
+            confidence=0.95,
+            source="profile",
+            evidence=["game_rules.yaml"],
+            context={"initial": initial, "expected_asset": expected, "actual_asset": actual},
+        )
 class TechnicalAnalyzer(BaseAnalyzer):
     name = "technical"
 
@@ -136,7 +182,10 @@ class TechnicalAnalyzer(BaseAnalyzer):
         if not text.strip():
             status = record.status.strip()
             should_report = status.lstrip("-").isdigit() and int(status) in rules.empty_translation_statuses
-            if kind != RecordKind.SCRIPT and record.original.strip() and should_report:
+            is_exception = record.identity.edid.casefold() in {
+                edid.casefold() for edid in rules.empty_translation_exception_edids
+            }
+            if kind != RecordKind.SCRIPT and record.original.strip() and should_report and not is_exception:
                 yield make_issue(
                     record,
                     analyzer=self.name,
@@ -158,8 +207,8 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 message="Есть перевод, но пуст ORIGINAL",
             )
 
-        expected = placeholder_tokens(record.original, rules.placeholder_patterns)
-        actual = placeholder_tokens(text, rules.placeholder_patterns)
+        expected = placeholder_tokens(_mask_dropcap_assets(record.original, context), rules.placeholder_patterns)
+        actual = placeholder_tokens(_mask_dropcap_assets(text, context), rules.placeholder_patterns)
         expected_counts = Counter(expected)
         actual_counts = Counter(actual)
         missing = expected_counts - actual_counts
@@ -182,10 +231,10 @@ class TechnicalAnalyzer(BaseAnalyzer):
             yield from _untranslated_issues(record, context)
 
         if kind == RecordKind.BOOK_TEXT or rules.check_tags_all:
-            expected_tags = tag_counter(record.original)
-            actual_tags = tag_counter(text)
+            expected_tags = tag_counter(_mask_dropcap_assets(record.original, context))
+            actual_tags = tag_counter(_mask_dropcap_assets(text, context))
             if expected_tags != actual_tags:
-                context = {
+                tag_context = {
                     "missing": dict(expected_tags - actual_tags),
                     "extra": dict(actual_tags - expected_tags),
                 }
@@ -199,7 +248,7 @@ class TechnicalAnalyzer(BaseAnalyzer):
                     )
                     unsupported_added = translated_unsupported - original_unsupported
                     if unsupported_added:
-                        context["unsupported_added_tags"] = dict(unsupported_added)
+                        tag_context["unsupported_added_tags"] = dict(unsupported_added)
                 yield make_issue(
                     record,
                     analyzer=self.name,
@@ -207,8 +256,10 @@ class TechnicalAnalyzer(BaseAnalyzer):
                     severity=Severity.ERROR,
                     category=IssueCategory.TECHNICAL,
                     message="Не совпадают HTML-теги или форматирование текста",
-                    context=context,
+                    context=tag_context,
                 )
+        if kind == RecordKind.BOOK_TEXT:
+            yield from _dropcap_issues(record, text, context)
 
         if rules.control_markers:
             marker_values = tuple(dict.fromkeys(rules.control_markers))

@@ -1,0 +1,90 @@
+forbidden_glyphs: "ёЁ«»—–…“”‘’"
+glyph_replacements:
+  "ё": е
+  "Ё": Е
+  "«": '"'
+  "»": '"'
+  "—": '-'
+  "–": '-'
+  "…": '...'
+  "“": '"'
+  "”": '"'
+  "‘": "'"
+  "’": "'"
+check_cp1251: true
+charset: cp1251
+html_tags: [BR, DIV, FONT, IMG, P]
+placeholder_patterns:
+  - '%[A-Za-z][A-Za-z0-9_]*'
+  - '%[0-9.]*[A-Za-z]'
+skip_fields:
+  - SCPT.SCDA
+  - SCPT.SCTX
+  - INFO.SCTX
+  - INFO.BNAM
+  - INFO.SCVR
+  - QUST.SCTX
+script_fields:
+  - SCPT.SCDA
+  - SCPT.SCTX
+  - INFO.SCTX
+  - INFO.BNAM
+  - INFO.SCVR
+  - QUST.SCTX
+book_text_fields:
+  - BOOK.DESC
+dialogue_fields:
+  - INFO.NAM1
+  - DIAL.FULL
+  - QUST.CNAM
+ui_fields:
+  - GMST.STRV
+  - MESG.DESC
+header_groups: [TES4]
+empty_translation_statuses: [50, 52, 80, 98, 99]
+empty_translation_exception_edids:
+  - HELLO
+  - GOODBYE
+  - GREETING
+  - ServiceRefusal
+  - Question
+  - Assault
+  - BarterBuyItem
+  - BarterFail
+  - BarterSellItem
+  - ChorrolNQDQuestionResponses
+  - ChorrolNQDResponses
+check_tags_all: false
+control_markers: []
+preserve_line_breaks: true
+player_address_fields:
+  - INFO.NAM1
+  - DIAL.FULL
+formal_address: "вы"
+informal_address: "ты"
+max_sentence_words: 45
+book_dropcap_assets:
+  "А": Book_rus/fancy_font/r_01.dds
+  "Б": Book_rus/fancy_font/r_02.dds
+  "В": Book_rus/fancy_font/r_03.dds
+  "Г": Book_rus/fancy_font/r_04.dds
+  "Д": Book_rus/fancy_font/r_05.dds
+  "Е": Book_rus/fancy_font/r_06.dds
+  "З": Book_rus/fancy_font/r_08.dds
+  "И": Book_rus/fancy_font/r_09.dds
+  "К": Book_rus/fancy_font/r_10.dds
+  "Л": Book_rus/fancy_font/r_11.dds
+  "М": Book_rus/fancy_font/r_12.dds
+  "Н": Book_rus/fancy_font/r_13.dds
+  "О": Book_rus/fancy_font/r_14.dds
+  "П": Book_rus/fancy_font/r_15.dds
+  "Р": Book_rus/fancy_font/r_16.dds
+  "С": Book_rus/fancy_font/r_17.dds
+  "Т": Book_rus/fancy_font/r_18.dds
+  "У": Book_rus/fancy_font/r_19.dds
+  "Х": Book_rus/fancy_font/r_21.dds
+  "Ц": Book_rus/fancy_font/r_22.dds
+  "Ч": Book_rus/fancy_font/r_23.dds
+  "Ш": Book_rus/fancy_font/r_24.dds
+  "Э": Book_rus/fancy_font/r_26.dds
+  "Я": Book_rus/fancy_font/r_28.dds

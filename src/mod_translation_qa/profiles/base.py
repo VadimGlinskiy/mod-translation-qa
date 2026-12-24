@@ -50,12 +50,14 @@ class GameRules(BaseModel):
     header_groups: list[str] = Field(default_factory=lambda: ["TES3", "TES4"])
     entity_groups: list[str] = Field(default_factory=list)
     empty_translation_statuses: list[int] = Field(default_factory=lambda: [50, 52, 80, 98, 99])
+    empty_translation_exception_edids: list[str] = Field(default_factory=list)
     check_tags_all: bool = False
     player_address_fields: list[str] = Field(default_factory=list)
     formal_address: str = "вы"
     informal_address: str = "ты"
     max_sentence_words: int = 45
     max_chars_by_field: dict[str, int] = Field(default_factory=dict)
+    book_dropcap_assets: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("placeholder_patterns")
     @classmethod
