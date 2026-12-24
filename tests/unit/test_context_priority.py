@@ -263,3 +263,81 @@ def test_discovery_records_translator_artifact_files(tmp_path) -> None:
         "orig_backup.xml": "original_backup",
         "status_issues.json": "translator_status_issues",
     }
+
+
+def _write_identity_xml(path, form_ids: list[str], translated_suffix: str = "") -> None:
+    records = []
+    for form_id in form_ids:
+        records.append(
+            "<ESP>"
+            "<GRUP>INFO</GRUP>"
+            f"<ID>{form_id}</ID>"
+            f"<EDID>Mod_{form_id}</EDID>"
+            "<CHAMP>NAME</CHAMP>"
+            f"<ORIGINAL>Original {form_id}</ORIGINAL>"
+            f"<TRADUIT>Перевод {form_id}{translated_suffix}</TRADUIT>"
+            "<INDEX>-1</INDEX>"
+            "</ESP>"
+        )
+    path.write_text("<DocumentElement>" + "".join(records) + "</DocumentElement>", encoding="utf-8")
+
+
+def test_manifest_and_backup_bind_to_xml_by_path_and_record_identity(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    _write_identity_xml(xml_path, ["0001", "0002", "0003"])
+    (tmp_path / "manifest.json").write_text(
+        '{"mod_xml": "mod.esp.xml"}', encoding="utf-8"
+    )
+    _write_identity_xml(tmp_path / "orig_backup.xml", ["0001", "0002", "0003"], " backup")
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    bindings = {item.kind: item.mod_binding for item in context.files}
+    assert bindings["translator_manifest"] == "manifest:path"
+    assert bindings["original_backup"] == "backup:record-identities"
+    assert context.warnings == []
+
+
+def test_manifest_sha256_can_bind_xml_without_matching_path(tmp_path) -> None:
+    import hashlib
+
+    xml_path = tmp_path / "mod.esp.xml"
+    _write_identity_xml(xml_path, ["0001", "0002", "0003"])
+    digest = hashlib.sha256(xml_path.read_bytes()).hexdigest()
+    (tmp_path / "manifest.json").write_text(
+        '{"mod_xml": "other.esp.xml", "xml_sha256": "' + digest + '"}',
+        encoding="utf-8",
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert context.files[0].mod_binding == "manifest:sha256"
+    assert context.warnings == []
+
+
+def test_mismatched_manifest_skips_foreign_context(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    _write_identity_xml(xml_path, ["0001", "0002", "0003"])
+    (tmp_path / "manifest.json").write_text(
+        '{"mod_xml": "other.esp.xml"}', encoding="utf-8"
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert context.files == []
+    assert any("belongs to other.esp.xml" in warning for warning in context.warnings)
+
+
+def test_mismatched_backup_record_identities_are_reported(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    _write_identity_xml(xml_path, ["0001", "0002", "0003"])
+    (tmp_path / "manifest.json").write_text(
+        '{"mod_xml": "mod.esp.xml"}', encoding="utf-8"
+    )
+    _write_identity_xml(tmp_path / "orig_backup.xml", ["1001", "1002", "1003"])
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    backup = next(item for item in context.files if item.kind == "original_backup")
+    assert backup.mod_binding == "backup:mismatch"
+    assert any("record identities do not match" in warning for warning in context.warnings)

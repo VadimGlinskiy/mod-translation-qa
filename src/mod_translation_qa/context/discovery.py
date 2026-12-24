@@ -30,6 +30,83 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _manifest_binding(manifest: Path, target: Path) -> tuple[str, str | None]:
+    data = parse_manifest(manifest)
+    target_path = target.resolve()
+    expected_hash = next(
+        (
+            str(data[key]).strip().casefold().removeprefix("sha256:")
+            for key in (
+                "xml_sha256",
+                "mod_xml_sha256",
+                "input_sha256",
+                "input_xml_sha256",
+                "source_sha256",
+                "source_xml_sha256",
+            )
+            if data.get(key)
+        ),
+        "",
+    )
+    hash_matches = bool(
+        expected_hash
+        and target_path.is_file()
+        and _sha256(target_path).casefold() == expected_hash
+    )
+    raw_path = data.get("mod_xml") or data.get("xml_path") or data.get("input_xml") or ""
+    if raw_path:
+        declared_path = Path(str(raw_path))
+        if not declared_path.is_absolute():
+            declared_path = manifest.parent / declared_path
+        try:
+            resolved_declared = declared_path.resolve()
+        except OSError:
+            resolved_declared = declared_path
+        if resolved_declared == target_path:
+            if expected_hash and not hash_matches:
+                return "manifest:path", f"Manifest {manifest.name} path matches, but its XML SHA-256 does not"
+            return "manifest:path", None
+        if hash_matches:
+            return "manifest:sha256", None
+        if declared_path.stem.casefold() == target_path.stem.casefold():
+            warning = None
+            if expected_hash:
+                warning = f"Manifest {manifest.name} has the same XML filename but a different SHA-256"
+            return "manifest:filename", warning
+        return "mismatch", f"Manifest {manifest.name} belongs to {declared_path.name}, not {target_path.name}"
+    if expected_hash:
+        if hash_matches:
+            return "manifest:sha256", None
+        return "mismatch", f"Manifest {manifest.name} XML SHA-256 does not match {target_path.name}"
+    return "manifest:unverified", f"Manifest {manifest.name} has no XML path or SHA-256 binding"
+
+
+def _record_ids(path: Path) -> set[str]:
+    from mod_translation_qa.parsers.eet_parser import EetParser
+
+    return {record.record_id for record in EetParser().open(path).iter_records()}
+
+
+def _backup_binding(backup: Path, target: Path) -> tuple[str, str | None]:
+    if target.is_file() and _sha256(backup) == _sha256(target):
+        return "backup:sha256", None
+    try:
+        backup_ids = _record_ids(backup)
+        target_ids = _record_ids(target)
+    except Exception as exc:
+        return "backup:unverified", f"Could not compare {backup.name} with {target.name}: {exc}"
+    if not backup_ids or not target_ids:
+        return "backup:unverified", f"Could not verify {backup.name}: XML record identities are empty"
+    common = len(backup_ids & target_ids)
+    overlap = common / max(len(backup_ids), len(target_ids))
+    if backup_ids == target_ids or (common >= 3 and overlap >= 0.9):
+        return "backup:record-identities", None
+    return (
+        "backup:mismatch",
+        f"{backup.name} record identities do not match {target.name} ({common} shared of {max(len(backup_ids), len(target_ids))})",
+    )
+
+
 def _stem_tokens(name: str) -> set[str]:
     return {t.casefold() for t in _TOKEN_RE.findall(name.replace("_", " "))}
 
@@ -102,12 +179,9 @@ class ContextDiscovery:
                 continue
             manifest = root / "manifest.json"
             if manifest.is_file():
-                data = parse_manifest(manifest)
-                bound = data.get("mod_xml", "")
-                if bound and Path(bound).stem != stem:
-                    ctx.warnings.append(
-                        f"Skipped context dir {root.name}: manifest.json belongs to {Path(bound).name}"
-                    )
+                binding, warning = _manifest_binding(manifest, target)
+                if binding == "mismatch":
+                    ctx.warnings.append(f"Skipped context dir {root.name}: {warning}")
                     continue
             self._scan_dir(root, target, stem, ctx, seen, explicit=explicit_mode)
             chunks = root / "chunks"
@@ -174,6 +248,16 @@ class ContextDiscovery:
                 )
             )
             origin = path.name
+            if kind == "translator_manifest":
+                binding, warning = _manifest_binding(path, target)
+                ctx.files[-1].mod_binding = binding
+                if warning:
+                    ctx.warnings.append(warning)
+            elif kind == "original_backup":
+                binding, warning = _backup_binding(path, target)
+                ctx.files[-1].mod_binding = binding
+                if warning:
+                    ctx.warnings.append(warning)
             if kind == "canon_glossary":
                 ctx.glossary.extend(parse_glossary_markdown(path, origin=origin, priority="canon"))
             elif kind == "master_glossary":
@@ -193,11 +277,6 @@ class ContextDiscovery:
                     for line in raw.splitlines()
                     if line.strip().startswith(("-", "*")) and len(line.strip()) > 8
                 )
-            elif kind == "translator_manifest":
-                bound = parse_manifest(path).get("mod_xml", "")
-                if bound and Path(bound).stem != stem:
-                    ctx.warnings.append(f"Manifest {path.name} points to another XML: {Path(bound).name}")
-
     def _resolve(self, ctx: ProjectContext, stem: str) -> None:
         """Deduplicate glossary by priority; record contradictions explicitly."""
         by_key: dict[tuple[str, tuple[str, ...], tuple[str, ...]], tuple[int, object]] = {}
