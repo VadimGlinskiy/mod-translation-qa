@@ -300,3 +300,97 @@ def test_script_line_breaks_are_checked(context, make_record) -> None:
 
     assert len(issues) == 1
     assert issues[0].context == {"original": 1, "translation": 0}
+
+
+def test_control_character_is_reported(context, make_record) -> None:
+    record = make_record("A line.", "Текст\x07")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "control_character"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.ERROR
+
+
+def test_regular_text_has_no_control_character_issue(context, make_record) -> None:
+    record = make_record("A line.", "Обычный текст.")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "control_character"]
+
+    assert issues == []
+
+
+def test_space_before_punctuation_is_reported(context, make_record) -> None:
+    record = make_record("Stop!", "Стой !")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "space_before_punctuation"]
+
+    assert len(issues) == 1
+    assert issues[0].suggestion == "!"
+
+
+def test_regular_punctuation_spacing_is_accepted(context, make_record) -> None:
+    record = make_record("Stop!", "Стой!")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "space_before_punctuation"]
+
+    assert issues == []
+
+
+def test_non_numeric_status_is_reported(context, make_record) -> None:
+    record = make_record("A line.", "Перевод.", status="done")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "invalid_status"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.WARNING
+
+
+def test_numeric_status_is_accepted(context, make_record) -> None:
+    record = make_record("A line.", "Перевод.", status="50")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "invalid_status"]
+
+    assert issues == []
+
+
+def test_missing_translation_field_is_reported(context, make_record) -> None:
+    record = make_record("A line.", "Перевод.")
+    record.trad_tag_start = -1
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_traduit_field"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.ERROR
+
+
+def test_present_translation_field_is_accepted(context, make_record) -> None:
+    record = make_record("A line.", "Перевод.")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_traduit_field"]
+
+    assert issues == []
+
+
+def test_translation_without_original_is_reported(context, make_record) -> None:
+    record = make_record("", "Текст без оригинала.")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "translation_without_original"]
+
+    assert len(issues) == 1
+    assert issues[0].severity == Severity.WARNING
+
+
+def test_translation_with_original_has_no_missing_original_issue(context, make_record) -> None:
+    record = make_record("Original line.", "Переведённая строка.")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "translation_without_original"]
+
+    assert issues == []
+
+
+def test_complete_record_has_no_missing_field_issue(context, make_record) -> None:
+    record = make_record("Original line.", "Переведённая строка.")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_record_fields"]
+
+    assert issues == []
