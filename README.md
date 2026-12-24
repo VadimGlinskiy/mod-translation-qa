@@ -80,8 +80,8 @@ uv run --locked python -c "import language_tool_python; tool = language_tool_pyt
 uv run --locked modqa version
 uv run --locked modqa profile list
 uv run --locked modqa check "D:\Projects\ESP\morriwnd\00 Core\TR_Mainland_D6BB02AC.xml" --profile morrowind --report json --output report.json
+uv run --locked modqa check "D:\Projects\ModWork\Girls" --profile morrowind --chunk-pattern "girls-*.xml" --report html --output report.html
 uv run --locked modqa check mod.xml --analyzers technical,terminology --only-translated
-uv run --locked modqa check "girls-7441178D.xml" --chunk-pattern "girls-*.xml" --report html --output report.html
 uv run --locked modqa fix mod.xml --safe --dry-run
 ```
 

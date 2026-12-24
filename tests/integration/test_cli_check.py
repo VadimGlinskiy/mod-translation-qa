@@ -279,6 +279,47 @@ def test_chunk_pattern_groups_versioned_xml_but_keeps_exact_file_identity(tmp_pa
     assert payload["options"]["chunk_patterns"] == ["girls-*.xml"]
 
 
+def test_check_directory_reports_multiple_versioned_xmls_as_one_chunk_group(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    for filename in ("girls-7441178D.xml", "girls-991144AA.xml", "boys-ABCDEF01.xml"):
+        _write_single_record(project / filename, "Ready.", "Ready.")
+    report = tmp_path / "project-report.json"
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "check",
+            str(project),
+            "--profile",
+            "morrowind",
+            "--analyzers",
+            "technical",
+            "--chunk-pattern",
+            "girls-*.xml",
+            "--report",
+            "json",
+            "--output",
+            str(report),
+            "--no-language-tool",
+            "--quiet",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert len(payload["files"]) == 3
+    assert {issue["chunk"] for issue in payload["issues"]} == {
+        "girls",
+        "boys-ABCDEF01",
+    }
+    assert {Path(path).name for path in payload["files"]} == {
+        "girls-7441178D.xml",
+        "girls-991144AA.xml",
+        "boys-ABCDEF01.xml",
+    }
+
+
 def _write_single_record(path: Path, original: str, translation: str) -> None:
     path.write_text(
         f"""<?xml version="1.0" encoding="utf-8"?>

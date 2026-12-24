@@ -76,7 +76,7 @@ def version() -> None:
 
 @app.command()
 def check(
-    file: Path = typer.Argument(..., exists=True, dir_okay=False, help="EET/XML file"),
+    file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=True, help="EET/XML file or project directory"),
     profile: str = typer.Option("morrowind", "--profile", "-p"),
     analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
     report: str = typer.Option("console", "--report", "-r", help="console|json|html"),
@@ -105,7 +105,8 @@ def check(
         init_db(config.db_path)
     try:
         engine = QAEngine(profile, config)
-        result = engine.check_file(
+        check = engine.check_project if file.is_dir() else engine.check_file
+        result = check(
             file,
             analyzers=_selected(analyzers),
             only_translated=only_translated,
@@ -113,7 +114,7 @@ def check(
             limit=limit,
             progress=not quiet,
         )
-    except QaError as exc:
+    except (QaError, ValueError) as exc:
         _fail(exc)
         return
 
@@ -141,7 +142,13 @@ def check(
         init_db(db_path)
         conn = open_db(db_path)
         try:
-            run_id = QaRepository(conn).save_run(result, project_name=file.stem, project_path=str(file.parent))
+            project_name = file.name if file.is_dir() else file.stem
+            project_path = file if file.is_dir() else file.parent
+            run_id = QaRepository(conn).save_run(
+                result,
+                project_name=project_name,
+                project_path=str(project_path),
+            )
         finally:
             conn.close()
         typer.echo(f"Saved run {run_id} to {db_path}", err=True)
