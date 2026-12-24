@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from mod_translation_qa.autofix.rollback import rollback_run
+from mod_translation_qa.autofix.journal import append_result
 from mod_translation_qa.autofix.rules import (
     ProposalRejected,
     build_proposal,
@@ -192,6 +193,12 @@ class AutoFixEngine:
                 rollback_run(qa_result.run_id, journal_dir)
                 result.status = "rolled_back"
                 result.messages.append("post-check found new blocking errors; changes rolled back")
+            else:
+                append_result(
+                    result.journal_path,
+                    "post_check_passed",
+                    post_check_status=result.post_check_status,
+                )
         return result
 
     def _load_records(self, path: Path, needed: set[int]) -> dict[int, EetRecord]:

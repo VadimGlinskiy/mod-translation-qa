@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 from mod_translation_qa.autofix.engine import AutoFixEngine
@@ -58,6 +59,15 @@ def test_fix_rechecks_only_changed_records_with_required_analyzers(tmp_path, pro
     assert calls[1]["analyzers"] == {"technical", "morphology", "terminology"}
     assert calls[1]["record_ids"] == {record.record_id}
     assert next(EetParser().open(path).iter_records()).translation == "Hello!"
+    journal = [json.loads(line) for line in open(result.journal_path, encoding="utf-8")]
+    assert journal[0]["mode"] == "safe"
+    assert journal[1]["rule_id"] == "space_before_punctuation"
+    assert journal[1]["before_fragment"] == " !"
+    assert journal[1]["after_fragment"] == "!"
+    assert [entry["result"] for entry in journal if entry["type"] == "result"] == [
+        "applied",
+        "post_check_passed",
+    ]
 
 
 def test_fix_rolls_back_a_new_blocking_error_even_when_error_count_is_unchanged(tmp_path, profile) -> None:

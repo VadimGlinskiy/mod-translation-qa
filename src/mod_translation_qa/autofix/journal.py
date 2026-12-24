@@ -50,3 +50,8 @@ def read_journal(path: Path) -> tuple[dict | None, list[dict], dict | None]:
         elif kind == "fix":
             entries.append(item)
     return header, entries, footer
+
+
+def append_result(path: str | Path, result: str, **details) -> None:
+    with FixJournal(Path(path)) as journal:
+        journal.write({"type": "result", "result": result, **details})

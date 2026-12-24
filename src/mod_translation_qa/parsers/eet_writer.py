@@ -8,7 +8,7 @@ from itertools import zip_longest
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from mod_translation_qa.autofix.journal import FixJournal
+from mod_translation_qa.autofix.journal import FixJournal, append_result
 from mod_translation_qa.core.exceptions import EetWriteError
 from mod_translation_qa.core.models import sha256_bytes, sha256_text
 from mod_translation_qa.parsers.eet_parser import EetParser
@@ -188,10 +188,19 @@ class EetWriter:
                                 "after_text_sha256": sha256_text(edit.after_text),
                             }
                         )
-                    journal.write({"type": "end", "after_sha256": after_sha, "updated": len(expected_new)})
+                    journal.write(
+                        {
+                            "type": "end",
+                            "after_sha256": after_sha,
+                            "updated": len(expected_new),
+                            "result": "write_prepared",
+                        }
+                    )
             if not target.exists() or sha256_bytes(target.read_bytes()) != doc.raw_sha256:
                 raise EetWriteError("File changed during QA run; refusing to overwrite.")
             os.replace(tmp, target)
+            if journal_path is not None:
+                append_result(journal_path, "applied", after_sha256=after_sha, updated=len(expected_new))
         except Exception as exc:
             if tmp.exists():
                 tmp.unlink()

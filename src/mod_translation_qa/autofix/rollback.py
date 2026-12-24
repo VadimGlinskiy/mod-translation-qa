@@ -54,6 +54,7 @@ def rollback_run(run_id: str, journal_dir: str | Path, *, force: bool = False) -
             {
                 "type": "rollback",
                 "run_id": run_id,
+                "result": "rolled_back",
                 "restored_sha256": before_sha,
                 "previous_sha256": current_sha,
                 "entries": len(entries),
