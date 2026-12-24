@@ -31,7 +31,10 @@ allowed_words:
   - грандмастер
   - архимаг
 
-entries: []
+entries:
+  - pattern: "(?i)привет,\\s+как\\s+дела\\?"
+    scope: grammar
+    note: "Корректное приветствие с отдельным вопросом «как дела?»"
 
 style_cliches:
   - "имею желание"
