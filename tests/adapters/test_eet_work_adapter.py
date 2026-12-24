@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import hashlib
 
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.engine import QAEngine
 from mod_translation_qa.integrations.eet import EetTranslatorIntegration, load_work_translations
+from mod_translation_qa.parsers.eet_parser import EetParser
 
 
 def _xml() -> bytes:
@@ -58,3 +60,35 @@ def test_adapter_materializes_pending_outputs_without_touching_work_xml(tmp_path
     assert context_xml == backup
     assert backup.read_bytes() == original
     assert effective != backup
+
+
+def test_adapter_uses_final_xml_only_when_manifest_hash_matches(tmp_path) -> None:
+    work = tmp_path / "work" / "ExampleMod"
+    (work / "out").mkdir(parents=True)
+    backup = work / "orig_backup.xml"
+    backup_bytes = _xml()
+    backup.write_bytes(backup_bytes)
+    final = tmp_path / "final.xml"
+    final_bytes = _xml().replace(b"<TRADUIT/>", b"<TRADUIT>Final %PCName%</TRADUIT>")
+    final.write_bytes(final_bytes)
+    manifest = {
+        "schema_version": 1,
+        "mod_xml": str(final),
+        "source_xml_sha256": hashlib.sha256(backup_bytes).hexdigest(),
+        "applied_xml_sha256": hashlib.sha256(final_bytes).hexdigest(),
+    }
+    (work / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (work / "out" / "chunk.json").write_text(json.dumps({"0": "Pending"}), encoding="utf-8")
+    adapter = EetTranslatorIntegration()
+
+    selected, source_kind, _ = adapter.materialize_work_xml(work, tmp_path / "selected.xml")
+
+    assert selected == final
+    assert source_kind == "verified_final_xml"
+
+    final.write_bytes(_xml())
+    selected, source_kind, _ = adapter.materialize_work_xml(work, tmp_path / "fallback.xml")
+
+    assert source_kind == "pending_out_json"
+    assert selected != final
+    assert next(EetParser().open(selected).iter_records()).translation == "Pending"
