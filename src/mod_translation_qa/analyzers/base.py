@@ -31,6 +31,7 @@ class AnalyzerContext:
     config: QaConfig
     stats: RunStats
     project_context: ProjectContext | None = None
+    current_file_path: str = ""
 
 
 class BaseAnalyzer(ABC):

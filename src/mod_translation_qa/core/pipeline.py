@@ -82,6 +82,7 @@ class Pipeline:
                     first_document = document
                 neighbors = RecordNeighbors()
                 neighbors.index(document.iter_records())
+                context.current_file_path = str(path)
                 for record in document.iter_records():
                     stats.records_seen += 1
                     record.kind = self.profile.classify(record)
