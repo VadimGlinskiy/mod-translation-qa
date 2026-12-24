@@ -248,3 +248,36 @@ def test_large_document_yields_records_one_esp_at_a_time(tmp_path, monkeypatch) 
     assert parsed_count == record_count
     assert len(parsed_block_lengths) == record_count
     assert max(parsed_block_lengths) < len(document.text)
+
+
+def test_control_xml_fixture_parses_all_records_and_text_values() -> None:
+    fixture = Path(__file__).parents[1] / "fixtures" / "mini_mod.xml"
+
+    document = EetParser().open(fixture)
+    records = list(document.iter_records())
+
+    assert document.info().record_count == 11
+    assert [record.ordinal for record in records] == list(range(11))
+    assert records[0].identity.grup == "TES3"
+    assert records[1].record_uid == "INFO|1001|agree_bad|NAME|-1"
+    assert records[2].original == '<DIV ALIGN="LEFT">Hello %PCName<BR>world</DIV>'
+    assert records[6].original == 'Begin test\nMessageBox "Hello %s"\nEnd test'
+    assert records[6].translation == 'Begin test\nMessageBox "Привет %s"\nEnd test'
+    assert records[10].original == "Rock & Roll"
+    assert records[10].translation == "Рок & Ролл"
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (_document_text().replace("<DocumentElement>", "<Root>").replace("</DocumentElement>", "</Root>"), "Root element"),
+        (_document_text().replace("</DocumentElement>", ""), "Missing closing </DocumentElement>"),
+        (_document_text().replace("</DocumentElement>", "  <ESP>\n</DocumentElement>"), "Truncated or malformed <ESP> record"),
+    ],
+)
+def test_open_rejects_document_format_errors(tmp_path, text: str, message: str) -> None:
+    path = tmp_path / "invalid-envelope.xml"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(EetParseError, match=message):
+        EetParser().open(path)
