@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mod_translation_qa.analyzers.terminology import TerminologyAnalyzer
+from mod_translation_qa.context.models import ProjectContext, SourceConflict
 from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
 from mod_translation_qa.morphology.engine import MorphEngine
@@ -70,3 +71,32 @@ def test_same_source_terms_are_selected_by_record_scope(profile) -> None:
 
     assert [match.entry.target for match in info] == ["Дреуг"]
     assert [match.entry.target for match in npc] == ["Дреуг-страж"]
+
+
+def test_context_conflict_is_a_separate_issue_with_both_sources(
+    context, make_record
+) -> None:
+    conflict = SourceConflict(
+        source="Ashlander",
+        value_a="Эшлендер",
+        origin_a="GLOSSARY.md",
+        value_b="Данмер",
+        origin_b="glossary.json",
+        message="Контекстные источники расходятся для «Ashlander»",
+        priority_a="project",
+        priority_b="project",
+    )
+    context.project_context = ProjectContext(conflicts=[conflict])
+    record = make_record("Ashlander", "Эшлендер")
+
+    issues = [
+        issue
+        for issue in TerminologyAnalyzer().analyze(record, context)
+        if issue.rule_id == "context_source_conflict"
+    ]
+
+    assert len(issues) == 1
+    assert "GLOSSARY.md" in issues[0].message
+    assert "glossary.json" in issues[0].message
+    assert issues[0].evidence == ["GLOSSARY.md", "glossary.json"]
+    assert issues[0].context["priority_a"] == issues[0].context["priority_b"] == "project"

@@ -211,6 +211,26 @@ def test_context_resolution_keeps_same_source_for_distinct_groups(tmp_path) -> N
     }
 
 
+def test_context_discovery_records_equal_priority_glossary_conflict(tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    (tmp_path / "GLOSSARY.md").write_text(
+        "# Mod Master Glossary\n\n- Door -> Дверь\n", encoding="utf-8"
+    )
+    (tmp_path / "glossary.json").write_text(
+        '{"door": {"orig": "Door", "ru": "Врата"}}', encoding="utf-8"
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert len(context.conflicts) == 1
+    conflict = context.conflicts[0]
+    assert conflict.source == "Door"
+    assert {conflict.value_a, conflict.value_b} == {"Дверь", "Врата"}
+    assert {conflict.origin_a, conflict.origin_b} == {"GLOSSARY.md", "glossary.json"}
+    assert conflict.priority_a == conflict.priority_b == "project"
+
+
 @pytest.mark.parametrize("filename", ["PLOT_SUMMARY.md", "Plot Summary.md"])
 def test_plot_summary_discovery_keeps_paragraphs_and_source(filename, tmp_path) -> None:
     xml_path = tmp_path / "mod.esp.xml"

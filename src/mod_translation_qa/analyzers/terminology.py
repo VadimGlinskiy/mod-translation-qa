@@ -143,6 +143,15 @@ class TerminologyAnalyzer(BaseAnalyzer):
                         confidence=0.4,
                         source="context-conflict",
                         evidence=[conflict.origin_a, conflict.origin_b],
+                        context={
+                            "source": conflict.source,
+                            "value_a": conflict.value_a,
+                            "origin_a": conflict.origin_a,
+                            "priority_a": conflict.priority_a,
+                            "value_b": conflict.value_b,
+                            "origin_b": conflict.origin_b,
+                            "priority_b": conflict.priority_b,
+                        },
                     )
 
     def finalize(self, context: AnalyzerContext) -> Iterable[Issue]:
