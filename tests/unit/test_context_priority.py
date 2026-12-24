@@ -209,3 +209,30 @@ def test_context_resolution_keeps_same_source_for_distinct_groups(tmp_path) -> N
         ("Дверь", ()),
         ("Дверца", ("SCPT",)),
     }
+
+
+@pytest.mark.parametrize("filename", ["PLOT_SUMMARY.md", "Plot Summary.md"])
+def test_plot_summary_discovery_keeps_paragraphs_and_source(filename, tmp_path) -> None:
+    xml_path = tmp_path / "mod.esp.xml"
+    xml_path.write_text("<DocumentElement />", encoding="utf-8")
+    (tmp_path / filename).write_text(
+        "# История мода\n\n"
+        "## Завязка\n"
+        "Герой вступает в Орден и встречает Элиаса.\n"
+        "Продолжение описания на следующей строке.\n\n"
+        "## Глоссарий\n"
+        "- [INFO] Ashlander -> Эшлендер\n\n"
+        "## Тон и обращение\n"
+        "К игроку обращаются на ты.\n",
+        encoding="utf-8",
+    )
+
+    context = ContextDiscovery().discover(xml_path, tmp_path)
+
+    assert len(context.plot_facts) == 3
+    assert all(fact.origin == filename for fact in context.plot_facts)
+    assert "Продолжение описания" in context.plot_facts[0].fact
+    assert context.plot_facts[0].subject == "Завязка"
+    assert context.glossary[0].source == "Ashlander"
+    assert context.glossary[0].priority == "plot"
+    assert context.style_notes == ["К игроку обращаются на ты."]

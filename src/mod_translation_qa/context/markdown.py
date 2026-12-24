@@ -8,9 +8,6 @@ from mod_translation_qa.context.models import GlossaryEntry, PlotFact, ProjectCo
 
 _ARROW_RE = re.compile(r"^\s*[-*]\s+(?:\[([A-Z0-9_]{2,5})\]\s+)?(.+?)\s*(?:->|=>|—|–|:)\s*(.+?)\s*$")
 _TABLE_RE = re.compile(r"^\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
-_TERMS_RE = re.compile(r"\b([A-Z][A-Za-z'’\- ]{1,40}?)\s*[-–—]\s*([А-ЯЁа-яё][А-ЯЁа-яё'’\- ]{1,45})")
-_ID_RE = re.compile(r"`([A-Za-z0-9_\-]+)`")
-_BOLD_RE = re.compile(r"\*\*([^*]{2,60})\*\*")
 _SECTION_RE = re.compile(r"^#{1,4}\s+(.+?)\s*$")
 
 
@@ -68,37 +65,60 @@ def parse_glossary_markdown(path: Path, *, origin: str, priority: str = "project
 
 
 def parse_plot_summary(path: Path, *, origin: str) -> tuple[list[GlossaryEntry], list[PlotFact], list[str]]:
-    """Extract terminology lines, character/story facts and style notes from Plot Summary.md."""
+    """Keep every summary paragraph traceable and extract its terms and style notes."""
     glossary: list[GlossaryEntry] = []
     facts: list[PlotFact] = []
     style: list[str] = []
     section = ""
+    paragraph: list[str] = []
+
+    def flush_paragraph() -> None:
+        if not paragraph:
+            return
+        text = " ".join(line.strip() for line in paragraph if line.strip())
+        paragraph.clear()
+        if not text:
+            return
+        clean_text = re.sub(r"\s+", " ", text).strip()
+        if not clean_text:
+            return
+        facts.append(
+            PlotFact(
+                subject=section or path.stem,
+                fact=clean_text,
+                origin=origin,
+                confidence=0.6,
+            )
+        )
+        if any(marker in section.casefold() for marker in ("стиль", "тон", "обращение")):
+            style.append(clean_text.lstrip("-* ").strip())
+
     for line in _read_text(path).splitlines():
         sec = _SECTION_RE.match(line)
         if sec:
+            flush_paragraph()
             section = sec.group(1).strip()
             continue
         text = line.strip()
-        if not text or text.startswith("#"):
+        if not text:
+            flush_paragraph()
             continue
         if "термин" in section.casefold() or "глоссар" in section.casefold():
-            for m in re.finditer(r"([A-Za-z][A-Za-z'’\- ]{1,40}?)\s*[-–—]\s*([А-ЯЁа-яё][А-ЯЁа-яё'’\- ]{1,45})", text):
+            match = _ARROW_RE.match(text)
+            if match:
+                group, source, canonical = match.group(1) or "", match.group(2).strip(), match.group(3).strip()
                 glossary.append(
                     GlossaryEntry(
-                        source=m.group(1).strip().strip(",.;:"),
-                        canonical=m.group(2).strip().strip(",.;:"),
+                        source=source,
+                        canonical=canonical,
                         origin=origin,
                         priority="plot",
+                        groups=[group] if group else [],
                         notes=section,
                     )
                 )
-        if "стиль" in section.casefold():
-            style.append(text.lstrip("-* ").strip())
-        for bold in _BOLD_RE.findall(text):
-            if re.search(r"[А-ЯЁа-яё]", bold):
-                facts.append(PlotFact(subject=bold.strip(), fact=text[:300], origin=origin, confidence=0.5))
-        for quest_id in _ID_RE.findall(text):
-            facts.append(PlotFact(subject=quest_id, fact=text[:300], origin=origin, confidence=0.55))
+        paragraph.append(text)
+    flush_paragraph()
     return glossary, facts, style
 
 
