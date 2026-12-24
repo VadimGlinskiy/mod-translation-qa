@@ -78,3 +78,67 @@ def test_placeholder_types_must_match(context, make_record) -> None:
     assert len(issues) == 1
     assert issues[0].rule_id == "placeholder_mismatch"
     assert issues[0].severity == Severity.ERROR
+
+
+def test_book_tags_added_outside_profile_are_identified(context, make_record) -> None:
+    record = make_record(
+        "<DIV>Hello</DIV>",
+        "<DIV>Hello<FOO>text</FOO></DIV>",
+        grup="BOOK",
+        champ="TEXT",
+    )
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "tag_mismatch"]
+
+    assert len(issues) == 1
+    assert issues[0].context["unsupported_added_tags"] == {"FOO": 2}
+
+
+def test_profile_control_markers_must_be_preserved(context, make_record) -> None:
+    record = make_record("First [PAGEBREAK] Second", "First Second")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "control_marker_mismatch"]
+
+    assert len(issues) == 1
+    assert issues[0].context["missing"] == {"[PAGEBREAK]": 1}
+
+
+def test_book_line_break_count_must_match(context, make_record) -> None:
+    record = make_record("First line.\nSecond line.", "First line translated. Second line translated.", grup="BOOK", champ="TEXT")
+
+    issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "line_break_mismatch"]
+
+    assert len(issues) == 1
+    assert issues[0].context == {"original": 1, "translation": 0}
+
+
+def test_book_formatting_is_accepted_when_tags_and_markers_are_preserved(context, make_record) -> None:
+    record = make_record(
+        "<DIV>First [PAGEBREAK]\nSecond</DIV>",
+        "<DIV>Первое [PAGEBREAK]\nВторое</DIV>",
+        grup="BOOK",
+        champ="TEXT",
+    )
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id in {"tag_mismatch", "control_marker_mismatch", "line_break_mismatch"}
+    ]
+
+    assert issues == []
+
+
+def test_profile_can_disable_control_marker_and_line_break_checks(context, make_record) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.rules.control_markers = []
+    context.profile.rules.preserve_line_breaks = False
+    record = make_record("First [PAGEBREAK]\nSecond", "First Second")
+
+    issues = [
+        issue
+        for issue in TechnicalAnalyzer().analyze(record, context)
+        if issue.rule_id in {"control_marker_mismatch", "line_break_mismatch"}
+    ]
+
+    assert issues == []

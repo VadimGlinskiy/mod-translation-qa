@@ -61,6 +61,8 @@ entity_groups:
   - WEAP
 empty_translation_statuses: [50, 52, 80, 98, 99]
 check_tags_all: false
+control_markers: ["[PAGEBREAK]"]
+preserve_line_breaks: true
 player_address_fields:
   - DIAL.NAME
   - INFO.NAME

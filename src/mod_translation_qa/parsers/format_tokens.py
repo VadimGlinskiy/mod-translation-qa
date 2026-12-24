@@ -24,6 +24,15 @@ def normalized_tag(tag: str) -> str:
     return f"<{name}{(' ' + attrs) if attrs else ''}>"
 
 
+def html_tag_names(text: str) -> list[str]:
+    names: list[str] = []
+    for tag in TAG_RE.findall(text or ""):
+        match = re.match(r"<\s*/?\s*([A-Za-z][A-Za-z0-9]*)", tag)
+        if match:
+            names.append(match.group(1).upper())
+    return names
+
+
 def tag_counter(text: str) -> Counter[str]:
     return Counter(normalized_tag(tag) for tag in TAG_RE.findall(text or ""))
 

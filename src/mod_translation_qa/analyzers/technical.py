@@ -13,7 +13,7 @@ from mod_translation_qa.core.models import (
     RecordKind,
     Severity,
 )
-from mod_translation_qa.parsers.format_tokens import placeholder_tokens, tag_counter
+from mod_translation_qa.parsers.format_tokens import html_tag_names, placeholder_tokens, tag_counter
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _SPACE_PUNCT_RE = re.compile(r"[ \t]+([!?])")
@@ -95,19 +95,66 @@ class TechnicalAnalyzer(BaseAnalyzer):
             expected_tags = tag_counter(record.original)
             actual_tags = tag_counter(text)
             if expected_tags != actual_tags:
+                context = {
+                    "missing": dict(expected_tags - actual_tags),
+                    "extra": dict(actual_tags - expected_tags),
+                }
+                if rules.html_tags:
+                    allowed_tags = {tag.upper() for tag in rules.html_tags}
+                    original_unsupported = Counter(
+                        name for name in html_tag_names(record.original) if name not in allowed_tags
+                    )
+                    translated_unsupported = Counter(
+                        name for name in html_tag_names(text) if name not in allowed_tags
+                    )
+                    unsupported_added = translated_unsupported - original_unsupported
+                    if unsupported_added:
+                        context["unsupported_added_tags"] = dict(unsupported_added)
                 yield make_issue(
                     record,
                     analyzer=self.name,
                     rule_id="tag_mismatch",
                     severity=Severity.ERROR,
                     category=IssueCategory.TECHNICAL,
-                    message="Не совпадают HTML/форматные теги",
-                    context={
-                        "missing": dict(expected_tags - actual_tags),
-                        "extra": dict(actual_tags - expected_tags),
-                    },
+                    message="Не совпадают HTML-теги или форматирование текста",
+                    context=context,
                 )
 
+        if rules.control_markers:
+            marker_values = tuple(dict.fromkeys(rules.control_markers))
+            expected_markers = Counter(
+                {marker: record.original.count(marker) for marker in marker_values if marker in record.original}
+            )
+            actual_markers = Counter(
+                {marker: text.count(marker) for marker in marker_values if marker in text}
+            )
+            missing_markers = expected_markers - actual_markers
+            extra_markers = actual_markers - expected_markers
+            if missing_markers or extra_markers:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="control_marker_mismatch",
+                    severity=Severity.ERROR,
+                    category=IssueCategory.TECHNICAL,
+                    message="Не совпадает количество управляющих меток",
+                    original_fragment=" ".join(expected_markers),
+                    context={"missing": dict(missing_markers), "extra": dict(extra_markers)},
+                )
+
+        if rules.preserve_line_breaks:
+            original_breaks = record.original.count("\n")
+            translation_breaks = text.count("\n")
+            if original_breaks != translation_breaks:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="line_break_mismatch",
+                    severity=Severity.ERROR,
+                    category=IssueCategory.TECHNICAL,
+                    message="Не совпадает количество переносов строк",
+                    context={"original": original_breaks, "translation": translation_breaks},
+                )
         for offset, char in enumerate(text):
             if char in rules.forbidden_glyphs:
                 replacement = rules.glyph_replacements.get(char)
