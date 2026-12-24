@@ -238,6 +238,32 @@ def test_writer_cleans_temporary_file_when_interrupted_before_replace(tmp_path, 
     assert path.read_bytes() == original_bytes
     assert list(tmp_path.glob("*.tmp")) == []
 
+
+def test_writer_reports_journal_result_failure_without_misreporting_xml_write(tmp_path, monkeypatch) -> None:
+    import mod_translation_qa.parsers.eet_writer as writer_module
+
+    path = tmp_path / "journal-result.xml"
+    path.write_bytes(_xml_bytes("Исходный перевод"))
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+
+    def fail_journal(*args, **kwargs):
+        raise OSError("journal is read-only")
+
+    monkeypatch.setattr(writer_module, "append_result", fail_journal)
+    result = EetWriter().apply(
+        path,
+        [_edit(record, "Новый перевод")],
+        expected_file_sha256=doc.raw_sha256,
+        backup_dir=tmp_path / "backups",
+        journal_dir=tmp_path / "journal",
+        run_id="journal-failure",
+    )
+
+    assert result.updated == 1
+    assert result.journal_error is not None
+    assert next(EetParser().open(path).iter_records()).translation == "Новый перевод"
+
 def test_writer_expands_empty_translation_and_escapes_text(tmp_path) -> None:
     text = """<?xml version="1.0" encoding="utf-8"?>
 <DocumentElement>

@@ -185,6 +185,8 @@ class AutoFixEngine:
         result.backup_path = str(written.backup_path) if written.backup_path else None
         result.journal_path = str(written.journal_path) if written.journal_path else None
         result.status = "applied"
+        if written.journal_error:
+            result.messages.append(written.journal_error)
 
         changed_ids = {p.record_id for p in kept}
         if changed_ids:
@@ -202,11 +204,16 @@ class AutoFixEngine:
                 result.status = "rolled_back"
                 result.messages.append("post-check found new blocking errors; changes rolled back")
             else:
-                append_result(
-                    result.journal_path,
-                    "post_check_passed",
-                    post_check_status=result.post_check_status,
-                )
+                try:
+                    append_result(
+                        result.journal_path,
+                        "post_check_passed",
+                        post_check_status=result.post_check_status,
+                    )
+                except Exception as exc:
+                    result.messages.append(
+                        f"could not record post-check result: {type(exc).__name__}: {exc}"
+                    )
         return result
 
     def _load_records(self, path: Path, needed: set[int]) -> dict[int, EetRecord]:

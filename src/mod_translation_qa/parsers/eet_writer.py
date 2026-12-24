@@ -35,6 +35,7 @@ class WriteResult:
     journal_path: Path | None
     file_sha256_after: str
     applied_edits: list[TextEdit] = field(default_factory=list)
+    journal_error: str | None = None
 
 
 def _norm_newlines(text: str) -> str:
@@ -156,6 +157,7 @@ class EetWriter:
 
         tmp = target.with_name(f"{target.name}.{run_id[:8]}.tmp")
         journal_path = None
+        journal_error = None
         try:
             tmp.write_bytes(new_bytes)
             self._verify(target, tmp, expected_new, doc.expected_blocks)
@@ -199,20 +201,25 @@ class EetWriter:
             if not target.exists() or sha256_bytes(target.read_bytes()) != doc.raw_sha256:
                 raise EetWriteError("File changed during QA run; refusing to overwrite.")
             os.replace(tmp, target)
-            if journal_path is not None:
-                append_result(journal_path, "applied", after_sha256=after_sha, updated=len(expected_new))
         except BaseException as exc:
             if tmp.exists():
                 tmp.unlink()
             if isinstance(exc, (EetWriteError, KeyboardInterrupt, SystemExit)):
                 raise
             raise EetWriteError(f"Safe write failed: {type(exc).__name__}: {exc}") from exc
+
+        if journal_path is not None:
+            try:
+                append_result(journal_path, "applied", after_sha256=after_sha, updated=len(expected_new))
+            except Exception as exc:
+                journal_error = f"could not record applied result: {type(exc).__name__}: {exc}"
         return WriteResult(
             updated=len(expected_new),
             backup_path=backup_path,
             journal_path=journal_path,
             file_sha256_after=after_sha,
             applied_edits=applied,
+            journal_error=journal_error,
         )
 
     def _verify(self, original: Path, written: Path, expected_new: dict[int, str], expected_count: int) -> None:
