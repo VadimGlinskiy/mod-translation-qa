@@ -34,8 +34,8 @@ class GameRulesAnalyzer(BaseAnalyzer):
                     severity=Severity.WARNING,
                     category=IssueCategory.GAME_RULES,
                     message=(
-                        f"Обращение к игроку «{match.group(0)}»: в Morrowind обычно "
-                        f"используется «{rules.informal_address}», «{rules.formal_address}» только для множественного числа"
+                        f"В поле {field} используется формальное обращение «{match.group(0)}»; "
+                        f"профиль «{context.profile.meta.name}» предпочитает «{rules.informal_address}»"
                     ),
                     original_fragment=match.group(0),
                     fragment_start=match.start(),

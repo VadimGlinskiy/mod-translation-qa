@@ -7,6 +7,7 @@ from mod_translation_qa.core.models import Severity
 from mod_translation_qa.core.services import HunspellService
 from mod_translation_qa.dictionaries.exceptions import ExceptionEntry
 from mod_translation_qa.dictionaries.manager import DictionaryManager
+from mod_translation_qa.dictionaries.proper_names import ProperNameEntry
 from mod_translation_qa.context.models import GlossaryEntry, ProjectContext
 
 
@@ -70,6 +71,28 @@ def test_project_glossary_words_are_ignored_by_hunspell(context, make_record, tm
     context.dictionaries = DictionaryManager(context.profile, project_context)
     context.services.hunspell = HunspellService(_write_dictionary(tmp_path))
     record = make_record("A creature.", "Ксирратор")
+
+    issues = [
+        issue
+        for issue in SpellingAnalyzer().analyze(record, context)
+        if issue.rule_id == "hunspell_unknown_word"
+    ]
+
+    assert issues == []
+
+
+def test_approved_game_name_variant_is_ignored_by_hunspell(context, make_record, tmp_path) -> None:
+    context.profile = context.profile.model_copy(deep=True)
+    context.profile.proper_names.names.append(
+        ProperNameEntry(
+            canonical="Ксирратор",
+            source="Xirrator",
+            allowed_variants=["Ксирраторр"],
+        )
+    )
+    context.dictionaries = DictionaryManager(context.profile)
+    context.services.hunspell = HunspellService(_write_dictionary(tmp_path))
+    record = make_record("Xirrator.", "Ксирраторр")
 
     issues = [
         issue

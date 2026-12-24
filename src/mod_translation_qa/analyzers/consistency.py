@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer
@@ -16,6 +17,22 @@ def _translation_key(value: str, morph) -> str:
         return info.normal_form.casefold() if info and info.is_known else token.casefold()
 
     return WORD_TOKEN_RE.sub(lemma, normalized)
+
+
+def _replace_approved_variants(text: str, record: EetRecord, context: AnalyzerContext) -> str:
+    for match in context.dictionaries.terminology_matches(
+        record.original, record.identity.grup, record.identity.champ
+    ):
+        canonical = _translation_key(match.entry.target, context.morph)
+        for variant in match.entry.all_targets():
+            variant_key = _translation_key(variant, context.morph)
+            if not variant_key or variant_key == canonical:
+                continue
+            pattern = re.compile(
+                rf"(?<![A-Za-zА-Яа-яЁё0-9]){re.escape(variant_key)}(?![A-Za-zА-Яа-яЁё0-9])"
+            )
+            text = pattern.sub(canonical, text)
+    return text
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -40,7 +57,9 @@ class ConsistencyAnalyzer(BaseAnalyzer):
         if len(original) < int(self.option("min_original_length", 25)):
             return ()
         key = (record.identity.grup, record.identity.champ, original.casefold())
-        normalized = _translation_key(translation, context.morph)
+        normalized = _replace_approved_variants(
+            _translation_key(translation, context.morph), record, context
+        )
         current = (record.record_id, record.ordinal, normalized, translation, context.current_file_path)
         previous = self._seen.get(key)
         if previous is None:
