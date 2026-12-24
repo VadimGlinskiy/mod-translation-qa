@@ -42,7 +42,21 @@ uv run --locked python -c "import language_tool_python; tool = language_tool_pyt
 
 ## Portable-сборка для Windows
 
-Скрипт `packaging/build_windows.ps1` собирает `dist\modqa\modqa.exe` вместе с Python-зависимостями, Java runtime, LanguageTool 6.8 и переданной парой словарей Hunspell. Для сборки нужны dev-окружение проекта, JDK 21 с `jlink.exe` и локальный кэш LanguageTool. На компьютере, где запускают готовую папку, Python, `uv` и Java устанавливать не нужно. Launcher автоматически задаёт временный каталог для внутреннего Java-сокета, поэтому вручную настраивать `JAVA_TOOL_OPTIONS` не требуется.
+Скрипт `packaging/build_windows.ps1` создаёт папку `dist\modqa\`. Это готовая portable-сборка для Windows 10/11 x64: на компьютере, где её запускают, отдельно устанавливать Python, `uv`, Java или LanguageTool не нужно.
+
+### Что входит в текущую сборку
+
+| Компонент | Путь в папке сборки | Назначение |
+| --- | --- | --- |
+| CLI `modqa` | `modqa.exe` | Запускает команды `modqa check`, `modqa fix`, `modqa profile` и другие. |
+| Python runtime и зависимости | `_internal` и `modqa.exe` | Включает CPython 3.12, код QA Engine и Python-пакеты, в том числе клиент LanguageTool и `pymorphy3` с русским морфологическим словарём. |
+| Java runtime | `runtime\java` | Урезанный runtime Java 21, собранный через `jlink`; используется локальным LanguageTool. |
+| LanguageTool | `runtime\languagetool\LanguageTool-6.8` | Локальный грамматический проверяющий сервер версии 6.8 с языковыми правилами. |
+| Hunspell | `data\dictionaries\ru_RU.aff` и `ru_RU.dic` | Русский словарь проверки орфографии. В текущую сборку включён; при сборке его добавляет параметр `-HunspellAff`. |
+
+Текущая папка содержит 2 477 файлов и занимает около 538,5 МиБ. В ней нет весов нейросетей, пользовательских XML модов или данных конкретного перевода. Для переноса нужно копировать всю папку `dist\modqa\`, потому что `modqa.exe` использует соседние `runtime`, `data` и `_internal`.
+
+При сборке нужны dev-окружение проекта на Python 3.12, JDK 21 с `jlink.exe`, локальный кэш LanguageTool 6.8 и, если нужен Hunspell, пара файлов `.aff`/`.dic`. Portable launcher сам задаёт временный каталог для внутреннего Java-сокета; вручную настраивать `JAVA_TOOL_OPTIONS` для готовой сборки не требуется.
 
 ```powershell
 .\packaging\build_windows.ps1 `
