@@ -86,7 +86,7 @@ class QAEngine:
         elif context is not None:
             project_context = ContextDiscovery().discover(path, context)
         else:
-            project_context = None
+            project_context = ContextDiscovery().discover(path)
         record_filter = RecordFilter(
             only_translated=only_translated,
             statuses=statuses,

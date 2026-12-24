@@ -49,6 +49,30 @@ _SOURCE_LABELS = {
     "profile": "Профиль", "eet": "XML-файл", "canon": "Канон", "project": "Проект",
     "plot": "Сюжет", "user": "Пользователь", "ai": "ИИ", "heuristic": "Эвристика",
 }
+_CONTEXT_KIND_LABELS = {
+    "canon_glossary": "Канонический глоссарий",
+    "master_glossary": "Глоссарий мода",
+    "micro_glossary": "Микроглоссарий чанка",
+    "project_glossary_json": "JSON-глоссарий проекта",
+    "plot_summary": "Сюжетная сводка",
+    "translator_manifest": "Манифест переводчика",
+    "original_backup": "Резервная копия XML",
+    "translator_duplicates": "Список дублей",
+    "translator_status_issues": "Ошибки статусов",
+    "translator_output": "Результат чанка",
+    "one_c_references": "Ссылки на 1С",
+    "translator_audit_report": "Аудит переводчика",
+}
+_BINDING_LABELS = {
+    "stem": "Каталог мода",
+    "manifest:path": "Путь из манифеста совпал",
+    "manifest:sha256": "SHA-256 из манифеста совпал",
+    "manifest:filename": "Совпало имя XML в манифесте",
+    "manifest:unverified": "Связь манифеста не подтверждена",
+    "backup:sha256": "SHA-256 резервной копии совпал",
+    "backup:record-identities": "Совпали идентификаторы записей",
+    "backup:mismatch": "Идентификаторы записей не совпали",
+}
 _RULE_LABELS = {
     "missing_traduit_field": "Отсутствует поле перевода", "empty_translation": "Пустой перевод",
     "missing_record_fields": "Повреждена запись",
@@ -267,6 +291,14 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; letter-spa
 .no-filter-results.visible { display: block; }
 .footer { padding-top: 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .footer code { font-family: Consolas, monospace; }
+.context-files { margin: 0 0 25px; border: 1px solid var(--line); background: var(--panel); }
+.context-files > summary { padding: 12px 16px; cursor: pointer; color: var(--teal); font-weight: 700; }
+.context-files[open] > summary { border-bottom: 1px solid var(--line); }
+.context-files table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 12px; }
+.context-files th, .context-files td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.context-files th { color: var(--muted); background: #e8efee; white-space: nowrap; }
+.context-files code { font-family: Consolas, "Cascadia Mono", monospace; }
+.context-files .file-path { color: var(--muted); }
 [hidden] { display: none !important; }
 @media (max-width: 1020px) {
   .page { padding: 25px 22px 44px; }
@@ -354,6 +386,32 @@ def _render_context(context: dict) -> str:
         label = _CONTEXT_LABELS.get(str(key), "Дополнительные сведения")
         rows.append(f'<div class="context-entry"><dt>{escape(label)}</dt><dd>{_context_value(value)}</dd></div>')
     return '<dl class="context-list">' + "".join(rows) + "</dl>"
+
+
+def _render_context_files(result: QaRunResult) -> str:
+    if not result.context_files:
+        return '<details class="context-files"><summary>Контекстные файлы: не использовались</summary></details>'
+    rows = []
+    for item in result.context_files:
+        kind = _CONTEXT_KIND_LABELS.get(item.kind, item.kind)
+        binding = _BINDING_LABELS.get(item.mod_binding, item.mod_binding or "Не указана")
+        rows.append(
+            "<tr>"
+            f"<td>{escape(item.file_name)}</td>"
+            f"<td>{escape(kind)}</td>"
+            f"<td>{item.size_bytes}</td>"
+            f"<td>{escape(item.modified_at)}</td>"
+            f"<td><code>{escape(item.sha256)}</code></td>"
+            f"<td>{escape(binding)}</td>"
+            f"<td class=\"file-path\">{escape(item.path)}</td>"
+            "</tr>"
+        )
+    return (
+        f'<details class="context-files"><summary>Использованные контекстные файлы: {len(rows)}</summary>'
+        '<table><thead><tr><th>Файл</th><th>Тип</th><th>Размер, байт</th>'
+        '<th>Изменён (UTC)</th><th>SHA-256</th><th>Привязка</th><th>Путь</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></details>"
+    )
 
 def _render_issue(issue: Issue) -> str:
     severity = issue.severity.value
@@ -453,6 +511,7 @@ def render_html(result: QaRunResult) -> str:
             _render_section("information", "Информация", "заметки без блокирующего статуса", information),
         )
     )
+    context_files = _render_context_files(result)
 
     template = """<!doctype html>
 <html lang="ru">
@@ -474,6 +533,7 @@ def render_html(result: QaRunResult) -> str:
       <div class="meta-item"><span>Оценка</span><strong>__SCORE__ / 100</strong></div>
       <div class="meta-item"><span>Время проверки</span><strong>__DURATION__ с</strong></div>
     </section>
+    __CONTEXT_FILES__
     <section aria-label="Сводка замечаний">
       <div class="summary-line"><h2>Найдено замечаний: __TOTAL__</h2><p>Сводка по важности</p></div>
       <div class="count-strip">__COUNTS__</div>
@@ -545,6 +605,7 @@ def render_html(result: QaRunResult) -> str:
         "__COUNTS__": count_strip,
         "__ANALYZERS__": analyzer_options,
         "__SECTIONS__": sections,
+        "__CONTEXT_FILES__": context_files,
         "__ENGINE__": escape(result.engine_version),
         "__STARTED__": escape(result.started_at),
         "__CSS__": _CSS,

@@ -23,6 +23,14 @@ def render_console(result: QaRunResult, *, max_issues: int = 30) -> str:
     if result.analyzer_errors:
         lines.append("analyzer errors:")
         lines.extend(f"  ! {err}" for err in result.analyzer_errors[:10])
+    lines.append(f"Контекстные файлы: {len(result.context_files)}")
+    for item in result.context_files:
+        lines.append(
+            f"  - {item.file_name} [{item.kind}], {item.size_bytes} байт, "
+            f"изменён {item.modified_at}, привязка: {item.mod_binding}"
+        )
+        lines.append(f"    SHA-256: {item.sha256}")
+        lines.append(f"    Путь: {item.path}")
     issues = sorted(result.issues, key=lambda i: (_ORDER.get(i.severity, 9), i.record_ordinal, i.rule_id))
     for issue in issues[:max_issues]:
         head = f"[{issue.severity.value}] {issue.record_id} {issue.analyzer}/{issue.rule_id}: {issue.message}"

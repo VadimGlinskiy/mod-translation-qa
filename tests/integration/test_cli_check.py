@@ -171,6 +171,50 @@ def test_check_writes_each_report_format(tmp_path) -> None:
             assert "Morrowind" in contents or "morrowind" in contents.lower()
 
 
+def test_context_file_metadata_is_present_in_all_report_formats(tmp_path) -> None:
+    project = tmp_path / "work" / "Mod"
+    project.mkdir(parents=True)
+    source = project / "translated.xml"
+    _write_single_record(source, "Ready.", "Готово.")
+    glossary = project / "GLOSSARY.md"
+    glossary.write_text("# Mod Master Glossary\n\n- Door -> Дверь\n", encoding="utf-8")
+
+    outputs = {}
+    for report_format in ("console", "json", "html"):
+        report = tmp_path / f"context.{report_format}"
+        result = CliRunner().invoke(
+            app,
+            [
+                "check",
+                str(source),
+                "--profile",
+                "morrowind",
+                "--analyzers",
+                "technical",
+                "--report",
+                report_format,
+                "--output",
+                str(report),
+                "--no-language-tool",
+                "--quiet",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        outputs[report_format] = report.read_text(encoding="utf-8")
+
+    payload = json.loads(outputs["json"])
+    item = next(file for file in payload["context_files"] if file["file_name"] == "GLOSSARY.md")
+    assert item["kind"] == "master_glossary"
+    assert item["size_bytes"] == glossary.stat().st_size
+    assert item["modified_at"]
+    assert len(item["sha256"]) == 64
+    assert item["path"] == str(glossary.resolve())
+    assert "Контекстные файлы: 1" in outputs["console"]
+    assert item["sha256"] in outputs["console"]
+    assert "Использованные контекстные файлы: 1" in outputs["html"]
+    assert item["sha256"] in outputs["html"]
+
+
 def _write_single_record(path: Path, original: str, translation: str) -> None:
     path.write_text(
         f"""<?xml version="1.0" encoding="utf-8"?>
