@@ -19,7 +19,7 @@ from mod_translation_qa.core.models import (
     QaRunResult,
     RecordFilter,
 )
-from mod_translation_qa.core.registry import build_analyzers
+from mod_translation_qa.core.registry import ANALYZER_ORDER, build_analyzers
 from mod_translation_qa.core.scoring import qa_status, score_issues, summarize
 from mod_translation_qa.core.services import Services
 from mod_translation_qa.dictionaries.manager import DictionaryManager
@@ -162,6 +162,7 @@ class Pipeline:
             issues=issues,
             summary=summary,
             analyzer_status=status_map,
+            skipped_analyzers=[name for name in ANALYZER_ORDER if name not in self.analyzers],
             analyzer_errors=stats.analyzer_errors,
             context_files=self.project_context.files if self.project_context else [],
             context_conflicts=self.project_context.conflicts if self.project_context else [],

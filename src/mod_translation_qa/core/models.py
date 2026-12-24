@@ -228,6 +228,7 @@ class QaRunResult(BaseModel):
     issues: list[Issue] = Field(default_factory=list)
     summary: IssueSummary = Field(default_factory=IssueSummary)
     analyzer_status: dict[str, str] = Field(default_factory=dict)
+    skipped_analyzers: list[str] = Field(default_factory=list)
     analyzer_errors: list[str] = Field(default_factory=list)
     context_files: list[ContextFile] = Field(default_factory=list)
     context_conflicts: list[SourceConflict] = Field(default_factory=list)
