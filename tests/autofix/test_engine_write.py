@@ -46,7 +46,7 @@ def test_fix_rechecks_only_changed_records_with_required_analyzers(tmp_path, pro
                 file_sha256=EetParser().open(target).raw_sha256,
                 issues=[issue],
             )
-        return SimpleNamespace(status=QaStatus.PASSED, issues=[])
+        return SimpleNamespace(run_id="run-post", status=QaStatus.PASSED, issues=[])
 
     fake_qa = SimpleNamespace(
         check_file=check_file,
@@ -68,6 +68,12 @@ def test_fix_rechecks_only_changed_records_with_required_analyzers(tmp_path, pro
         "applied",
         "post_check_passed",
     ]
+    fixed_bytes = path.read_bytes()
+
+    repeated = AutoFixEngine(qa_engine=fake_qa).run(path, mode="safe", progress=False)  # type: ignore[arg-type]
+
+    assert repeated.status == "no_changes"
+    assert path.read_bytes() == fixed_bytes
 
 
 def test_fix_rolls_back_a_new_blocking_error_even_when_error_count_is_unchanged(tmp_path, profile) -> None:

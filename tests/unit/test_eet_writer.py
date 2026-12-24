@@ -211,6 +211,33 @@ def test_writer_refuses_backup_that_does_not_match_checked_source(tmp_path, monk
     assert list((tmp_path / "backups").iterdir()) == []
     assert list(tmp_path.glob("*.tmp")) == []
 
+
+def test_writer_cleans_temporary_file_when_interrupted_before_replace(tmp_path, monkeypatch) -> None:
+    import pytest
+
+    path = tmp_path / "interrupted.xml"
+    original_bytes = _xml_bytes("Исходный перевод")
+    path.write_bytes(original_bytes)
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+    writer = EetWriter()
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(writer, "_verify", interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        writer.apply(
+            path,
+            [_edit(record, "Новый перевод")],
+            expected_file_sha256=doc.raw_sha256,
+            backup_dir=tmp_path / "backups",
+        )
+
+    assert path.read_bytes() == original_bytes
+    assert list(tmp_path.glob("*.tmp")) == []
+
 def test_writer_expands_empty_translation_and_escapes_text(tmp_path) -> None:
     text = """<?xml version="1.0" encoding="utf-8"?>
 <DocumentElement>

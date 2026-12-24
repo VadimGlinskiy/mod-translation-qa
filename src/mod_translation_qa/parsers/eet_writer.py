@@ -201,10 +201,10 @@ class EetWriter:
             os.replace(tmp, target)
             if journal_path is not None:
                 append_result(journal_path, "applied", after_sha256=after_sha, updated=len(expected_new))
-        except Exception as exc:
+        except BaseException as exc:
             if tmp.exists():
                 tmp.unlink()
-            if isinstance(exc, EetWriteError):
+            if isinstance(exc, (EetWriteError, KeyboardInterrupt, SystemExit)):
                 raise
             raise EetWriteError(f"Safe write failed: {type(exc).__name__}: {exc}") from exc
         return WriteResult(
