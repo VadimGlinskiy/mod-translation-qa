@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
+from mod_translation_qa.parsers.text_normalizer import norm_text
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -59,9 +60,10 @@ class TerminologyAnalyzer(BaseAnalyzer):
         min_source = int(self.option("min_source_length", 2))
         translation_lemmas = context.morph.lemmas(text)
         translation_surfaces = _surface_words(text)
-        for match in context.dictionaries.terminology_matches(
+        term_matches = context.dictionaries.terminology_matches(
             record.original, record.identity.grup, record.identity.champ
-        ):
+        )
+        for match in term_matches:
             entry = match.entry
             if len(entry.source) < min_source:
                 continue
@@ -126,6 +128,45 @@ class TerminologyAnalyzer(BaseAnalyzer):
                         "source_term": entry.source,
                         "approved": variants,
                         "original_span": [match.start, match.end],
+                    },
+                )
+        if not term_matches:
+            reference_pairs = context.dictionaries.reference_pairs_for(
+                record.original, record.identity.grup, record.identity.champ
+            )
+            reference_translations = list(
+                dict.fromkeys(pair.translation for pair in reference_pairs)
+            )
+            current_translation = norm_text(record.translation).casefold()
+            if reference_translations and current_translation not in {
+                norm_text(value).casefold() for value in reference_translations
+            }:
+                source_kind = reference_pairs[0].source_kind
+                confirmed = len(reference_translations) == 1 and all(
+                    pair.confirmed for pair in reference_pairs
+                )
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id=f"{source_kind}_translation_hint",
+                    severity=Severity.INFO,
+                    category=IssueCategory.TERMINOLOGY,
+                    message=(
+                        f"В базе {('1С' if source_kind == 'bdd' else 'переводов прошлых модов')} "
+                        f"есть вариант для этого же исходного текста; сверьте его с контекстом"
+                    ),
+                    original_fragment=record.original[:160],
+                    suggestion=reference_translations[0] if confirmed else None,
+                    confidence=0.55 if confirmed else 0.35,
+                    source=reference_pairs[0].origin,
+                    evidence=sorted({pair.origin for pair in reference_pairs}),
+                    context={
+                        "reference_source": source_kind,
+                        "reference_translations": reference_translations[:8],
+                        "confirmed_pair": confirmed,
+                        "reference_counts": {
+                            pair.translation: pair.count for pair in reference_pairs[:8]
+                        },
                     },
                 )
         if context.project_context:

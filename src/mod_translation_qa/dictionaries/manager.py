@@ -8,6 +8,7 @@ from mod_translation_qa.core.exceptions import DictionaryError
 from mod_translation_qa.core.source_priority import PRIORITY_ORDER
 from mod_translation_qa.dictionaries.proper_names import ProperNameEntry
 from mod_translation_qa.dictionaries.terminology import TerminologyEntry
+from mod_translation_qa.parsers.text_normalizer import norm_text
 from mod_translation_qa.profiles.base import Profile
 
 _WORD_SPLIT = re.compile(r"[^A-Za-zА-Яа-яЁё'’\-]+")
@@ -38,8 +39,10 @@ class DictionaryManager:
             from mod_translation_qa.context import merge_context
 
             merged = merge_context(profile.terminology.terms, context)
+            reference_pairs = context.reference_pairs
         else:
             merged = list(profile.terminology.terms)
+            reference_pairs = []
         self._terms = sorted(
             merged,
             key=lambda t: (len(t.source), t.source),
@@ -100,6 +103,14 @@ class DictionaryManager:
                 self._exception_regexes.append((entry.scope, re.compile(entry.pattern), entry.note))
             except re.error as exc:
                 raise DictionaryError(f"Invalid exception regex {entry.pattern!r}: {exc}") from exc
+        self._reference_pairs: dict[tuple[str, str, str], list] = {}
+        for pair in reference_pairs:
+            key = (
+                pair.group.casefold(),
+                pair.champ.casefold(),
+                norm_text(pair.original).casefold(),
+            )
+            self._reference_pairs.setdefault(key, []).append(pair)
 
     @cached_property
     def _term_regex(self) -> re.Pattern[str] | None:
@@ -176,6 +187,17 @@ class DictionaryManager:
             if " ".join(term.source.casefold().split()) == normalized:
                 return term
         return None
+
+    def reference_pairs_for(self, original: str, grup: str, champ: str) -> list:
+        key = (grup.casefold(), champ.casefold(), norm_text(original).casefold())
+        candidates = self._reference_pairs.get(key, [])
+        if not candidates:
+            return []
+        best_priority = min(PRIORITY_ORDER.get(pair.priority, len(PRIORITY_ORDER)) for pair in candidates)
+        return sorted(
+            (pair for pair in candidates if PRIORITY_ORDER.get(pair.priority, len(PRIORITY_ORDER)) == best_priority),
+            key=lambda pair: (-pair.count, pair.translation.casefold()),
+        )
 
     def is_excepted(self, analyzer: str, rule_id: str, text: str, fragment: str = "") -> bool:
         haystack = fragment or text

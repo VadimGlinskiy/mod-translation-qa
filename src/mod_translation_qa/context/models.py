@@ -41,6 +41,18 @@ class PlotFact(BaseModel):
     confidence: float = 0.6
 
 
+class ReferencePair(BaseModel):
+    group: str
+    champ: str
+    original: str
+    translation: str
+    source_kind: str
+    origin: str
+    priority: SourcePriority
+    count: int = 1
+    confirmed: bool = False
+
+
 class SourceConflict(BaseModel):
     source: str
     value_a: str
@@ -57,6 +69,7 @@ class ProjectContext(BaseModel):
     glossary: list[GlossaryEntry] = Field(default_factory=list)
     plot_facts: list[PlotFact] = Field(default_factory=list)
     style_notes: list[str] = Field(default_factory=list)
+    reference_pairs: list[ReferencePair] = Field(default_factory=list)
     conflicts: list[SourceConflict] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 

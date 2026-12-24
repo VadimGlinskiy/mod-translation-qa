@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from mod_translation_qa.context.markdown import (
     glossary_from_json,
@@ -15,8 +17,10 @@ from mod_translation_qa.context.models import (
     PRIORITY_ORDER,
     ContextFile,
     ProjectContext,
+    ReferencePair,
     SourceConflict,
 )
+from mod_translation_qa.parsers.text_normalizer import norm_text
 
 _TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]{4,}")
 _MAX_CONTEXT_BYTES = 20 * 1024 * 1024
@@ -126,6 +130,10 @@ def _matches_mod(text: str, target_stem: str) -> bool:
 
 def _classify(path: Path) -> str:
     name = path.name.casefold()
+    if name == "bdd.sqlite":
+        return "bdd_database"
+    if name == "tm.sqlite":
+        return "tm_database"
     if name == "glossary.json":
         return "project_glossary_json"
     if "canon_glossary" in name:
@@ -184,17 +192,19 @@ class ContextDiscovery:
                     ctx.warnings.append(f"Skipped context dir {root.name}: {warning}")
                     continue
             self._scan_dir(root, target, stem, ctx, seen, explicit=explicit_mode)
-            chunks = root / "chunks"
-            if chunks.is_dir():
-                self._scan_dir(chunks, target, stem, ctx, seen, explicit=explicit_mode)
-            output = root / "out"
-            if output.is_dir():
-                self._scan_dir(output, target, stem, ctx, seen, explicit=explicit_mode)
+            self._scan_dir(root / "data", target, stem, ctx, seen, explicit=explicit_mode)
+            for subdir in (root / "chunks", root / "out"):
+                if subdir.is_dir():
+                    self._scan_dir(subdir, target, stem, ctx, seen, explicit=explicit_mode)
             if not explicit_mode:
-                for sibling in root.iterdir():
+                try:
+                    siblings = list(root.iterdir())
+                except OSError:
+                    siblings = []
+                for sibling in siblings:
                     if sibling.is_dir() and _stem_tokens(sibling.name) & _stem_tokens(stem):
                         self._scan_dir(sibling, target, stem, ctx, seen, explicit=False)
-        self._resolve(ctx, stem)
+        self._resolve(ctx)
         return ctx
 
     def _scan_dir(
@@ -214,11 +224,32 @@ class ContextDiscovery:
         for path in children:
             if path in seen or not path.is_file():
                 continue
-            seen.add(path)
-            if path.resolve() == target:
+            resolved = path.resolve()
+            seen.add(resolved)
+            if resolved == target:
                 continue
             kind = _classify(path)
             if kind == "other":
+                continue
+            if kind in {"bdd_database", "tm_database"}:
+                try:
+                    stat = path.stat()
+                    digest = _sha256(path)
+                except OSError as exc:
+                    ctx.warnings.append(f"Cannot inspect context database {path}: {exc}")
+                    continue
+                ctx.files.append(
+                    ContextFile(
+                        path=str(resolved),
+                        kind=kind,
+                        file_name=path.name,
+                        size_bytes=stat.st_size,
+                        modified_at=datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+                        sha256=digest,
+                        mod_binding=stem,
+                    )
+                )
+                ctx.reference_pairs.extend(_load_reference_pairs(path, kind, ctx))
                 continue
             if kind == "notes" and not explicit and "readme" in path.name.casefold():
                 continue
@@ -238,7 +269,7 @@ class ContextDiscovery:
             mtime = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
             ctx.files.append(
                 ContextFile(
-                    path=str(path.resolve()),
+                    path=str(resolved),
                     kind=kind,
                     file_name=path.name,
                     size_bytes=len(data),
@@ -277,10 +308,11 @@ class ContextDiscovery:
                     for line in raw.splitlines()
                     if line.strip().startswith(("-", "*")) and len(line.strip()) > 8
                 )
-    def _resolve(self, ctx: ProjectContext, stem: str) -> None:
+
+    def _resolve(self, ctx: ProjectContext) -> None:
         """Deduplicate glossary by priority; record contradictions explicitly."""
-        by_key: dict[tuple[str, tuple[str, ...], tuple[str, ...]], tuple[int, object]] = {}
-        resolved: list = []
+        by_key: dict[tuple[str, tuple[str, ...], tuple[str, ...]], tuple[int, GlossaryEntry]] = {}
+        resolved: list[GlossaryEntry] = []
         for entry in sorted(ctx.glossary, key=lambda e: (PRIORITY_ORDER.get(e.priority, 9), e.origin)):
             key = (
                 " ".join(entry.source.casefold().split()),
@@ -307,3 +339,69 @@ class ContextDiscovery:
                     )
                 )
         ctx.glossary = resolved
+
+
+def _load_reference_pairs(path: Path, kind: str, ctx: ProjectContext) -> list[ReferencePair]:
+    table = "bdd" if kind == "bdd_database" else "tm"
+    source_kind = "bdd" if kind == "bdd_database" else "tm"
+    if path.stat().st_size == 0:
+        ctx.warnings.append(f"Пустая база {path.name}: пропущена")
+        return []
+    uri = "file:" + quote(path.resolve().as_posix(), safe="/:") + "?mode=ro"
+    connection = None
+    grouped: dict[tuple[str, str, str], tuple[str, dict[str, tuple[str, int]]]] = {}
+    try:
+        connection = sqlite3.connect(uri, uri=True, timeout=1.0)
+        connection.execute("PRAGMA query_only = ON")
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if table not in tables:
+            ctx.warnings.append(f"В {path.name} нет таблицы {table}; база пропущена")
+            return []
+        columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+        required = {"grup", "champ", "orig_norm", "trad"}
+        if not required.issubset(columns):
+            missing = ", ".join(sorted(required - columns))
+            ctx.warnings.append(f"В {path.name} отсутствуют поля {missing}; база пропущена")
+            return []
+        if table == "bdd" and "orig" in columns:
+            query = "SELECT grup, champ, orig_norm, orig, trad FROM bdd"
+        else:
+            query = f"SELECT grup, champ, orig_norm, orig_norm, trad FROM {table}"
+        for grup, champ, orig_norm, original, translation in connection.execute(query):
+            source = norm_text(orig_norm or original or "")
+            target = norm_text(translation or "")
+            if not source or not target:
+                continue
+            key = (str(grup or ""), str(champ or ""), source.casefold())
+            stored_source, values = grouped.setdefault(key, (source, {}))
+            translation_key = target.casefold()
+            previous = values.get(translation_key)
+            values[translation_key] = (target, (previous[1] + 1) if previous else 1)
+    except sqlite3.Error as exc:
+        ctx.warnings.append(f"Не удалось прочитать {path.name} только для чтения: {exc}")
+        return []
+    finally:
+        if connection is not None:
+            connection.close()
+    result: list[ReferencePair] = []
+    priority = "bdd" if source_kind == "bdd" else "tm"
+    for (grup, champ, _source_key), (source, translations) in grouped.items():
+        confirmed = len(translations) == 1
+        for translation, count in translations.values():
+            result.append(
+                ReferencePair(
+                    group=grup,
+                    champ=champ,
+                    original=source,
+                    translation=translation,
+                    source_kind=source_kind,
+                    origin=path.name,
+                    priority=priority,
+                    count=count,
+                    confirmed=confirmed,
+                )
+            )
+    return result
