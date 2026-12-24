@@ -54,3 +54,95 @@ def test_writer_changes_only_translation_bytes_and_preserves_document_format(tmp
     assert result.updated == 1
     assert path.read_bytes() == expected_bytes
     assert next(EetParser().open(path).iter_records()).translation == "Новый перевод"
+
+
+def _xml_bytes(translation: str) -> bytes:
+    text = f"""<?xml version="1.0" encoding="utf-8"?>
+<DocumentElement>
+  <ESP>
+    <GRUP>INFO</GRUP>
+    <ID>0001</ID>
+    <EDID>hello</EDID>
+    <CHAMP>NAME</CHAMP>
+    <ORIGINAL>Old text</ORIGINAL>
+    <TRADUIT>{translation}</TRADUIT>
+    <INDEX>-1</INDEX>
+    <STATUS>50</STATUS>
+  </ESP>
+</DocumentElement>
+"""
+    return text.encode("utf-8")
+
+
+def test_writer_verifies_temp_before_atomic_replace(tmp_path, monkeypatch) -> None:
+    import mod_translation_qa.parsers.eet_writer as writer_module
+
+    path = tmp_path / "atomic.xml"
+    original_bytes = _xml_bytes("Старый перевод")
+    path.write_bytes(original_bytes)
+    record = next(EetParser().open(path).iter_records())
+    replace = writer_module.os.replace
+    observed = []
+
+    def inspect_then_replace(source, destination) -> None:
+        temporary = Path(source)
+        target = Path(destination)
+        assert temporary.exists()
+        assert target.read_bytes() == original_bytes
+        assert next(EetParser().open(temporary).iter_records()).translation == "Новый перевод"
+        observed.append((temporary, target))
+        replace(source, destination)
+
+    monkeypatch.setattr(writer_module.os, "replace", inspect_then_replace)
+    result = EetWriter().apply(path, [_edit(record, "Новый перевод")])
+
+    assert result.updated == 1
+    assert len(observed) == 1
+    assert not observed[0][0].exists()
+    assert observed[0][1] == path
+    assert next(EetParser().open(path).iter_records()).translation == "Новый перевод"
+
+
+def test_writer_refuses_source_changed_before_replace(tmp_path, monkeypatch) -> None:
+    import pytest
+
+    from mod_translation_qa.core.exceptions import EetWriteError
+
+    path = tmp_path / "changed.xml"
+    original_bytes = _xml_bytes("Старый перевод")
+    changed_bytes = _xml_bytes("Внешнее изменение")
+    path.write_bytes(original_bytes)
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+    writer = EetWriter()
+    verify = writer._verify
+
+    def change_source_after_temp_verification(original, written, expected_new, expected_count) -> None:
+        verify(original, written, expected_new, expected_count)
+        path.write_bytes(changed_bytes)
+
+    monkeypatch.setattr(writer, "_verify", change_source_after_temp_verification)
+
+    with pytest.raises(EetWriteError, match="changed"):
+        writer.apply(path, [_edit(record, "Новый перевод")], expected_file_sha256=doc.raw_sha256)
+
+    assert path.read_bytes() == changed_bytes
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_writer_refuses_file_changed_since_analysis(tmp_path) -> None:
+    import pytest
+
+    from mod_translation_qa.core.exceptions import EetWriteError
+
+    path = tmp_path / "stale.xml"
+    path.write_bytes(_xml_bytes("Старый перевод"))
+    doc = EetParser().open(path)
+    record = next(doc.iter_records())
+    changed_bytes = _xml_bytes("Внешнее изменение")
+    path.write_bytes(changed_bytes)
+
+    with pytest.raises(EetWriteError, match="changed since QA run"):
+        EetWriter().apply(path, [_edit(record, "Новый перевод")], expected_file_sha256=doc.raw_sha256)
+
+    assert path.read_bytes() == changed_bytes

@@ -186,6 +186,8 @@ class EetWriter:
                             }
                         )
                     journal.write({"type": "end", "after_sha256": after_sha, "updated": len(expected_new)})
+            if not target.exists() or sha256_bytes(target.read_bytes()) != doc.raw_sha256:
+                raise EetWriteError("File changed during QA run; refusing to overwrite.")
             os.replace(tmp, target)
         except Exception as exc:
             if tmp.exists():
