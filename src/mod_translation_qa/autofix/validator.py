@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import re
 from collections import Counter
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
 
-from mod_translation_qa.core.models import EetRecord, FixProposal
-from mod_translation_qa.parsers.format_tokens import placeholder_tokens, tag_counter
-from mod_translation_qa.parsers.text_normalizer import in_ranges, protected_ranges
+from mod_translation_qa.core.models import AutofixLevel, EetRecord, FixProposal
+from mod_translation_qa.parsers.format_tokens import TAG_RE, normalized_tag, placeholder_tokens, tag_counter
+from mod_translation_qa.parsers.text_normalizer import protected_ranges
 from mod_translation_qa.profiles.base import Profile
 
 _CONTROL = set(range(0x00, 0x09)) | {0x0B, 0x0C} | set(range(0x0E, 0x20))
+_SAFE_RULES = {("technical", "space_before_punctuation")}
+_SAFE_PUNCTUATION = re.compile(r"[ \t]+([!?])\Z")
 
 
 def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tuple[bool, str]:
@@ -22,6 +25,12 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
         return False, "fragment no longer matches"
     if proposal.after_text == proposal.before_text:
         return False, "replacement changes nothing"
+    if proposal.level == AutofixLevel.SAFE:
+        if (proposal.analyzer, proposal.rule_id) not in _SAFE_RULES:
+            return False, "SAFE level is limited to approved local rules"
+        match = _SAFE_PUNCTUATION.fullmatch(proposal.before_fragment)
+        if match is None or proposal.after_fragment != match.group(1):
+            return False, "SAFE replacement is not an unambiguous punctuation-spacing fix"
     if record.original.strip() and not proposal.after_text.strip():
         return False, "replacement would empty a non-empty translation"
 
@@ -32,25 +41,19 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
     ):
         return False, "replacement overlaps a tag or placeholder"
 
-    before_placeholders = Counter(
-        x for x in placeholder_tokens(record.translation, rules.placeholder_patterns)
-    )
-    after_placeholders = Counter(
-        x for x in placeholder_tokens(proposal.after_text, rules.placeholder_patterns)
-    )
-    original_placeholders = Counter(
-        x for x in placeholder_tokens(record.original, rules.placeholder_patterns)
-    )
+    before_placeholders = placeholder_tokens(record.translation, rules.placeholder_patterns)
+    after_placeholders = placeholder_tokens(proposal.after_text, rules.placeholder_patterns)
+    original_placeholders = placeholder_tokens(record.original, rules.placeholder_patterns)
     if before_placeholders != after_placeholders:
         return False, "replacement changes placeholders"
     if original_placeholders and after_placeholders != original_placeholders:
         return False, "placeholders no longer match the original"
 
-    before_tags = tag_counter(record.translation)
-    after_tags = tag_counter(proposal.after_text)
+    before_tags = [normalized_tag(tag) for tag in TAG_RE.findall(record.translation)]
+    after_tags = [normalized_tag(tag) for tag in TAG_RE.findall(proposal.after_text)]
     if before_tags != after_tags:
         return False, "replacement changes formatting tags"
-    if tag_counter(record.original) == before_tags and after_tags != before_tags:
+    if tag_counter(record.original) == tag_counter(record.translation) and after_tags != before_tags:
         return False, "formatting tags no longer match the original"
 
     before_forbidden = Counter(ch for ch in record.translation if ch in rules.forbidden_glyphs)
