@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -164,6 +164,7 @@ class EetRecord:
 class Issue(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    schema_version: Literal["1.0"] = "1.0"
     issue_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     record_id: str
     record_ordinal: int = -1
@@ -208,7 +209,7 @@ class DocumentInfoModel(BaseModel):
 
 
 class QaRunResult(BaseModel):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     run_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     engine_version: str
     profile_id: str
@@ -232,6 +233,25 @@ class QaRunResult(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
+class RunHistoryEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["1.0"] = "1.0"
+    run_id: str
+    file_paths: list[str] = Field(default_factory=list)
+    file_sha256: str
+    engine_version: str
+    profile_id: str
+    profile_version: str
+    started_at: str
+    finished_at: str
+    duration_seconds: float = Field(ge=0.0)
+    status: QaStatus
+    score: float = Field(ge=0.0, le=100.0)
+    issue_count: int = Field(ge=0)
+    analyzer_status: dict[str, str] = Field(default_factory=dict)
+
+
 @dataclass(slots=True)
 class RecordFilter:
     only_translated: bool = True
@@ -250,6 +270,9 @@ class RecordFilter:
 
 
 class FixProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["1.0"] = "1.0"
     issue_id: str
     record_ordinal: int
     record_id: str
