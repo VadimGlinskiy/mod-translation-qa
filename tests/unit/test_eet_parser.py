@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from mod_translation_qa.core.exceptions import EetParseError
+from mod_translation_qa.core.exceptions import EetParseError, UnsafeXmlError
 from mod_translation_qa.parsers.eet_parser import EetParser
 
 
@@ -69,3 +71,51 @@ def test_open_rejects_invalid_utf8_with_source_location(tmp_path) -> None:
 
     assert caught.value.offset == raw.index(b"\xff")
     assert caught.value.line == 8
+
+
+def test_open_rejects_oversized_file_before_reading_it(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "too-large.xml"
+    path.write_bytes(_document_text().encode("utf-8"))
+
+    def fail_if_read_bytes_is_called(_path: Path) -> bytes:
+        raise AssertionError("oversized file was read before its size was checked")
+
+    monkeypatch.setattr(Path, "read_bytes", fail_if_read_bytes_is_called)
+
+    with pytest.raises(EetParseError, match="File is too large"):
+        EetParser(max_file_bytes=16).open(path)
+
+
+def test_open_rejects_a_field_over_the_configured_limit(tmp_path) -> None:
+    path = tmp_path / "long-field.xml"
+    path.write_text(_document_text(), encoding="utf-8")
+
+    with pytest.raises(EetParseError, match=r"Field <ORIGINAL> is too long"):
+        list(EetParser(max_field_chars=8).open(path).iter_records())
+
+
+def test_open_reports_malformed_xml_with_record_location(tmp_path) -> None:
+    path = tmp_path / "malformed.xml"
+    path.write_text(_document_text().replace("</TRADUIT>", "</TRADUIT", 1), encoding="utf-8")
+
+    with pytest.raises(EetParseError, match="Malformed XML block") as caught:
+        list(EetParser().open(path).iter_records())
+
+    assert caught.value.ordinal == 0
+    assert caught.value.line is not None
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        '<!DOCTYPE DocumentElement SYSTEM "file:///private/secret">',
+        '<!DOCTYPE DocumentElement [<!ENTITY secret "expanded">]>',
+        '<!ENTITY secret SYSTEM "file:///private/secret">',
+    ],
+)
+def test_open_rejects_dtd_and_entity_declarations(tmp_path, declaration: str) -> None:
+    path = tmp_path / "unsafe.xml"
+    path.write_text(declaration + "\n" + _document_text(), encoding="utf-8")
+
+    with pytest.raises(UnsafeXmlError, match="DOCTYPE or ENTITY"):
+        EetParser().open(path)

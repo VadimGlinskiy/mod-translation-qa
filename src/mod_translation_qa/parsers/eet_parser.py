@@ -191,10 +191,17 @@ class EetParser:
 
     def open(self, path: str | Path) -> EetDocument:
         p = Path(path)
-        raw = p.read_bytes()
+        size_bytes = p.stat().st_size
+        if size_bytes > self.max_file_bytes:
+            raise EetParseError(
+                f"File is too large: {size_bytes} bytes > limit {self.max_file_bytes}",
+                offset=0,
+            )
+        with p.open("rb") as stream:
+            raw = stream.read(self.max_file_bytes + 1)
         if len(raw) > self.max_file_bytes:
             raise EetParseError(
-                f"File is too large: {len(raw)} bytes > limit {self.max_file_bytes}",
+                f"File is too large: at least {len(raw)} bytes > limit {self.max_file_bytes}",
                 offset=0,
             )
         encoding, bom, text = self._decode(p, raw)
