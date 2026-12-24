@@ -176,6 +176,7 @@ class Issue(BaseModel):
     message: str
     original_text: str = ""
     translated_text: str = ""
+    chunk: str = ""
     original_fragment: str = ""
     suggestion: str | None = None
     fragment_start: int | None = Field(default=None, ge=0)

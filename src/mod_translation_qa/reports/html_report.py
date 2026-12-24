@@ -413,7 +413,7 @@ def _render_context_files(result: QaRunResult) -> str:
         f"<tbody>{''.join(rows)}</tbody></table></details>"
     )
 
-def _render_issue(issue: Issue) -> str:
+def _render_issue(issue: Issue, game_id: str) -> str:
     severity = issue.severity.value
     analyzer = _ANALYZER_LABELS.get(issue.analyzer, "Другая проверка")
     rule_label = _rule_label(issue)
@@ -447,7 +447,7 @@ def _render_issue(issue: Issue) -> str:
             f'<dd>{_render_context(issue.context)}</dd></div>'
         )
 
-    return f"""<details class="issue-row" data-severity="{escape(severity)}" data-analyzer="{escape(issue.analyzer)}">
+    return f"""<details class="issue-row" data-game="{escape(game_id)}" data-category="{escape(issue.category.value)}" data-severity="{escape(severity)}" data-analyzer="{escape(issue.analyzer)}" data-chunk="{escape(issue.chunk)}">
   <summary class="issue-summary">
     <span class="severity-cell"><span class="mobile-label">Важность</span><span class="severity-badge severity-{escape(severity)}">{escape(_label(severity, _SEVERITY_LABELS))}</span></span>
     <span class="record-cell"><span class="mobile-label">Запись</span><code class="record-id">{escape(issue.record_id)}</code></span>
@@ -460,14 +460,16 @@ def _render_issue(issue: Issue) -> str:
 </details>"""
 
 
-def _render_section(section_id: str, title: str, description: str, issues: list[Issue]) -> str:
+def _render_section(
+    section_id: str, title: str, description: str, issues: list[Issue], game_id: str
+) -> str:
     if issues:
         headings = """<div class="table-head" role="row">
   <span role="columnheader">Важность</span><span role="columnheader">Запись</span>
   <span role="columnheader">Проверка</span><span role="columnheader">Что найдено</span>
   <span role="columnheader">Фрагмент и вариант</span><span role="columnheader">Подробности</span>
 </div>"""
-        contents = '<div class="issue-list" role="table">' + headings + "".join(_render_issue(issue) for issue in issues) + "</div>"
+        contents = '<div class="issue-list" role="table">' + headings + "".join(_render_issue(issue, game_id) for issue in issues) + "</div>"
     else:
         message = {
             "blocking": "Блокирующих ошибок не найдено.",
@@ -501,14 +503,26 @@ def render_html(result: QaRunResult) -> str:
     analyzer_options = "".join(
         f'<option value="{escape(name)}">{escape(_label(name, _ANALYZER_LABELS))}</option>' for name in analyzers
     )
+    categories = sorted({issue.category.value for issue in issues})
+    category_options = "".join(
+        f'<option value="{escape(name)}">{escape(_label(name, _CATEGORY_LABELS))}</option>'
+        for name in categories
+    )
+    chunks = sorted({issue.chunk for issue in issues if issue.chunk})
+    chunk_options = "".join(f'<option value="{escape(name)}">{escape(name)}</option>' for name in chunks)
+    game_id = result.profile_id
+    game_options = (
+        f'<option value="{escape(game_id)}">'
+        f'{escape(_PROFILE_LABELS.get(game_id, game_id))}</option>'
+    )
     file_name = escape(Path(result.file_path).name)
     status = result.status.value
     status_label = _label(status, _STATUS_LABELS)
     sections = "".join(
         (
-            _render_section("blocking", "Блокирующие ошибки", "Критичные и блокирующие замечания", blocking),
-            _render_section("warnings", "Предупреждения", "требуют внимания, но не останавливают проверку", warnings),
-            _render_section("information", "Информация", "заметки без блокирующего статуса", information),
+            _render_section("blocking", "Блокирующие ошибки", "Критичные и блокирующие замечания", blocking, game_id),
+            _render_section("warnings", "Предупреждения", "требуют внимания, но не останавливают проверку", warnings, game_id),
+            _render_section("information", "Информация", "заметки без блокирующего статуса", information, game_id),
         )
     )
     context_files = _render_context_files(result)
@@ -545,6 +559,15 @@ def render_html(result: QaRunResult) -> str:
           <option value="warning">Предупреждение</option><option value="info">Информация</option>
         </select>
       </div>
+      <div class="filter-field"><label for="game-filter">Игра</label>
+        <select id="game-filter"><option value="">Все игры</option>__GAMES__</select>
+      </div>
+      <div class="filter-field"><label for="category-filter">Категория</label>
+        <select id="category-filter"><option value="">Все категории</option>__CATEGORIES__</select>
+      </div>
+      <div class="filter-field"><label for="chunk-filter">Файл или чанк</label>
+        <select id="chunk-filter"><option value="">Все файлы</option>__CHUNKS__</select>
+      </div>
       <div class="filter-field"><label for="analyzer-filter">Проверка</label>
         <select id="analyzer-filter"><option value="">Все проверки</option>__ANALYZERS__</select>
       </div>
@@ -558,6 +581,9 @@ def render_html(result: QaRunResult) -> str:
   <script>
     (() => {
       const severity = document.getElementById("severity-filter");
+      const game = document.getElementById("game-filter");
+      const category = document.getElementById("category-filter");
+      const chunk = document.getElementById("chunk-filter");
       const analyzer = document.getElementById("analyzer-filter");
       const result = document.getElementById("filter-result");
       const empty = document.getElementById("no-filter-results");
@@ -568,6 +594,9 @@ def render_html(result: QaRunResult) -> str:
         let visible = 0;
         rows.forEach((row) => {
           const matches = (!severity.value || row.dataset.severity === severity.value)
+            && (!game.value || row.dataset.game === game.value)
+            && (!category.value || row.dataset.category === category.value)
+            && (!chunk.value || row.dataset.chunk === chunk.value)
             && (!analyzer.value || row.dataset.analyzer === analyzer.value);
           row.hidden = !matches;
           if (matches) visible += 1;
@@ -580,9 +609,15 @@ def render_html(result: QaRunResult) -> str:
         empty.classList.toggle("visible", rows.length > 0 && visible === 0);
       };
       severity.addEventListener("change", update);
+      game.addEventListener("change", update);
+      category.addEventListener("change", update);
+      chunk.addEventListener("change", update);
       analyzer.addEventListener("change", update);
       reset.addEventListener("click", () => {
         severity.value = "";
+        game.value = "";
+        category.value = "";
+        chunk.value = "";
         analyzer.value = "";
         update();
       });
@@ -604,6 +639,9 @@ def render_html(result: QaRunResult) -> str:
         "__TOTAL__": str(len(issues)),
         "__COUNTS__": count_strip,
         "__ANALYZERS__": analyzer_options,
+        "__GAMES__": game_options,
+        "__CATEGORIES__": category_options,
+        "__CHUNKS__": chunk_options,
         "__SECTIONS__": sections,
         "__CONTEXT_FILES__": context_files,
         "__ENGINE__": escape(result.engine_version),

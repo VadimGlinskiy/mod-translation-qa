@@ -103,6 +103,7 @@ class Pipeline:
                                 ):
                                     continue
                                 issue.file_path = str(path)
+                                issue.chunk = str(issue.context.get("chunk") or path.stem)
                                 if not issue.evidence:
                                     if issue.source and issue.source != "profile":
                                         issue.evidence = [issue.source]
