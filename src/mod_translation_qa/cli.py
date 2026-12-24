@@ -176,6 +176,9 @@ def fix(
     """Preview or apply fixes. SAFE is the default; REVIEW needs --interactive/--yes."""
     if safe:
         mode = "safe"
+    if mode not in {"safe", "review", "ai", "all"}:
+        _fail(QaError("unknown AutoFix mode; use safe, review, ai, or all"))
+        return
     if interactive and mode == "safe":
         mode = "review"
     if interactive and not sys.stdin.isatty():

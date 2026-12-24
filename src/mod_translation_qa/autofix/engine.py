@@ -7,6 +7,7 @@ from mod_translation_qa.autofix.rules import (
     ProposalRejected,
     build_proposal,
     eligible,
+    mode_max_level,
     resolve_conflicts,
 )
 from mod_translation_qa.autofix.validator import validate
@@ -37,6 +38,7 @@ class AutoFixEngine:
         progress: bool = True,
         issue_ids: set[str] | None = None,
     ) -> FixResult:
+        mode_max_level(mode)
         target = Path(path)
         qa_result = self.qa.check_file(target, progress=progress)
         candidates = [

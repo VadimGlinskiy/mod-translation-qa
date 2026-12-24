@@ -20,7 +20,11 @@ class ProposalRejected(Exception):
 
 
 def mode_max_level(mode: str) -> AutofixLevel:
-    return _MODE_MAX.get(mode, AutofixLevel.SAFE)
+    try:
+        return _MODE_MAX[mode]
+    except KeyError as exc:
+        supported = ", ".join(_MODE_MAX)
+        raise ValueError(f"unknown AutoFix mode {mode!r}; expected one of: {supported}") from exc
 
 
 def eligible(issue: Issue, mode: str) -> bool:
