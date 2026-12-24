@@ -25,6 +25,10 @@ class QaConfig(BaseModel):
     ai_model: str = ""
     ai_base_url: str = ""
     ai_api_key_env: str = "QA_AI_API_KEY"
+    ai_allow_external: bool = False
+    ai_max_record_chars: int = Field(default=4_000, ge=128, le=100_000)
+    ai_max_prompt_chars: int = Field(default=14_000, ge=2_048, le=64_000)
+    ai_cache_limit: int = Field(default=5_000, ge=1, le=100_000)
     progress_every: int = 5000
     extra: dict[str, str] = Field(default_factory=dict)
 
@@ -39,4 +43,26 @@ class QaConfig(BaseModel):
             data["backup_dir"] = Path(value)
         if os.environ.get("QA_DISABLE_LANGUAGE_TOOL") == "1":
             data["language_tool"] = False
+        data["ai_enabled"] = os.environ.get("QA_AI_ENABLED", "").strip().casefold() in {"1", "true", "yes"}
+        data["ai_allow_external"] = (
+            os.environ.get("QA_AI_ALLOW_EXTERNAL", "").strip().casefold() in {"1", "true", "yes"}
+        )
+        if value := os.environ.get("QA_AI_PROVIDER"):
+            data["ai_provider"] = value.strip()
+        if value := os.environ.get("QA_AI_MODEL"):
+            data["ai_model"] = value.strip()
+        if value := os.environ.get("QA_AI_BASE_URL"):
+            data["ai_base_url"] = value.strip()
+        if value := os.environ.get("QA_AI_API_KEY_ENV"):
+            data["ai_api_key_env"] = value.strip()
+        for env_name, field_name in (
+            ("QA_AI_MAX_RECORD_CHARS", "ai_max_record_chars"),
+            ("QA_AI_MAX_PROMPT_CHARS", "ai_max_prompt_chars"),
+            ("QA_AI_CACHE_LIMIT", "ai_cache_limit"),
+        ):
+            if value := os.environ.get(env_name):
+                try:
+                    data[field_name] = int(value)
+                except ValueError as exc:
+                    raise ValueError(f"{env_name} must be an integer") from exc
         return cls(**data)

@@ -8,6 +8,10 @@ from typing import Optional
 import typer
 
 from mod_translation_qa import __version__
+from mod_translation_qa.ai.cache import AiReviewCacheRepository, review_cache_key
+from mod_translation_qa.ai.factory import configured_provider
+from mod_translation_qa.ai.reviewer import AiReviewer
+from mod_translation_qa.ai.workflow import collect_ai_candidate
 from mod_translation_qa.agent_api import (
     AgentPatchError,
     agent_issue_id,
@@ -29,12 +33,14 @@ from mod_translation_qa.storage.database import init_db, open_db
 from mod_translation_qa.storage.repositories import QaRepository, default_db_path
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Universal mod translation QA engine.")
+ai_app = typer.Typer(no_args_is_help=True, help="Optional, explicitly approved AI review.")
 profile_app = typer.Typer(help="Game profiles.")
 dictionary_app = typer.Typer(help="Profile dictionaries.")
 db_app = typer.Typer(help="SQLite history.")
 app.add_typer(profile_app, name="profile")
 app.add_typer(dictionary_app, name="dictionary")
 app.add_typer(db_app, name="db")
+app.add_typer(ai_app, name="ai")
 agent_app = typer.Typer(no_args_is_help=True, help="Structured interface for AI agents.")
 app.add_typer(agent_app, name="agent")
 
@@ -454,6 +460,161 @@ def agent_apply_patch(
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
     if result.get("status") != "applied":
         raise typer.Exit(2)
+
+
+@ai_app.command("review")
+def ai_review(
+    file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="One EET/XML file"),
+    record_id: str = typer.Option(..., "--record-id"),
+    ordinal: Optional[int] = typer.Option(None, "--ordinal", min=0),
+    profile: str = typer.Option("morrowind", "--profile", "-p"),
+    db: Optional[Path] = typer.Option(None, "--db", help="SQLite database used for the answer cache"),
+) -> None:
+    """Review one locally flagged record after showing the exact request and asking for consent."""
+    config = _config(language_tool=False, db=db)
+    try:
+        provider, local_endpoint = configured_provider(config)
+        candidate = collect_ai_candidate(
+            file,
+            profile,
+            record_id,
+            record_ordinal=ordinal,
+            max_file_bytes=config.max_file_bytes,
+            max_field_chars=config.max_field_chars,
+        )
+        reviewer = AiReviewer(provider)
+        system_prompt, user_prompt = reviewer.request(
+            candidate.record,
+            candidate.issues,
+            load_profile(profile),
+            candidate.project_context,
+            max_record_chars=config.ai_max_record_chars,
+            max_prompt_chars=config.ai_max_prompt_chars,
+        )
+    except Exception as exc:
+        _agent_error(str(exc), status="unavailable", exit_code=2)
+        return
+
+    database_path = config.db_path or default_db_path(candidate.file_path.parent)
+    try:
+        init_db(database_path)
+        connection = open_db(database_path)
+    except Exception as exc:
+        _agent_error(f"cannot open AI answer cache: {type(exc).__name__}: {exc}", status="error")
+        return
+    cache_key = review_cache_key(
+        system_prompt,
+        user_prompt,
+        provider="openai-compatible",
+        model=config.ai_model,
+        base_url=config.ai_base_url,
+    )
+    try:
+        cache = AiReviewCacheRepository(connection, limit=config.ai_cache_limit)
+        cached = cache.get(cache_key)
+        candidate_summary = [
+            {"analyzer": issue.analyzer, "rule_id": issue.rule_id, "severity": issue.severity.value}
+            for issue in candidate.issues
+        ]
+        evidence = [
+            {"source": issue.source, "references": issue.evidence}
+            for issue in candidate.issues
+        ]
+        context_files = [
+            {"name": item.file_name, "kind": item.kind, "sha256": item.sha256}
+            for item in candidate.project_context.files[:20]
+        ]
+        if cached is not None:
+            typer.echo(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "kind": "qa_ai_review",
+                        "status": "cached",
+                        "provider": "openai-compatible",
+                        "model": config.ai_model,
+                        "record_id": candidate.record.record_id,
+                        "candidate_findings": candidate_summary,
+                        "evidence": evidence,
+                        "context_files": context_files,
+                        "review": cached.model_dump(mode="json"),
+                        "applied": False,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return
+
+        recipient = "локальный endpoint" if local_endpoint else "внешний endpoint"
+        typer.echo(f"Получатель: {recipient} {config.ai_base_url}", err=True)
+        typer.echo(
+            "В теле запроса нет полного XML-файла, пути к нему или соседних записей.",
+            err=True,
+        )
+        if local_endpoint:
+            typer.echo("Заголовок авторизации к локальному endpoint не добавляется.", err=True)
+        else:
+            typer.echo(
+                f"Ключ из {config.ai_api_key_env} будет передан отдельно в заголовке Authorization.",
+                err=True,
+            )
+        typer.echo("Точное системное сообщение:", err=True)
+        typer.echo(system_prompt, err=True)
+        typer.echo("Точное содержимое запроса:", err=True)
+        typer.echo(user_prompt, err=True)
+        try:
+            approved = typer.confirm("Отправить этот запрос и получить рекомендацию?", default=False)
+        except (typer.Abort, EOFError):
+            approved = False
+        typer.echo("", err=True)
+        if not approved:
+            typer.echo(
+                json.dumps(
+                    {"schema_version": "1.0", "kind": "qa_ai_review", "status": "cancelled", "sent": False},
+                    ensure_ascii=False,
+                )
+            )
+            return
+        review = reviewer.review(
+            candidate.record,
+            candidate.issues,
+            load_profile(profile),
+            candidate.project_context,
+            max_record_chars=config.ai_max_record_chars,
+            max_prompt_chars=config.ai_max_prompt_chars,
+        )
+        cache_warning = None
+        try:
+            cache.save(cache_key, review, provider="openai-compatible", model=config.ai_model)
+        except Exception as exc:
+            cache_warning = f"{type(exc).__name__}: AI answer was not cached"
+    except Exception as exc:
+        _agent_error(f"AI review failed: {type(exc).__name__}: {exc}", status="error", exit_code=2)
+        return
+    finally:
+        connection.close()
+
+    typer.echo(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "kind": "qa_ai_review",
+                "status": "reviewed",
+                "provider": "openai-compatible",
+                "model": config.ai_model,
+                "record_id": candidate.record.record_id,
+                "candidate_findings": candidate_summary,
+                "evidence": evidence,
+                "context_files": context_files,
+                "review": review.model_dump(mode="json"),
+                "applied": False,
+                "cache_warning": cache_warning,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 def main() -> None:
