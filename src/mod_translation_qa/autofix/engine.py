@@ -5,6 +5,7 @@ from pathlib import Path
 
 from mod_translation_qa.autofix.rollback import rollback_run
 from mod_translation_qa.autofix.journal import append_result
+from mod_translation_qa.autofix.patch_export import export_patch
 from mod_translation_qa.autofix.rules import (
     ProposalRejected,
     build_proposal,
@@ -58,6 +59,7 @@ class AutoFixEngine:
         yes: bool = False,
         progress: bool = True,
         issue_ids: set[str] | None = None,
+        export_patch_path: str | Path | None = None,
     ) -> FixResult:
         mode_max_level(mode)
         if mode != "safe" and not dry_run and not interactive and not yes:
@@ -139,6 +141,12 @@ class AutoFixEngine:
             return result
         if dry_run:
             result.status = "preview"
+            return result
+        if export_patch_path is not None:
+            patch_path, updated = export_patch(kept, export_patch_path)
+            result.applied = updated
+            result.status = "patch_exported"
+            result.messages.append(f"translator patch exported: {patch_path}")
             return result
 
         backup_dir = self.qa.config.backup_dir or target.parent / ".qa_backups"

@@ -113,6 +113,7 @@ class QAEngine:
         yes: bool = False,
         progress: bool = True,
         issue_ids: set[str] | None = None,
+        export_patch_path: str | Path | None = None,
     ):
         from mod_translation_qa.autofix.engine import AutoFixEngine
 
@@ -124,6 +125,7 @@ class QAEngine:
             yes=yes,
             progress=progress,
             issue_ids=issue_ids,
+            export_patch_path=export_patch_path,
         )
 
     def get_record_context(self, xml_path: str | Path, record_id: str) -> dict:

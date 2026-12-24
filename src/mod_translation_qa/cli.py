@@ -167,6 +167,9 @@ def fix(
     safe: bool = typer.Option(False, "--safe", help="Shortcut for --mode safe"),
     interactive: bool = typer.Option(False, "--interactive", "-i"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview only"),
+    export_patch: Optional[Path] = typer.Option(
+        None, "--export-patch", help="Export translator-compatible fixes to out/qa_fixes.json"
+    ),
     yes: bool = typer.Option(False, "--yes", "-y"),
     db: Optional[Path] = typer.Option(None, "--db"),
     hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
@@ -197,6 +200,7 @@ def fix(
             interactive=interactive,
             yes=yes,
             progress=not quiet,
+            export_patch_path=export_patch,
         )
     except QaError as exc:
         _fail(exc)

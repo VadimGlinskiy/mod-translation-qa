@@ -83,7 +83,10 @@ uv run --locked modqa check "D:\Projects\ESP\morriwnd\00 Core\TR_Mainland_D6BB02
 uv run --locked modqa check "D:\Projects\ModWork\Girls" --profile morrowind --chunk-pattern "girls-*.xml" --report html --output report.html
 uv run --locked modqa check mod.xml --analyzers technical,terminology --only-translated
 uv run --locked modqa fix mod.xml --safe --dry-run
+uv run --locked modqa fix mod.xml --safe --export-patch "work\MyMod\out\qa_fixes.json"
 ```
+
+`--export-patch` writes a translator-compatible `out/*.json` patch: XML record indices map to complete updated translations. The source XML stays unchanged, and the translator's normal `apply` can merge the patch with other pending `out/*.json` files.
 
 `--chunk-pattern` groups versioned XML filenames by a stable prefix. For example, `girls-*.xml` gives files such as `girls-7441178D.xml` the filter label `girls`; the full filename and its ID remain in each finding's details. Repeat the option to add more groups.
 
