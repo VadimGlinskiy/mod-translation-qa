@@ -6,11 +6,20 @@
 
 ## Установка
 
-Установите `uv`. Если установлен только Python 3.15, выполните `uv python install 3.12`: это добавит отдельный управляемый интерпретатор и не удалит системный Python. Затем из корня репозитория выполните:
+Если `uv` ещё не установлен, откройте PowerShell и выполните:
 
 ```powershell
+winget install --id=astral-sh.uv -e
+```
+
+После установки откройте новое окно PowerShell и проверьте `uv --version`. Из корня репозитория выполните:
+
+```powershell
+uv python install 3.12
 uv sync --locked --extra dev --python 3.12
 ```
+
+`uv` установит Python 3.12 рядом с системными версиями и не удалит Python 3.15. Альтернативные способы установки описаны в [официальной документации](https://docs.astral.sh/uv/getting-started/installation/).
 
 Команда создаёт или обновляет `.venv` строго по `uv.lock`; `--extra dev` добавляет pytest. При смене зависимостей обновите lock командой `uv lock`, просмотрите diff `uv.lock`, затем проверьте его командой `uv lock --check`.
 
