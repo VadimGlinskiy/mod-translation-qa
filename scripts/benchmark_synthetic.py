@@ -71,14 +71,25 @@ def _write_corpus(path: Path, count: int) -> None:
         output.write("</DocumentElement>\n")
 
 
-def _run_worker(path: Path, workers: int) -> dict[str, object]:
+def _run_worker(
+    path: Path,
+    workers: int,
+    *,
+    full: bool,
+    hunspell_dict: Path | None,
+) -> dict[str, object]:
     started = time.perf_counter()
     result = QAEngine(
         "morrowind",
-        QaConfig(language_tool=False, analyzer_workers=workers, progress_every=0),
+        QaConfig(
+            language_tool=full,
+            hunspell_dict=hunspell_dict,
+            analyzer_workers=workers,
+            progress_every=0,
+        ),
     ).check_file(
         path,
-        analyzers=_ANALYZERS,
+        analyzers=None if full else _ANALYZERS,
         only_translated=True,
         progress=False,
         context=ProjectContext(),
@@ -87,6 +98,9 @@ def _run_worker(path: Path, workers: int) -> dict[str, object]:
     return {
         "records": result.summary.records_checked,
         "workers": workers,
+        "mode": "full" if full else "lightweight",
+        "analyzers": result.options["analyzers"],
+        "analyzer_status": result.analyzer_status,
         "pipeline_seconds": result.duration_seconds,
         "end_to_end_seconds": round(elapsed, 3),
         "records_per_second": round(result.summary.records_checked / max(elapsed, 0.001), 1),
@@ -101,11 +115,30 @@ def main() -> None:
     parser.add_argument("--file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--workers", type=int, nargs="+", default=[1, 4])
     parser.add_argument("--records", type=int, nargs="+", default=[25_000, 100_000, 125_000])
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Run all enabled profile analyzers and enable local LanguageTool.",
+    )
+    parser.add_argument(
+        "--hunspell-dict",
+        type=Path,
+        help="Optional path to the Hunspell .aff or .dic dictionary.",
+    )
     args = parser.parse_args()
     if args.worker:
         if args.file is None or len(args.workers) != 1:
             parser.error("worker mode needs --file and exactly one --workers value")
-        print(json.dumps(_run_worker(args.file, args.workers[0])))
+        print(
+            json.dumps(
+                _run_worker(
+                    args.file,
+                    args.workers[0],
+                    full=args.full,
+                    hunspell_dict=args.hunspell_dict,
+                )
+            )
+        )
         return
 
     results: list[dict[str, object]] = []
@@ -114,18 +147,23 @@ def main() -> None:
             source = Path(temp_dir) / f"generated-{count}.xml"
             _write_corpus(source, count)
             for worker_count in args.workers:
+                worker_args = [
+                    sys.executable,
+                    "-X",
+                    "utf8",
+                    str(Path(__file__).resolve()),
+                    "--worker",
+                    "--file",
+                    str(source),
+                    "--workers",
+                    str(worker_count),
+                ]
+                if args.full:
+                    worker_args.append("--full")
+                if args.hunspell_dict is not None:
+                    worker_args.extend(["--hunspell-dict", str(args.hunspell_dict)])
                 completed = subprocess.run(
-                    [
-                        sys.executable,
-                        "-X",
-                        "utf8",
-                        str(Path(__file__).resolve()),
-                        "--worker",
-                        "--file",
-                        str(source),
-                        "--workers",
-                        str(worker_count),
-                    ],
+                    worker_args,
                     check=False,
                     capture_output=True,
                     text=True,
