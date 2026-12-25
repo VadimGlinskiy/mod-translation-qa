@@ -160,6 +160,7 @@ class Pipeline:
                     first_document = document
                 neighbors = RecordNeighbors()
                 neighbors.index(document.iter_records())
+                dictionaries.add_document_proper_names(document.iter_records())
                 context.current_file_path = str(path)
                 f_seen = 0
                 f_checked = 0

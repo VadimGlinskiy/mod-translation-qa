@@ -9,7 +9,11 @@ from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, Reco
 from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders, split_sentence_spans
 
 _EN_NEGATION = re.compile(
-    r"\b(?:not|no|never|none|nobody|nothing|neither|nor|cannot)\b|n't\b",
+    r"\b(?:not|no|never|none|nobody|nothing|neither|nor|cannot|forbidden|trespassing|unable|impossible|unstoppable|helpless|hopeless)\b|n't\b|\b[a-z]{3,}less\b",
+    re.IGNORECASE,
+)
+_RU_CONCESSIVE_NI = re.compile(
+    r"\b(?:кто|что|где|куда|откуда|когда|как|сколько|какой|какая|какое|какие)\s+бы\b[^.!?;]{0,40}\bни\b",
     re.IGNORECASE,
 )
 _RU_NEGATION = re.compile(
@@ -146,7 +150,8 @@ class SemanticAnalyzer(BaseAnalyzer):
             )
 
         orig_neg = bool(_EN_NEGATION.search(orig_plain))
-        trans_neg = bool(_RU_NEGATION.search(trans_plain))
+        trans_for_neg = _RU_CONCESSIVE_NI.sub("", trans_plain)
+        trans_neg = bool(_RU_NEGATION.search(trans_for_neg))
         if orig_neg and not trans_neg:
             yield make_issue(
                 record,

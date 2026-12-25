@@ -104,3 +104,47 @@ def test_morphology_skips_lore_noun_septim_and_adverbial_vokrug() -> None:
     ctx = _make_context()
     issues = list(MorphologyAnalyzer().analyze(_make_record(text), ctx))
     assert issues == []
+
+
+def test_morphology_respects_comma_barrier_sentence_offsets_and_kotoryi() -> None:
+    text = (
+        "Диана подтвердила, что дом готов. Кроме того, Диана дала заклинание. "
+        "Нужно подбодрить мужчину, который днями пьет на улицах."
+    )
+    ctx = _make_context()
+    issues = list(MorphologyAnalyzer().analyze(_make_record(text), ctx))
+    assert issues == []
+
+
+def test_document_proper_names_harvested_for_spelling() -> None:
+    profile = load_profile("oblivion")
+    dictionaries = DictionaryManager(profile)
+    npc_rec = EetRecord(
+        identity=RecordIdentity("m.xml", 0, "NPC_", "FULL", "Cheetara", "01000001", 1),
+        original="Cheetara",
+        translation="Читара",
+        status=50,
+        kind=RecordKind.ENTITY,
+    )
+    dictionaries.add_document_proper_names([npc_rec])
+    ctx = AnalyzerContext(
+        profile=profile,
+        dictionaries=dictionaries,
+        morph=MorphEngine(dictionaries),
+        services=_FakeServices([
+            _FakeLTMatch("TYPOS", "MORFOLOGIK_RULE_RU_RU", 6, 6, "Орфография", ["Гитары"]),
+        ]),  # type: ignore[arg-type]
+        config=QaConfig(language_tool=True),
+    )
+    issues = list(SpellingAnalyzer().analyze(_make_record("Посох Читары"), ctx))
+    assert issues == []
+
+
+def test_semantic_skips_unstoppable_and_concessive_by_ni() -> None:
+    from mod_translation_qa.analyzers.semantic import SemanticAnalyzer
+
+    ctx = _make_context()
+    r1 = _make_record("Его будет уже не остановить.", orig="He'll become unstoppable.")
+    r2 = _make_record("Когда бы мы ни понадобились, зови.", orig="Shall you ever need us, call.")
+    issues = list(SemanticAnalyzer().analyze(r1, ctx)) + list(SemanticAnalyzer().analyze(r2, ctx))
+    assert [i for i in issues if i.rule_id == "negation_added"] == []

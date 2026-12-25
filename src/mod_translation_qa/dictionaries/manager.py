@@ -127,6 +127,20 @@ class DictionaryManager:
     def is_allowed_word(self, word: str) -> bool:
         return word.casefold() in self._allowed_words
 
+    def add_document_proper_names(self, records) -> None:
+        """Harvest capitalized entity names (NPC, RACE, CELL, WRLD, FACT, CREA) from the checked XML."""
+        name_groups = {"NPC_", "RACE", "CELL", "WRLD", "FACT", "CREA"}
+        for rec in records:
+            ident = getattr(rec, "identity", None)
+            if ident is None or ident.grup not in name_groups or ident.champ not in {"FULL", "FNAM"}:
+                continue
+            trad = (getattr(rec, "translation", "") or "").strip()
+            if not trad:
+                continue
+            for token in _WORD_SPLIT.split(trad):
+                if len(token) >= 3 and token[0].isupper() and re.search(r"[А-Яа-яЁё]", token):
+                    self._allowed_words.add(token.casefold())
+
     def name_info(
         self, token: str
     ) -> tuple[ProperNameEntry | TerminologyEntry, str] | None:

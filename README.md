@@ -4,7 +4,7 @@
 ![Python](https://img.shields.io/badge/python-3.12-3776ab?style=flat&logo=python&logoColor=white)
 ![Games](https://img.shields.io/badge/games-TES%20III--V%20%7C%20Fallout%203%2FNV%2F4-d29922?style=flat)
 ![Mode](https://img.shields.io/badge/mode-100%25%20offline-2ea043?style=flat)
-![Tests](https://img.shields.io/badge/tests-312%20passed-2ea043?style=flat)
+![Tests](https://img.shields.io/badge/tests-315%20passed-2ea043?style=flat)
 ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey?style=flat)
 
 CLI-инструмент (`modqa`) и скилл для нейросетей ([SKILL.md](skills/mod-translation-qa/SKILL.md)), которые проверяют переведённые моды в формате EET4/XML. Достаточно одного готового XML и названия игры — интернет и LLM не нужны. Поддерживаются **Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4**.

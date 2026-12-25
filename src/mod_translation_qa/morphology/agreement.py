@@ -91,6 +91,14 @@ _ADVERBIAL_VOKRUG_NEXT = {
     "пусто", "тихо", "темно",
 }
 
+_RELATIVE_KOTORYI_NOMN = {"который", "которая", "которое", "которые"}
+_PUNCT_BARRIER = set(",.;:!?—–-()[]{}«»\"'“”\n\r")
+
+
+def _has_barrier(segment: str, left_end: int, right_start: int) -> bool:
+    between = segment[left_end:right_start]
+    return any(ch in _PUNCT_BARRIER for ch in between)
+
 
 def _is_lore_word(word: str, morph: MorphEngine, is_allowed_word: Callable[[str], bool] | None) -> bool:
     if is_allowed_word is None:
@@ -108,9 +116,14 @@ def check_agreement(
     is_allowed_word: Callable[[str], bool] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text, placeholder_patterns):
+    for tokens, sent_start, sent_end in _sentences(text, placeholder_patterns):
+        segment = text[sent_start:sent_end]
         for left, right in zip(tokens, tokens[1:]):
+            if _has_barrier(segment, left.end, right.start):
+                continue
             if _is_lore_word(right.text, morph, is_allowed_word):
+                continue
+            if left.text.casefold() in _RELATIVE_KOTORYI_NOMN:
                 continue
             adj_infos = [i for i in morph.parse(left.text) if i.pos in {"ADJF", "PRTF"} and i.is_known]
             noun_infos = [i for i in morph.parse(right.text) if i.pos == "NOUN" and i.is_known]
@@ -132,15 +145,17 @@ def check_agreement(
             if adj.case and noun.case and adj.case != noun.case:
                 reasons.append("по падежу")
             reason = " и ".join(reasons) or "по форме"
+            abs_start = sent_start + left.start
+            abs_end = sent_start + right.end
             findings.append(
                 MorphFinding(
                     rule_id="adjective_noun_agreement",
                     message=f"Прилагательное не согласуется с существительным {reason}: «{left.text} {right.text}»",
-                    fragment=text[left.start:right.end],
+                    fragment=text[abs_start:abs_end],
                     suggestion=f"{suggestion} {right.text}" if suggestion else None,
                     confidence=min(adj.score, noun.score, 0.85),
-                    start=left.start,
-                    end=right.end,
+                    start=abs_start,
+                    end=abs_end,
                 )
             )
     return findings
@@ -153,8 +168,11 @@ def check_prepositions(
     placeholder_patterns: list[str] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text, placeholder_patterns):
+    for tokens, sent_start, sent_end in _sentences(text, placeholder_patterns):
+        segment = text[sent_start:sent_end]
         for prep, nxt in zip(tokens, tokens[1:]):
+            if _has_barrier(segment, prep.end, nxt.start):
+                continue
             prep_cf = prep.text.casefold()
             required = _PREP_CASES.get(prep_cf)
             if not required:
@@ -180,6 +198,8 @@ def check_prepositions(
             suggestion = morph.inflect(nxt.text, {target_case})
             if suggestion == nxt.text:
                 suggestion = None
+            abs_start = sent_start + prep.start
+            abs_end = sent_start + nxt.end
             findings.append(
                 MorphFinding(
                     rule_id="preposition_case",
@@ -187,11 +207,11 @@ def check_prepositions(
                         f"После предлога «{prep.text}» ожидается {case_hint} падеж, "
                         f"а «{nxt.text}» стоит в {_CASE_NAMES.get(best.case or '', 'неизвестном')} падеже"
                     ),
-                    fragment=text[prep.start:nxt.end],
+                    fragment=text[abs_start:abs_end],
                     suggestion=f"{prep.text} {suggestion}" if suggestion else None,
                     confidence=min(best.score, 0.8 if len(required) == 1 else 0.65),
-                    start=prep.start,
-                    end=nxt.end,
+                    start=abs_start,
+                    end=abs_end,
                 )
             )
     return findings
@@ -205,8 +225,11 @@ def check_numerals(
     is_allowed_word: Callable[[str], bool] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
-    for tokens, _start, _end in _sentences(text, placeholder_patterns):
+    for tokens, sent_start, sent_end in _sentences(text, placeholder_patterns):
+        segment = text[sent_start:sent_end]
         for num, noun_token in zip(tokens, tokens[1:]):
+            if _has_barrier(segment, num.end, noun_token.start):
+                continue
             value = _NUMERALS.get(num.text.casefold())
             if value is None and num.text.isdigit():
                 value = int(num.text)
@@ -228,6 +251,8 @@ def check_numerals(
                 continue
             case_name = "род. п." if "gent" in required else "им. п."
             number_name = "ед. ч." if "sing" in required else "мн. ч."
+            abs_start = sent_start + num.start
+            abs_end = sent_start + noun_token.end
             findings.append(
                 MorphFinding(
                     rule_id="numeral_noun_agreement",
@@ -235,11 +260,11 @@ def check_numerals(
                         f"После числительного «{num.text}» ({explanation}) "
                         f"существительное обычно ставится в {case_name}, {number_name}: «{noun_token.text}»"
                     ),
-                    fragment=text[num.start:noun_token.end],
+                    fragment=text[abs_start:abs_end],
                     suggestion=f"{num.text} {suggestion}" if suggestion else None,
                     confidence=min(best.score, 0.85),
-                    start=num.start,
-                    end=noun_token.end,
+                    start=abs_start,
+                    end=abs_end,
                 )
             )
     return findings
