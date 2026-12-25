@@ -139,6 +139,84 @@ def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> I
             context={"initial": initial, "expected_asset": expected, "actual_asset": actual},
         )
 _VISIBLE_TAG_RE = re.compile(r"<[^>]+>|\[pagebreak\]", re.IGNORECASE)
+_MOJIBAKE_LATIN_RE = re.compile(r"(?:[ÐÑ][\x80-\xbf]){2,}")
+_MOJIBAKE_CYR_RE = re.compile(r"(?:Р[А-Яа-яЁё\u0402-\u040f\u2018-\u203a]|С[\u0400-\u045f\u2018-\u203a]){3,}")
+_MIXED_SCRIPT_WORD_RE = re.compile(r"\b(?=[A-Za-zА-Яа-яЁё]*[A-Za-z])(?=[A-Za-zА-Яа-яЁё]*[А-Яа-яЁё])[A-Za-zА-Яа-яЁё]{3,}\b")
+
+
+def _text_corruption_issues(record: EetRecord, text: str, analyzer_name: str) -> Iterable[Issue]:
+    """Detect encoding/console text corruption without auto-fixing (X06)."""
+    vis_trad = _VISIBLE_TAG_RE.sub(" ", text)
+    vis_orig = _VISIBLE_TAG_RE.sub(" ", record.original or "")
+
+    # 1) Unicode replacement character U+FFFD
+    if "\ufffd" in vis_trad and "\ufffd" not in vis_orig:
+        idx = text.find("\ufffd")
+        frag = text[max(0, idx - 8) : idx + 9]
+        yield make_issue(
+            record,
+            analyzer=analyzer_name,
+            rule_id="text_corruption_replacement_char",
+            severity=Severity.ERROR,
+            category=IssueCategory.TECHNICAL,
+            message="В переводе обнаружен символ замены Unicode (U+FFFD) — вероятна порча кодировки",
+            original_fragment=frag,
+            autofix_level=AutofixLevel.NONE,
+            context={"evidence_fragment": frag},
+        )
+
+    # 2) Question-mark corruption (e.g. PowerShell us-ascii turning Cyrillic into '?????')
+    stripped_trad = vis_trad.strip()
+    if stripped_trad:
+        has_q_run = "???" in stripped_trad and "???" not in vis_orig
+        non_ws = [c for c in stripped_trad if not c.isspace()]
+        orig_non_ws = [c for c in vis_orig.strip() if not c.isspace()]
+        q_ratio = (non_ws.count("?") / len(non_ws)) if len(non_ws) >= 4 else 0.0
+        orig_q_ratio = (orig_non_ws.count("?") / len(orig_non_ws)) if orig_non_ws else 0.0
+        if has_q_run or (q_ratio >= 0.5 and orig_q_ratio < 0.25):
+            yield make_issue(
+                record,
+                analyzer=analyzer_name,
+                rule_id="text_corruption_question_marks",
+                severity=Severity.ERROR,
+                category=IssueCategory.TECHNICAL,
+                message="Подозрительная замена текста на знаки вопроса (возможна потеря кириллицы при передаче)",
+                original_fragment=stripped_trad[:120],
+                autofix_level=AutofixLevel.NONE,
+                context={"q_ratio": round(q_ratio, 3)},
+            )
+
+    # 3) Classic UTF-8/cp1251 mojibake
+    m_moji = _MOJIBAKE_LATIN_RE.search(vis_trad) or _MOJIBAKE_CYR_RE.search(vis_trad)
+    if m_moji and m_moji.group(0) not in vis_orig:
+        yield make_issue(
+            record,
+            analyzer=analyzer_name,
+            rule_id="text_corruption_mojibake",
+            severity=Severity.ERROR,
+            category=IssueCategory.TECHNICAL,
+            message=f"Обнаружены признаки двойной перекодировки (кракозябры): {m_moji.group(0)!r}",
+            original_fragment=m_moji.group(0),
+            autofix_level=AutofixLevel.NONE,
+            context={"mojibake": m_moji.group(0)},
+        )
+
+    # 4) Mixed Cyrillic + Latin inside the same word (excludes pure Latin names/IDs/ciphers)
+    for m_mix in _MIXED_SCRIPT_WORD_RE.finditer(vis_trad):
+        word = m_mix.group(0)
+        if word in vis_orig:
+            continue
+        yield make_issue(
+            record,
+            analyzer=analyzer_name,
+            rule_id="text_corruption_mixed_script",
+            severity=Severity.WARNING,
+            category=IssueCategory.TECHNICAL,
+            message=f"Смешение латиницы и кириллицы внутри одного слова: {word!r}",
+            original_fragment=word,
+            autofix_level=AutofixLevel.NONE,
+            context={"word": word},
+        )
 
 
 def classify_translation_presence(record: EetRecord) -> str:
@@ -330,6 +408,7 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 context={"markers": residual},
             )
         if kind != RecordKind.SCRIPT:
+            yield from _text_corruption_issues(record, text, self.name)
             yield from _untranslated_issues(record, context)
 
         if kind == RecordKind.BOOK_TEXT or rules.check_tags_all:
