@@ -131,11 +131,34 @@ def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> I
             evidence=["game_rules.yaml"],
             context={"initial": initial, "expected_asset": expected, "actual_asset": actual},
         )
+_VISIBLE_TAG_RE = re.compile(r"<[^>]+>|\[pagebreak\]", re.IGNORECASE)
+
+
+def classify_translation_presence(record: EetRecord) -> str:
+    """Distinguish missing TRADUIT tag, empty tag, whitespace-only, tags-only, and visible text."""
+    if record.trad_tag_start < 0:
+        return "missing_tag"
+    text = record.translation
+    if text == "":
+        return "empty_tag"
+    if not text.strip():
+        return "whitespace_only"
+    stripped_tags = _VISIBLE_TAG_RE.sub("", text)
+    if not stripped_tags.strip():
+        return "tags_only"
+    return "present"
+
+
+def _has_visible_text(text: str) -> bool:
+    return bool(_VISIBLE_TAG_RE.sub("", text).strip())
+
+
 class TechnicalAnalyzer(BaseAnalyzer):
     name = "technical"
     thread_safe = True
 
-    def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+    def check_completeness(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+        """Pre-filter structural and visible-translation completeness check (X01)."""
         rules = context.profile.rules
         kind = _kind(record, context)
         if kind == RecordKind.HEADER:
@@ -154,7 +177,8 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 message=f"В записи отсутствуют обязательные поля: {', '.join(missing_fields)}",
                 context={"fields": list(dict.fromkeys(missing_fields))},
             )
-        if record.trad_tag_start < 0:
+        presence = classify_translation_presence(record)
+        if presence == "missing_tag":
             yield make_issue(
                 record,
                 analyzer=self.name,
@@ -162,7 +186,56 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 severity=Severity.ERROR,
                 category=IssueCategory.TECHNICAL,
                 message="В записи отсутствует поле TRADUIT",
+                context={"presence": presence},
             )
+            return
+
+        if presence in ("empty_tag", "whitespace_only", "tags_only"):
+            status = record.status.strip()
+            is_exception = record.identity.edid.casefold() in {
+                edid.casefold() for edid in rules.empty_translation_exception_edids
+            }
+            orig_visible = _has_visible_text(record.original)
+            if kind == RecordKind.SCRIPT or not orig_visible or is_exception:
+                return
+            status_int = int(status) if status.lstrip("-").isdigit() else None
+            if status_int is not None and status_int in rules.empty_translation_statuses:
+                msg = (
+                    f"Перевод содержит только теги без видимого текста при STATUS={status}"
+                    if presence == "tags_only"
+                    else f"Пустой перевод при STATUS={status}"
+                )
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="empty_translation",
+                    severity=Severity.WARNING,
+                    category=IssueCategory.TECHNICAL,
+                    message=msg,
+                    source="eet",
+                    context={"presence": presence, "status": status},
+                )
+            elif status_int == 0:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="untranslated_status_zero",
+                    severity=Severity.INFO,
+                    category=IssueCategory.TECHNICAL,
+                    confidence=0.8,
+                    message="Переводимое поле без видимого перевода при STATUS=0 (возможный пропуск)",
+                    source="eet",
+                    context={"presence": presence, "status": status},
+                )
+
+    def analyze(self, record: EetRecord, context: AnalyzerContext) -> Iterable[Issue]:
+        rules = context.profile.rules
+        kind = _kind(record, context)
+        if kind == RecordKind.HEADER:
+            return
+        yield from self.check_completeness(record, context)
+        presence = classify_translation_presence(record)
+        if presence in ("missing_tag", "empty_tag", "whitespace_only"):
             return
 
         text = record.translation
@@ -181,22 +254,7 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 source="profile",
                 evidence=["game_rules.yaml"],
             )
-        if not text.strip():
-            status = record.status.strip()
-            should_report = status.lstrip("-").isdigit() and int(status) in rules.empty_translation_statuses
-            is_exception = record.identity.edid.casefold() in {
-                edid.casefold() for edid in rules.empty_translation_exception_edids
-            }
-            if kind != RecordKind.SCRIPT and record.original.strip() and should_report and not is_exception:
-                yield make_issue(
-                    record,
-                    analyzer=self.name,
-                    rule_id="empty_translation",
-                    severity=Severity.WARNING,
-                    category=IssueCategory.TECHNICAL,
-                    message=f"Пустой перевод при STATUS={status}",
-                    source="eet",
-                )
+        if presence == "tags_only":
             return
 
         if not record.original.strip():

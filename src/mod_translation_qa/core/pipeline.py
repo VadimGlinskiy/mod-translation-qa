@@ -10,6 +10,7 @@ from pathlib import Path
 
 from mod_translation_qa._version import __version__
 from mod_translation_qa.analyzers.base import AnalyzerContext, RunStats
+from mod_translation_qa.analyzers.technical import TechnicalAnalyzer, classify_translation_presence
 from mod_translation_qa.config import QaConfig
 from mod_translation_qa.context.models import ProjectContext
 from mod_translation_qa.context.records import RecordNeighbors
@@ -134,7 +135,41 @@ class Pipeline:
                 for record in document.iter_records():
                     stats.records_seen += 1
                     record.kind = self.profile.classify(record)
+                    # Respect explicit status / record_id scope before pre-filter completeness checks (X01).
+                    if self.record_filter.statuses is not None and record.status not in self.record_filter.statuses:
+                        continue
+                    if self.record_filter.record_ids is not None and record.record_id not in self.record_filter.record_ids:
+                        continue
+                    presence = classify_translation_presence(record)
                     if not self.record_filter.accepts(record):
+                        tech = self.analyzers.get("technical")
+                        if isinstance(tech, TechnicalAnalyzer):
+                            try:
+                                for issue in tech.check_completeness(record, context):
+                                    if dictionaries.is_excepted(
+                                        issue.analyzer,
+                                        issue.rule_id,
+                                        record.translation,
+                                        issue.original_fragment,
+                                    ):
+                                        continue
+                                    issue.file_path = str(path)
+                                    issue.chunk = str(
+                                        issue.context.get("chunk")
+                                        or chunk_label(path, self.config.chunk_patterns)
+                                    )
+                                    if not issue.evidence:
+                                        if issue.source and issue.source != "profile":
+                                            issue.evidence = [issue.source]
+                                        elif self.project_context:
+                                            issue.evidence = ["profile:" + self.profile.meta.id]
+                                    issue.context = neighbors.enrich_issue_context(record, issue.context)
+                                    issues.append(issue)
+                            except Exception as exc:  # noqa: BLE001
+                                stats.analyzer_status["technical"] = "error"
+                                stats.analyzer_errors.append(
+                                    f"technical at {path.name}:{record.record_id}: {type(exc).__name__}: {exc}"
+                                )
                         continue
                     stats.records_checked += 1
                     cached_issues = None
@@ -179,7 +214,8 @@ class Pipeline:
                     active_names = [
                         name
                         for name in self.analyzers
-                        if cached_issues is None or name not in _CACHEABLE_ANALYZERS
+                        if (cached_issues is None or name not in _CACHEABLE_ANALYZERS)
+                        and (presence == "present" or name == "technical")
                     ]
                     active_parallel_names = [
                         name
