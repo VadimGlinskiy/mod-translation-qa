@@ -5,6 +5,7 @@
 ![Games](https://img.shields.io/badge/games-TES%20III--V%20%7C%20Fallout%203%2FNV%2F4-d29922?style=flat)
 ![Mode](https://img.shields.io/badge/mode-100%25%20offline-2ea043?style=flat)
 ![Tests](https://img.shields.io/badge/tests-309%20passed-2ea043?style=flat)
+![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey?style=flat)
 
 Независимая проверка переведённых модов в формате EET4/XML. Достаточно одного готового XML и профиля игры — переводчик, интернет и LLM не нужны. Поддерживаются **Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4**.
 
@@ -113,3 +114,14 @@ modqa ai review "D:\Mods\MyMod.ru.xml" --record-id "INFO:0001:dialogue:NAM1:0" -
 - [docs/AGENT_API.md](docs/AGENT_API.md) — JSON-контракт `modqa agent`, пагинация, `--run-id` и формат патча.
 - [docs/GAME_PROFILES.md](docs/GAME_PROFILES.md) — устройство и добавление игровых профилей.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — разработка, запуск тестов (`pytest`) и сборка.
+
+## Переводчики модов
+
+| Серия | Репозитории |
+|---|---|
+| **The Elder Scrolls** | [TES III: Morrowind](https://github.com/VadimGlinskiy/morrowind-mod-translator) · [TES IV: Oblivion](https://github.com/VadimGlinskiy/oblivion-mod-translator) · [TES V: Skyrim](https://github.com/VadimGlinskiy/skyrim-mod-translator) |
+| **Fallout** | [Fallout 3](https://github.com/VadimGlinskiy/fallout3-mod-translator) · [Fallout: New Vegas](https://github.com/VadimGlinskiy/vegas-mod-translator) · [Fallout 4](https://github.com/VadimGlinskiy/fallout4-mod-translator) |
+
+## Лицензия
+
+[GPL-3.0](LICENSE)

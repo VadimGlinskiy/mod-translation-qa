@@ -13,3 +13,5 @@ qa_workspace/
 *.db
 *.sqlite
 *.sqlite3
+TASKS.md
+Техническое задание.txt
