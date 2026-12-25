@@ -28,7 +28,7 @@ _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _SPACE_PUNCT_RE = re.compile(r"[ \t]+([!?])")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*")
 _DROPCAP_TAG_RE = re.compile(
-    r'(?i:(<IMG\b[^>]*?\bsrc=["\']))([^"\']*fancy_font/[^"\']+)(["\'][^>]*>)(?=[A-ZА-ЯЁ])'
+    r'(?i:<IMG\b[^>]*?\bsrc=["\'][^"\']*fancy_font/[^"\']+["\'][^>]*>)(?=\s*[A-ZА-ЯЁ])'
 )
 _DROPCAP_RE = re.compile(
     r'<IMG\b[^>]*\bsrc=["\'](?P<asset>[^"\']*fancy_font/[^"\']+)["\'][^>]*>(?P<initial>[А-ЯЁ])',
@@ -59,6 +59,12 @@ def _untranslated_issues(record: EetRecord, context: AnalyzerContext) -> Iterabl
         return
 
     if " ".join(original.split()).casefold() == " ".join(translation.split()).casefold():
+        edid_cf = record.identity.edid.casefold()
+        exc_edids = {e.casefold() for e in context.profile.rules.empty_translation_exception_edids}
+        stripped = record.original.strip()
+        is_short_abbrev = len(original_words) == 1 and stripped.isupper() and len(stripped) <= 4
+        if edid_cf in exc_edids or stripped.casefold() == edid_cf or is_short_abbrev:
+            return
         yield make_issue(
             record,
             analyzer="technical",
@@ -104,7 +110,7 @@ def _untranslated_issues(record: EetRecord, context: AnalyzerContext) -> Iterabl
 def _mask_dropcap_assets(text: str, context: AnalyzerContext) -> str:
     if not context.profile.rules.book_dropcap_assets:
         return text
-    return _DROPCAP_TAG_RE.sub(lambda match: f'{match.group(1)}dropcap{match.group(3)}', text)
+    return _DROPCAP_TAG_RE.sub('<IMG src="dropcap">', text)
 
 
 def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> Iterable[Issue]:
@@ -478,8 +484,12 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 )
 
         if rules.preserve_line_breaks:
-            original_breaks = record.original.count("\n")
-            translation_breaks = text.count("\n")
+            if kind == RecordKind.SCRIPT:
+                original_breaks = record.original.count("\n")
+                translation_breaks = text.count("\n")
+            else:
+                original_breaks = record.original.rstrip("\r\n").count("\n")
+                translation_breaks = text.rstrip("\r\n").count("\n")
             if original_breaks != translation_breaks:
                 yield make_issue(
                     record,

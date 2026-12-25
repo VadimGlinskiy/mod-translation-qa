@@ -19,6 +19,29 @@ placeholder_patterns:
   - '%[0-9.]*[A-Za-z]'
 ignore_identifier_tokens_fields:
   - DIAL.FULL
+  - INFO.NAM1
+  - QUST.CNAM
+  - QUST.FULL
+  - BOOK.DESC
+  - BOOK.FULL
+  - NPC_.FULL
+  - CREA.FULL
+  - CELL.FULL
+  - WRLD.FULL
+  - WEAP.FULL
+  - ARMO.FULL
+  - MISC.FULL
+  - CLOT.FULL
+  - SPEL.FULL
+  - ALCH.FULL
+  - INGR.FULL
+  - KEYM.FULL
+  - CONT.FULL
+  - ACTI.FULL
+  - DOOR.FULL
+  - FACT.FULL
+  - FACT.MNAM
+  - FACT.FNAM
 skip_fields:
   - SCPT.SCDA
   - SCPT.SCTX
