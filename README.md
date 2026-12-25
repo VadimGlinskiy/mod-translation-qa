@@ -7,79 +7,108 @@
 ![Tests](https://img.shields.io/badge/tests-312%20passed-2ea043?style=flat)
 ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey?style=flat)
 
-Независимая проверка переведённых модов в формате EET4/XML. Достаточно одного готового XML и профиля игры — переводчик, интернет и LLM не нужны. Поддерживаются **Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4**.
+CLI-инструмент (`modqa`) и скилл для нейросетей ([SKILL.md](skills/mod-translation-qa/SKILL.md)), которые проверяют переведённые моды в формате EET4/XML. Достаточно одного готового XML и названия игры — интернет и LLM не нужны. Поддерживаются **Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4**.
 
 > [!IMPORTANT]
-> Команда `check` никогда не меняет исходный XML. Отчёты, базы и патчи сохраняйте отдельно от входного файла и за пределами папки `work/` переводчика — инструмент сам заблокирует опасные пути.
+> Команда `check` никогда не меняет исходный XML. Отчёты, базы и патчи сохраняй отдельно от входного файла и за пределами папки `work/` переводчика — инструмент сам заблокирует опасные пути.
 
 ## Что проверяет
 
-- **Полнота и структура:** отсутствующие теги `TRADUIT`, пустые или состоящие только из тегов переводы, возможные пропуски при `STATUS=0`, сравнение с контрольным экспортом (удалённые/добавленные записи, порча `ORIGINAL` и служебных полей).
-- **Теги и форматирование:** точное совпадение и порядок плейсхолдеров (`%s`, `%d`, `%.0f`, `%%`, `%PCName`, `{0}`, `<Alias=...>`), вложенность HTML-тегов книг (с учётом `<BR>`/`<IMG>` и буквиц `Book_rus/fancy_font`), остаточные маркеры вроде `[[P1]]`, переносы строк и запрещённые символы шрифта игры.
-- **Порча текста:** замена кириллицы на `?????`, символ замены Unicode (`U+FFFD`), кракозябры UTF-8/cp1251, смешение латиницы и кириллицы в одном слове.
-- **Язык и смысл:** орфография (Hunspell / LanguageTool), грамматика, морфология (`pymorphy3`), терминология, единообразие, стиль, локальная семантика без LLM (числа, отрицания, направление условия/действия) и сюжетный контекст.
-- **Безопасные правки и кэш:** `fix` и `agent apply-patch` проверяют хеши и диапазоны, делают бэкап и умеют откатываться; повторные прогоны кэшируются в SQLite, а запросы агента по `--run-id` не перезапускают анализаторы.
+- **Полноту и структуру:** пустые и пропавшие `<TRADUIT>`, непереведённые строки, возможные пропуски при `STATUS=0`, случайные правки `ORIGINAL` и служебных полей.
+- **Теги и формат:** совпадение и порядок плейсхолдеров (`%s`, `%d`, `%.0f`, `%%`, `%PCName`, `{0}`, `<Alias=...>`), HTML-теги книг (с учётом `<BR>`/`<IMG>` и буквиц), забытые маркеры вроде `[[P1]]`, переносы строк и запрещённые символы шрифта игры.
+- **Порчу текста:** кириллицу, сломанную в `?????`, символы `U+FFFD`, кракозябры UTF-8/cp1251, смешение латиницы и кириллицы в одном слове.
+- **Язык и смысл:** орфографию (Hunspell и локальный LanguageTool), грамматику, морфологию (`pymorphy3`), термины, единообразие, стиль, а также локальные смысловые ошибки (потерянные отрицания, расхождение чисел, перевёрнутые условия).
+- **Безопасные правки и кэш:** `fix` и `agent apply-patch` проверяют хеши строк, делают бэкап и умеют откатываться; повторные прогоны кэшируются в SQLite (`qa_workspace/qa.sqlite`).
 
 ## Быстрый старт
+
+### 1. Скачать и установить
 
 Нужны Windows 10/11 x64, Python 3.12 и `uv`:
 
 ```powershell
+git clone https://github.com/VadimGlinskiy/mod-translation-qa.git D:\Projects\mod-translation-qa
+cd D:\Projects\mod-translation-qa
 winget install --id=astral-sh.uv -e
 uv python install 3.12
 uv sync --locked --extra dev --python 3.12
 ```
 
-LanguageTool включён по умолчанию (нужна Java 17+; при первом запуске скачается локальный сервер, дальше всё работает офлайн). Если Java нет, LanguageTool пропустится, остальные проверки отработают как обычно. Словарь Hunspell можно передать через `--hunspell-dict "ПУТЬ\к\ru_RU.aff"`.
+LanguageTool включён по умолчанию (нужна Java 17+; при первом запуске скачается локальный сервер, дальше всё работает офлайн). Если Java нет — он просто пропустится, остальные проверки отработают как обычно.
+
+### 2. Подключить скилл
+
+Запусти скрипт установки (работает отдельно и не трогает скиллы переводчиков):
+
+```powershell
+.\scripts\install-skill.ps1
+```
+
+Либо скопируй [skills/mod-translation-qa/SKILL.md](skills/mod-translation-qa/SKILL.md) вручную в `C:\Users\ТВОЕ_ИМЯ\.agents\skills\mod-translation-qa\SKILL.md`.
+
+### 3. Проверить перевод
+
+**Вариант А — через агента (по умолчанию).** Напиши агенту:
+
+```text
+Проверь перевод мода по скиллу mod-translation-qa:
+Файл: D:\Mods\MyMod_ru.xml
+Игра: oblivion
+```
+
+Агент сам запустит `modqa`, посмотрит сводку и соседние реплики диалогов, отсеет ложные срабатывания (например, выдуманные имена из мода) и покажет реальные ошибки.
+
+Если хочешь, чтобы агент сразу аккуратно их исправил:
+
+```text
+Проверь перевод мода по скиллу mod-translation-qa, отсей ложные срабатывания и исправь реальные ошибки через patch:
+Файл: D:\Mods\MyMod_ru.xml
+Игра: oblivion
+```
+
+Доступные профили игр: `morrowind`, `oblivion`, `skyrim`, `fallout3`, `vegas`, `fallout4`.
+
+**Вариант Б — вручную из консоли.** Запусти проверку и открой HTML-отчёт в браузере:
+
+```powershell
+uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --report html --output ".\qa_workspace\MyMod.report.html"
+```
 
 ## Основные команды
-
-### Проверка готового XML
 
 ```powershell
 # Список игровых профилей
 uv run --locked modqa profile list
 
 # HTML-отчёт для человека
-uv run --locked modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --report html --output ".\qa_workspace\MyMod.report.html"
+uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --report html --output ".\qa_workspace\MyMod.report.html"
 
-# Компактный JSON-отчёт
-uv run --locked modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --report json --output ".\qa_workspace\MyMod.report.json" --quiet
-```
+# JSON-отчёт (с сохранением кэша в qa_workspace\qa.sqlite через --save)
+uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --report json --output ".\qa_workspace\MyMod.report.json" --save --quiet
 
-- В отчёте выводится `coverage` по файлам и анализаторам (`execution`, `scope`, `complete_check`, `limitations`). Статус `passed` ставится только при полном проходе без пропусков и сбоев.
-- **Коды выхода `check`:** `0` — блокирующих ошибок нет; `2` — найдены блокирующие ошибки; `1` — ошибка запуска, XML, пути или анализатора.
-
-### Предпросмотр автоисправлений
-
-```powershell
-uv run --locked modqa fix "D:\Mods\MyMod.ru.xml" --profile oblivion --safe --dry-run
-```
-
-Если экспортируете предложения через `--export-patch`, указывайте путь вне папки `work/` переводчика.
-
-### Режим для агента и отдельный Skill
-
-```powershell
-# 1. Сводка (сохраняет снимок прогона по run_id, есть пагинация)
-modqa agent summary "D:\Mods\MyMod.ru.xml" --profile oblivion --limit 50 --offset 0
-
-# 2. Следующая страница или детали замечания БЕЗ повторного прогона анализаторов
-modqa agent summary "D:\Mods\MyMod.ru.xml" --run-id <RUN_ID> --limit 50 --offset 50
-modqa agent issue "D:\Mods\MyMod.ru.xml" --issue-id qai_... --run-id <RUN_ID> --with-context --profile oblivion
-
-# 3. Точечное применение проверенного патча с перепроверкой
-modqa agent apply-patch "D:\Mods\MyMod.ru.xml" --patch "patch.json" --profile oblivion --recheck
-```
-
-Установить QA-скилл (работает отдельно и не заменяет переводческие скиллы):
-
-```powershell
-.\scripts\install-skill.ps1
+# Предпросмотр безопасных автоисправлений (ничего не меняет)
+uv run --locked modqa fix "D:\Mods\MyMod_ru.xml" --profile oblivion --safe --dry-run
 ```
 
 <details>
-<summary>Portable-сборка для Windows и опциональный AI Reviewer</summary>
+<summary>Команды агента, коды выхода, portable-сборка и опциональный AI Reviewer</summary>
+
+### Команды для агента (`modqa agent`)
+
+```powershell
+# 1. Сводка (сохраняет снимок прогона по run_id, есть пагинация)
+modqa agent summary "D:\Mods\MyMod_ru.xml" --profile oblivion --limit 50 --offset 0
+
+# 2. Следующая страница или детали замечания БЕЗ повторного прогона анализаторов
+modqa agent summary "D:\Mods\MyMod_ru.xml" --run-id <RUN_ID> --limit 50 --offset 50
+modqa agent issue "D:\Mods\MyMod_ru.xml" --issue-id qai_... --run-id <RUN_ID> --with-context --profile oblivion
+
+# 3. Точечное применение проверенного патча с перепроверкой
+modqa agent apply-patch "D:\Mods\MyMod_ru.xml" --patch "patch.json" --profile oblivion --recheck
+```
+
+- **Коды выхода `check`:** `0` — блокирующих ошибок нет; `2` — найдены блокирующие ошибки; `1` — ошибка запуска, XML, пути или анализатора.
+- **Словарь Hunspell:** можно передать флагом `--hunspell-dict "ПУТЬ\к\ru_RU.aff"` или через переменную `QA_HUNSPELL_DICT`.
 
 ### Portable-сборка (`dist\modqa\`)
 
@@ -102,7 +131,7 @@ $env:QA_AI_ENABLED = "1"
 $env:QA_AI_PROVIDER = "openai-compatible"
 $env:QA_AI_MODEL = "local-model"
 $env:QA_AI_BASE_URL = "http://127.0.0.1:1234/v1"
-modqa ai review "D:\Mods\MyMod.ru.xml" --record-id "INFO:0001:dialogue:NAM1:0" --profile oblivion
+modqa ai review "D:\Mods\MyMod_ru.xml" --record-id "INFO:0001:dialogue:NAM1:0" --profile oblivion
 ```
 
 Для внешнего HTTPS-сервера дополнительно нужны `QA_AI_ALLOW_EXTERNAL=1` и API-ключ в переменной `QA_AI_API_KEY` (или заданной через `QA_AI_API_KEY_ENV`).
