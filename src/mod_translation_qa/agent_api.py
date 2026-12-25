@@ -237,6 +237,43 @@ def summary_payload(result: QaRunResult, *, limit: int = 50, offset: int = 0) ->
     }
 
 
+def default_agent_cache_dir() -> Path:
+    return Path(tempfile.gettempdir()) / "modqa_agent_runs"
+
+
+def save_run_snapshot(result: QaRunResult, cache_dir: str | Path | None = None) -> Path:
+    """Persist a QaRunResult snapshot by run_id so agent summary/issue don't re-run analyzers (Q06)."""
+    root = Path(cache_dir) if cache_dir is not None else default_agent_cache_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / f"{result.run_id}.json"
+    tmp = target.with_suffix(".json.tmp")
+    tmp.write_text(result.model_dump_json(), encoding="utf-8")
+    os.replace(tmp, target)
+    return target
+
+
+def load_run_snapshot(run_id: str, cache_dir: str | Path | None = None) -> QaRunResult:
+    """Load a previously saved QaRunResult snapshot by run_id without re-running analyzers (Q06)."""
+    if not run_id or any(ch in run_id for ch in ("/", "\\", "..")):
+        raise AgentPatchError(f"invalid run_id: {run_id!r}")
+    root = Path(cache_dir) if cache_dir is not None else default_agent_cache_dir()
+    target = root / f"{run_id}.json"
+    if not target.is_file():
+        raise AgentPatchError(f"saved run snapshot not found for run_id {run_id!r}")
+    return QaRunResult.model_validate_json(target.read_text(encoding="utf-8"))
+
+
+def snapshot_is_stale(result: QaRunResult, file_path: str | Path | None = None) -> bool:
+    """Return True if the target XML bytes changed since the saved snapshot was recorded."""
+    target = Path(file_path) if file_path is not None else Path(result.file_path)
+    if not target.is_file():
+        return True
+    try:
+        return sha256_bytes(target.read_bytes()) != result.file_sha256
+    except OSError:
+        return True
+
+
 def _clip(value: Any, max_chars: int, *, depth: int = 0) -> Any:
     if isinstance(value, str):
         if len(value) <= max_chars:

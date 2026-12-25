@@ -17,6 +17,9 @@ from mod_translation_qa.agent_api import (
     agent_issue_id,
     apply_agent_patch,
     issue_payload,
+    load_run_snapshot,
+    save_run_snapshot,
+    snapshot_is_stale,
     summary_payload,
 )
 from mod_translation_qa.autofix.rollback import rollback_run
@@ -387,23 +390,34 @@ def agent_summary(
     profile: str = typer.Option("morrowind", "--profile", "-p"),
     analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
     limit: int = typer.Option(50, "--limit", min=1, max=500),
+    offset: int = typer.Option(0, "--offset", min=0, help="Issue page offset (Q07)"),
+    run_id: Optional[str] = typer.Option(None, "--run-id", help="Read a previously saved run without re-running analyzers (Q06)"),
+    cache_dir: Optional[Path] = typer.Option(None, "--cache-dir", help="Directory for saved agent run snapshots"),
     language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
     quiet: bool = typer.Option(True, "--quiet/--progress"),
 ) -> None:
     """Return a compact JSON summary with stable IDs for selected issues."""
     try:
-        result = QAEngine(
-            profile,
-            _config(language_tool=language_tool),
-        ).check_project(
-            file,
-            analyzers=_selected(analyzers),
-            progress=not quiet,
-        )
-    except (QaError, ValueError) as exc:
+        if run_id:
+            result = load_run_snapshot(run_id, cache_dir=cache_dir)
+        else:
+            result = QAEngine(
+                profile,
+                _config(language_tool=language_tool),
+            ).check_project(
+                file,
+                analyzers=_selected(analyzers),
+                progress=not quiet,
+            )
+            save_run_snapshot(result, cache_dir=cache_dir)
+    except (QaError, AgentPatchError, ValueError) as exc:
         _agent_error(str(exc))
         return
-    typer.echo(json.dumps(summary_payload(result, limit=limit), ensure_ascii=False, indent=2))
+    payload = summary_payload(result, limit=limit, offset=offset)
+    if run_id and file.is_file() and snapshot_is_stale(result, file):
+        payload["historical"] = True
+        payload["stale_warning"] = "Target XML changed since this saved run; re-run `agent summary` without --run-id before patching."
+    typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 @agent_app.command("issue")
@@ -413,14 +427,19 @@ def agent_issue(
     with_context: bool = typer.Option(False, "--with-context", help="Include record and neighbor context"),
     profile: str = typer.Option("morrowind", "--profile", "-p"),
     analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
+    run_id: Optional[str] = typer.Option(None, "--run-id", help="Read issue from a saved run without re-running analyzers (Q06)"),
+    cache_dir: Optional[Path] = typer.Option(None, "--cache-dir", help="Directory for saved agent run snapshots"),
     max_context_chars: int = typer.Option(8_000, "--max-context-chars", min=128, max=100_000),
     language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
 ) -> None:
     """Return one issue and, on request, bounded record context and a patch template."""
     try:
         engine = QAEngine(profile, _config(language_tool=language_tool))
-        result = engine.check_file(file, analyzers=_selected(analyzers), progress=False)
-    except (QaError, ValueError) as exc:
+        if run_id:
+            result = load_run_snapshot(run_id, cache_dir=cache_dir)
+        else:
+            result = engine.check_file(file, analyzers=_selected(analyzers), progress=False)
+    except (QaError, AgentPatchError, ValueError) as exc:
         _agent_error(str(exc))
         return
     issue = next(
@@ -441,19 +460,17 @@ def agent_issue(
         except (QaError, KeyError, ValueError) as exc:
             _agent_error(str(exc))
             return
-    typer.echo(
-        json.dumps(
-            issue_payload(
-                issue,
-                file_sha256=result.file_sha256,
-                file_path=file,
-                record_context=context,
-                max_context_chars=max_context_chars,
-            ),
-            ensure_ascii=False,
-            indent=2,
-        )
+    out = issue_payload(
+        issue,
+        file_sha256=result.file_sha256,
+        file_path=file,
+        record_context=context,
+        max_context_chars=max_context_chars,
     )
+    if run_id and snapshot_is_stale(result, file):
+        out["historical"] = True
+        out["stale_warning"] = "Target XML changed since this saved run; patching from a historical run is disallowed."
+    typer.echo(json.dumps(out, ensure_ascii=False, indent=2))
 
 
 @agent_app.command("apply-patch")
