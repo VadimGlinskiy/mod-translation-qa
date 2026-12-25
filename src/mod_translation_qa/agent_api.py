@@ -127,7 +127,65 @@ def compact_issue(issue: Issue, file_sha256: str) -> dict[str, Any]:
     }
 
 
-def summary_payload(result: QaRunResult, *, limit: int = 50) -> dict[str, Any]:
+_SEVERITY_RANK = {
+    Severity.CRITICAL: 4,
+    Severity.ERROR: 3,
+    Severity.WARNING: 2,
+    Severity.INFO: 1,
+}
+
+
+def group_issues_by_defect(issues: list[Issue], file_hashes: dict[str, str], default_sha: str) -> list[dict[str, Any]]:
+    """Group multiple signals targeting the same defect span while keeping independent defects separate (X08)."""
+    groups: list[dict[str, Any]] = []
+    for issue in issues:
+        f_sha = file_hashes.get(_path_key(issue.file_path or ""), default_sha)
+        span = (
+            (issue.fragment_start, issue.fragment_end)
+            if issue.fragment_start is not None and issue.fragment_end is not None
+            else None
+        )
+        matched = None
+        for grp in groups:
+            if grp["record_uid"] != issue.record_uid or grp["file_path"] != issue.file_path:
+                continue
+            g_span = grp["_span"]
+            if span is not None and g_span is not None:
+                if span[0] < g_span[1] and g_span[0] < span[1]:
+                    matched = grp
+                    break
+            elif span is None and g_span is None and issue.original_fragment and issue.original_fragment == grp["_frag"]:
+                matched = grp
+                break
+        sig = compact_issue(issue, f_sha)
+        if matched is None:
+            groups.append({
+                "defect_id": sig["id"],
+                "file_path": issue.file_path,
+                "record_id": issue.record_id,
+                "record_uid": issue.record_uid,
+                "record_ordinal": issue.record_ordinal,
+                "severity": issue.severity.value,
+                "rules": [issue.rule_id],
+                "signals": [sig],
+                "_span": span,
+                "_frag": issue.original_fragment,
+            })
+        else:
+            matched["signals"].append(sig)
+            if issue.rule_id not in matched["rules"]:
+                matched["rules"].append(issue.rule_id)
+            if _SEVERITY_RANK.get(issue.severity, 0) > _SEVERITY_RANK.get(Severity(matched["severity"]), 0):
+                matched["severity"] = issue.severity.value
+            if span is not None and matched["_span"] is not None:
+                matched["_span"] = (min(matched["_span"][0], span[0]), max(matched["_span"][1], span[1]))
+    for grp in groups:
+        grp.pop("_span", None)
+        grp.pop("_frag", None)
+    return groups
+
+
+def summary_payload(result: QaRunResult, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
     file_hashes: dict[str, str] = {}
     for file_path in result.files or [result.file_path]:
         path = Path(file_path)
@@ -135,13 +193,17 @@ def summary_payload(result: QaRunResult, *, limit: int = 50) -> dict[str, Any]:
             file_hashes[_path_key(path)] = sha256_bytes(path.read_bytes())
         except OSError:
             continue
+    start = max(0, offset)
+    page_slice = result.issues[start : start + limit]
     issues = [
         compact_issue(
             issue,
             file_hashes.get(_path_key(issue.file_path or result.file_path), result.file_sha256),
         )
-        for issue in result.issues[:limit]
+        for issue in page_slice
     ]
+    defect_groups = group_issues_by_defect(result.issues, file_hashes, result.file_sha256)
+    next_offset = start + len(issues) if (start + len(issues)) < len(result.issues) else None
     return {
         "schema_version": "1.0",
         "kind": "qa_agent_summary",
@@ -167,8 +229,11 @@ def summary_payload(result: QaRunResult, *, limit: int = 50) -> dict[str, Any]:
             "conflicts": len(result.context_conflicts),
         },
         "issue_count": len(result.issues),
+        "unique_defect_count": len(defect_groups),
+        "page": {"offset": start, "limit": limit, "returned": len(issues), "next_offset": next_offset},
         "issues": issues,
-        "issues_omitted": max(0, len(result.issues) - len(issues)),
+        "defect_groups": defect_groups[start : start + limit],
+        "issues_omitted": max(0, len(result.issues) - (start + len(issues))),
     }
 
 

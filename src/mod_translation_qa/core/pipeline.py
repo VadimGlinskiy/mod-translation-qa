@@ -408,6 +408,20 @@ class Pipeline:
                             cache_connection.close()
 
         assert first_document is not None
+        # X08: Deterministic ordering across repeated runs on the same snapshot
+        issues.sort(
+            key=lambda i: (
+                i.file_path,
+                i.record_ordinal,
+                i.record_id,
+                -1 if i.fragment_start is None else i.fragment_start,
+                -1 if i.fragment_end is None else i.fragment_end,
+                i.analyzer,
+                i.rule_id,
+                i.original_fragment,
+                i.message,
+            )
+        )
         status_map = self._analyzer_status(stats, services)
         limitations: list[str] = []
         if interrupted:
