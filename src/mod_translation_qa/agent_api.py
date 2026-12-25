@@ -152,6 +152,7 @@ def summary_payload(result: QaRunResult, *, limit: int = 50) -> dict[str, Any]:
         "status": result.status.value,
         "score": result.score,
         "counts": result.summary.model_dump(mode="json"),
+        "coverage": result.coverage,
         "analyzers": {
             "status": result.analyzer_status,
             "skipped": result.skipped_analyzers,

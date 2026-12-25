@@ -238,6 +238,7 @@ class QaRunResult(BaseModel):
     context_warnings: list[str] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
     options: dict[str, Any] = Field(default_factory=dict)
+    coverage: dict[str, Any] = Field(default_factory=dict)
 
 
 class RunHistoryEntry(BaseModel):

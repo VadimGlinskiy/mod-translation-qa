@@ -7,6 +7,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from mod_translation_qa._version import __version__
 from mod_translation_qa.analyzers.base import AnalyzerContext, RunStats
@@ -115,6 +116,11 @@ class Pipeline:
         cache_misses = 0
         interrupted = False
         first_document = None
+        file_coverage: list[dict[str, Any]] = []
+        analyzer_checked: dict[str, int] = {name: 0 for name in self.analyzers}
+        analyzer_skipped_rows: dict[str, int] = {name: 0 for name in self.analyzers}
+        analyzer_err_counts: dict[str, int] = {name: 0 for name in self.analyzers}
+        truncated_by_limit = False
         parallel_names = [name for name, analyzer in self.analyzers.items() if analyzer.thread_safe]
         executor = (
             ThreadPoolExecutor(
@@ -132,18 +138,43 @@ class Pipeline:
                 neighbors = RecordNeighbors()
                 neighbors.index(document.iter_records())
                 context.current_file_path = str(path)
+                f_seen = 0
+                f_checked = 0
+                f_trans_with = 0
+                f_trans_without = 0
+                f_excluded = 0
+                f_unknown = 0
+                f_limit_hit = False
                 for record in document.iter_records():
                     stats.records_seen += 1
+                    f_seen += 1
                     record.kind = self.profile.classify(record)
+                    presence = classify_translation_presence(record)
+                    orig_has_text = bool(record.original.strip())
+                    if record.kind.value in ("header", "script"):
+                        f_excluded += 1
+                    elif record.kind.value == "unknown":
+                        f_unknown += 1
+                    elif presence == "present":
+                        f_trans_with += 1
+                    elif orig_has_text:
+                        f_trans_without += 1
+                    else:
+                        f_excluded += 1
+
                     # Respect explicit status / record_id scope before pre-filter completeness checks (X01).
                     if self.record_filter.statuses is not None and record.status not in self.record_filter.statuses:
+                        for aname in self.analyzers:
+                            analyzer_skipped_rows[aname] += 1
                         continue
                     if self.record_filter.record_ids is not None and record.record_id not in self.record_filter.record_ids:
+                        for aname in self.analyzers:
+                            analyzer_skipped_rows[aname] += 1
                         continue
-                    presence = classify_translation_presence(record)
                     if not self.record_filter.accepts(record):
                         tech = self.analyzers.get("technical")
                         if isinstance(tech, TechnicalAnalyzer):
+                            analyzer_checked["technical"] += 1
                             try:
                                 for issue in tech.check_completeness(record, context):
                                     if dictionaries.is_excepted(
@@ -167,11 +198,16 @@ class Pipeline:
                                     issues.append(issue)
                             except Exception as exc:  # noqa: BLE001
                                 stats.analyzer_status["technical"] = "error"
+                                analyzer_err_counts["technical"] += 1
                                 stats.analyzer_errors.append(
                                     f"technical at {path.name}:{record.record_id}: {type(exc).__name__}: {exc}"
                                 )
+                        for aname in self.analyzers:
+                            if aname != "technical":
+                                analyzer_skipped_rows[aname] += 1
                         continue
                     stats.records_checked += 1
+                    f_checked += 1
                     cached_issues = None
                     cache_key: dict = {}
                     if cache_repository is not None and cache_project_id is not None and _CACHEABLE_ANALYZERS.intersection(self.analyzers):
@@ -235,7 +271,12 @@ class Pipeline:
                         }
                     for name, analyzer in self.analyzers.items():
                         if name not in active_names:
+                            if presence != "present" and name != "technical":
+                                analyzer_skipped_rows[name] += 1
+                            else:
+                                analyzer_checked[name] += 1
                             continue
+                        analyzer_checked[name] += 1
                         try:
                             produced = futures[name].result() if name in futures else analyzer.analyze(record, context)
                             if produced is None:
@@ -264,6 +305,7 @@ class Pipeline:
                                 issues.append(issue)
                         except Exception as exc:  # noqa: BLE001 - one analyzer must not stop the run
                             stats.analyzer_status[name] = "error"
+                            analyzer_err_counts[name] += 1
                             cacheable_error = cacheable_error or name in _CACHEABLE_ANALYZERS
                             stats.analyzer_errors.append(
                                 f"{name} at {path.name}:{record.record_id}: {type(exc).__name__}: {exc}"
@@ -281,7 +323,34 @@ class Pipeline:
                             file=sys.stderr,
                         )
                     if self.record_filter.limit and stats.records_checked >= self.record_filter.limit:
+                        f_limit_hit = True
+                        truncated_by_limit = True
                         break
+                zero_reason = None
+                if f_seen == 0:
+                    zero_reason = "no_eet_records" if document.root_tag else "empty_file"
+                elif f_checked == 0:
+                    if self.record_filter.statuses is not None:
+                        zero_reason = "filtered_by_status"
+                    elif self.record_filter.record_ids is not None:
+                        zero_reason = "filtered_by_record_id"
+                    elif self.record_filter.only_translated:
+                        zero_reason = "no_translated_records"
+                    else:
+                        zero_reason = "zero_records_checked"
+                file_coverage.append({
+                    "file_path": str(path),
+                    "sha256": document.raw_sha256,
+                    "root_tag": document.root_tag,
+                    "records_seen": f_seen,
+                    "records_checked": f_checked,
+                    "translatable_with_text": f_trans_with,
+                    "translatable_without_text": f_trans_without,
+                    "excluded_by_rule": f_excluded,
+                    "unknown_purpose": f_unknown,
+                    "truncated_by_limit": f_limit_hit,
+                    "zero_coverage_reason": zero_reason,
+                })
                 if self.record_filter.limit and stats.records_checked >= self.record_filter.limit:
                     break
         except KeyboardInterrupt:
@@ -317,8 +386,59 @@ class Pipeline:
 
         assert first_document is not None
         status_map = self._analyzer_status(stats, services)
+        limitations: list[str] = []
+        if interrupted:
+            limitations.append("interrupted")
+        if stats.records_seen == 0:
+            limitations.append("no_eet_records")
+        elif stats.records_checked == 0:
+            limitations.append("zero_records_checked")
+        if truncated_by_limit:
+            limitations.append(f"truncated_by_limit:{self.record_filter.limit}")
+        if self.record_filter.statuses is not None:
+            limitations.append("filtered_by_status")
+        if self.record_filter.record_ids is not None:
+            limitations.append("filtered_by_record_id")
+        for aname, astatus in status_map.items():
+            if astatus not in ("ok", "fallback_no_hunspell"):
+                limitations.append(f"analyzer_{astatus}:{aname}")
+
+        execution_state = "interrupted" if interrupted else ("error" if stats.records_seen == 0 else "completed")
+        if stats.records_seen == 0 or (stats.records_checked == 0 and not issues):
+            scope_state = "empty"
+        elif limitations:
+            scope_state = "partial"
+        else:
+            scope_state = "full"
+        complete_check = execution_state == "completed" and scope_state == "full"
+
+        analyzer_coverage = {
+            name: {
+                "status": status_map.get(name, "ok"),
+                "records_checked": analyzer_checked.get(name, 0),
+                "skipped_records": analyzer_skipped_rows.get(name, 0),
+                "error_count": analyzer_err_counts.get(name, 0),
+            }
+            for name in self.analyzers
+        }
+        coverage_report: dict[str, Any] = {
+            "execution": execution_state,
+            "scope": scope_state,
+            "complete_check": complete_check,
+            "limitations": limitations,
+            "files": file_coverage,
+            "analyzers": analyzer_coverage,
+        }
+
         summary = summarize(issues, records_checked=stats.records_checked)
-        status = qa_status(issues, analyzer_errors=stats.analyzer_errors, interrupted=interrupted)
+        status = qa_status(
+            issues,
+            analyzer_errors=stats.analyzer_errors,
+            interrupted=interrupted,
+            records_seen=stats.records_seen,
+            records_checked=stats.records_checked,
+            complete_check=complete_check,
+        )
         finished_at = datetime.now(timezone.utc)
         info = first_document.info(record_count=stats.records_seen)
         return QaRunResult(
@@ -353,6 +473,7 @@ class Pipeline:
                 "interrupted": interrupted,
                 "chunk_patterns": list(self.config.chunk_patterns),
             },
+            coverage=coverage_report,
         )
 
     def _analyzer_status(self, stats: RunStats, services: Services) -> dict[str, str]:

@@ -34,8 +34,18 @@ def score_issues(issues: list[Issue]) -> float:
     return max(0.0, 100.0 - penalty)
 
 
-def qa_status(issues: list[Issue], *, analyzer_errors: list[str], interrupted: bool = False) -> QaStatus:
+def qa_status(
+    issues: list[Issue],
+    *,
+    analyzer_errors: list[str],
+    interrupted: bool = False,
+    records_seen: int | None = None,
+    records_checked: int | None = None,
+    complete_check: bool = True,
+) -> QaStatus:
     if interrupted:
+        return QaStatus.ERROR
+    if records_seen is not None and records_seen == 0:
         return QaStatus.ERROR
     severities = Counter(i.severity for i in issues)
     if severities[Severity.CRITICAL]:
@@ -48,4 +58,6 @@ def qa_status(issues: list[Issue], *, analyzer_errors: list[str], interrupted: b
         return QaStatus.PASSED_WITH_WARNINGS
     if analyzer_errors and not issues:
         return QaStatus.ERROR
+    if not complete_check or (records_checked is not None and records_checked == 0 and not issues):
+        return QaStatus.PASSED_WITH_WARNINGS
     return QaStatus.PASSED
