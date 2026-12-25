@@ -13,39 +13,125 @@ from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.parsers.eet_writer import EetWriter, TextEdit
 
 
-def load_work_translations(work_dir: str | Path) -> dict[int, str]:
-    """Read the translator's pending out/*.json files without touching its database."""
-    work = Path(work_dir)
-    out_dir = work / "out"
+def _loads_strict_json(raw: str, label: str) -> object:
+    def _no_dups(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        obj: dict[str, object] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise IntegrationError(f"Duplicate JSON key {key!r} in {label}")
+            obj[key] = value
+        return obj
+
+    return json.loads(raw, object_pairs_hook=_no_dups)
+
+
+def _canonical_index(raw_key: object, label: str) -> int:
+    if not isinstance(raw_key, str) or not raw_key.isdecimal() or raw_key != str(int(raw_key)):
+        raise IntegrationError(
+            f"Translator output entries must use canonical non-negative numeric indices in {label}; got {raw_key!r}"
+        )
+    return int(raw_key)
+
+
+def _verify_output_registry(work: Path, manifest: dict) -> dict | None:
+    """Verify output_registry.json when referenced by manifest (Q02)."""
+    reg_rel = manifest.get("output_registry")
+    reg_sha = str(manifest.get("output_registry_sha256") or "").casefold().removeprefix("sha256:")
+    if not reg_rel and not reg_sha:
+        return None
+    reg_path = (work / str(reg_rel or "output_registry.json")).resolve()
+    if not reg_path.is_file():
+        raise IntegrationError(f"Manifest references missing output registry: {reg_path}")
+    if reg_sha and _file_sha256(reg_path).casefold() != reg_sha:
+        raise IntegrationError(f"Output registry SHA-256 mismatch: {reg_path}")
+    try:
+        registry = _loads_strict_json(reg_path.read_text(encoding="utf-8"), str(reg_path))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise IntegrationError(f"Invalid output registry {reg_path}: {exc}") from exc
+    if not isinstance(registry, dict) or not isinstance(registry.get("outputs"), dict):
+        raise IntegrationError(f"Output registry missing 'outputs' mapping: {reg_path}")
+    backup = work / "orig_backup.xml"
+    reg_src_sha = str(registry.get("source_xml_sha256") or "").casefold().removeprefix("sha256:")
+    if reg_src_sha and backup.is_file() and _file_sha256(backup).casefold() != reg_src_sha:
+        raise IntegrationError(f"Output registry source_xml_sha256 does not match orig_backup.xml: {reg_path}")
+    return registry
+
+
+def load_work_translations(work_dir: str | Path, *, registry: dict | None = None) -> dict[int, str]:
+    """Read the translator's pending out/*.json files strictly without touching its database (Q02/Q03)."""
+    work = Path(work_dir).resolve()
+    out_dir = (work / "out").resolve()
     if not out_dir.is_dir():
         raise IntegrationError(f"Not a translator work dir (missing out/): {work}")
+
+    allowed_outputs: dict[str, set[int]] | None = None
+    if registry is not None:
+        allowed_outputs = {}
+        for rel, spec in registry.get("outputs", {}).items():
+            target = (work / Path(rel)).resolve()
+            if out_dir not in target.parents:
+                raise IntegrationError(f"Registry output path escapes out/: {rel}")
+            expected = spec.get("expected_indices", []) if isinstance(spec, dict) else []
+            allowed_outputs[target.name.casefold()] = {int(i) for i in expected}
+
     merged: dict[int, str] = {}
+    origin_file: dict[int, Path] = {}
     for path in sorted(out_dir.glob("*.json")):
+        if allowed_outputs is not None and path.name.casefold() not in allowed_outputs:
+            raise IntegrationError(f"Unregistered translator output file in out/: {path.name}")
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = _loads_strict_json(path.read_text(encoding="utf-8"), str(path))
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise IntegrationError(f"Invalid translator output {path}: {exc}") from exc
         if not isinstance(data, dict):
             raise IntegrationError(f"Translator output must be an index-to-text JSON object: {path}")
+        allowed_indices = allowed_outputs.get(path.name.casefold()) if allowed_outputs is not None else None
         for key, value in data.items():
-            if not isinstance(key, str) or not key.isdecimal() or not isinstance(value, str):
+            idx = _canonical_index(key, str(path))
+            if not isinstance(value, str):
+                raise IntegrationError(f"Translator output value must be a string in {path} for index {idx}")
+            if allowed_indices is not None and idx not in allowed_indices:
+                raise IntegrationError(f"Foreign index {idx} in {path.name} not declared in output_registry.json")
+            is_legacy_override = registry is None and path.name.casefold() in {"qa_fixes.json", "status_fixes.json"}
+            if idx in merged and merged[idx] != value and not is_legacy_override:
                 raise IntegrationError(
-                    f"Translator output entries must map numeric indices to text in {path}; got {key!r}"
+                    f"Conflicting translations for index {idx} in {origin_file[idx].name} and {path.name}"
                 )
-            merged[int(key)] = value
+            merged[idx] = value
+            origin_file[idx] = path
+
     dups = work / "dups.json"
     if dups.exists():
         try:
-            duplicate_map = json.loads(dups.read_text(encoding="utf-8"))
+            duplicate_map = _loads_strict_json(dups.read_text(encoding="utf-8"), str(dups))
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise IntegrationError(f"Invalid duplicate map {dups}: {exc}") from exc
         if not isinstance(duplicate_map, dict):
             raise IntegrationError(f"Duplicate map must be a JSON object: {dups}")
+        dup_int_map: dict[int, int] = {}
         for duplicate, primary in duplicate_map.items():
-            if not str(duplicate).isdecimal() or not str(primary).isdecimal():
-                raise IntegrationError(f"Duplicate map indices must be numeric in {dups}")
-            if int(primary) in merged:
-                merged[int(duplicate)] = merged[int(primary)]
+            d_idx = _canonical_index(str(duplicate), str(dups))
+            p_idx = _canonical_index(str(primary), str(dups))
+            dup_int_map[d_idx] = p_idx
+
+        def _resolve_root(node: int) -> int:
+            seen: set[int] = set()
+            cur = node
+            while cur in dup_int_map:
+                if cur in seen:
+                    raise IntegrationError(f"Cycle detected in dups.json at index {cur}")
+                seen.add(cur)
+                cur = dup_int_map[cur]
+            return cur
+
+        for d_idx in dup_int_map:
+            root = _resolve_root(d_idx)
+            if root in merged:
+                if d_idx in merged and merged[d_idx] != merged[root]:
+                    raise IntegrationError(
+                        f"Conflict in dups.json: index {d_idx} has direct translation differing from primary {root}"
+                    )
+                merged[d_idx] = merged[root]
     return merged
 
 
@@ -58,11 +144,17 @@ def _file_sha256(path: Path) -> str:
 
 
 def _outputs_sha256(work_dir: Path) -> str:
+    """Match oblivion-mod-translator outputs_sha256 contract: sorted out/*.json then optional dups.json (Q04)."""
     digest = hashlib.sha256()
     for path in sorted((work_dir / "out").glob("*.json")):
         digest.update(path.name.encode("utf-8"))
         digest.update(b"\0")
         digest.update(path.read_bytes())
+        digest.update(b"\0")
+    dups = work_dir / "dups.json"
+    if dups.is_file():
+        digest.update(b"dups.json\0")
+        digest.update(dups.read_bytes())
         digest.update(b"\0")
     return digest.hexdigest()
 
@@ -146,6 +238,16 @@ class EetTranslatorIntegration(BaseIntegration):
                 raise IntegrationError(f"Translator manifest must be a JSON object: {manifest_path}")
             manifest = payload
 
+        # Q01: Prefer verified modern output_xml copy when both copy hash and inputs hash match.
+        raw_out_xml = manifest.get("output_xml")
+        out_xml_hash = str(manifest.get("output_xml_sha256") or "").casefold().removeprefix("sha256:")
+        out_inputs_hash = str(manifest.get("output_inputs_sha256") or "").casefold().removeprefix("sha256:")
+        if isinstance(raw_out_xml, str) and raw_out_xml.strip() and out_xml_hash:
+            out_xml = Path(raw_out_xml) if Path(raw_out_xml).is_absolute() else (work / raw_out_xml).resolve()
+            if out_xml.is_file() and _file_sha256(out_xml).casefold() == out_xml_hash:
+                if not out_inputs_hash or _outputs_sha256(work).casefold() == out_inputs_hash:
+                    return out_xml, "verified_output_xml", out_xml
+
         final_xml = _manifest_path(work, manifest)
         applied_hash = str(manifest.get("applied_xml_sha256") or "").casefold().removeprefix("sha256:")
         if final_xml is not None and final_xml.is_file() and applied_hash:
@@ -161,16 +263,24 @@ class EetTranslatorIntegration(BaseIntegration):
         if source_hash and _file_sha256(backup).casefold() != source_hash:
             raise IntegrationError(f"orig_backup.xml does not match manifest source hash: {backup}")
 
+        registry = _verify_output_registry(work, manifest)
         effective = Path(destination)
-        self.overlay_pending(backup, work, effective)
+        self.overlay_pending(backup, work, effective, registry=registry)
         context_xml = final_xml if final_xml is not None and final_xml.is_file() else backup
         return effective, "pending_out_json", context_xml
 
-    def overlay_pending(self, source_xml: str | Path, work_dir: str | Path, destination: str | Path) -> Path:
+    def overlay_pending(
+        self,
+        source_xml: str | Path,
+        work_dir: str | Path,
+        destination: str | Path,
+        *,
+        registry: dict | None = None,
+    ) -> Path:
         """Copy the XML and overlay pending translations, so QA can check them before apply."""
         source = Path(source_xml)
         dest = Path(destination)
-        merged = load_work_translations(work_dir)
+        merged = load_work_translations(work_dir, registry=registry)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, dest)
         document = EetParser().open(dest)
