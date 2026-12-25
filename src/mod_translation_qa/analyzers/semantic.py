@@ -12,8 +12,44 @@ _EN_NEGATION = re.compile(
     r"\b(?:not|no|never|none|nobody|nothing|neither|nor|cannot)\b|n't\b",
     re.IGNORECASE,
 )
-_RU_NEGATION = re.compile(r"\b(?:не|ни|нет|никогда|ничего|никто|нигде)\b", re.IGNORECASE)
+_RU_NEGATION = re.compile(
+    r"\b(?:не|ни|нет|никогда|ничего|никто|нигде|без|нельзя|невозможно|запрещено|отсутствует|отказаться|отказался|отказалась|лишен|лишена|недостаточно)\b",
+    re.IGNORECASE,
+)
 _DIGITS = re.compile(r"\d+")
+_RU_NUMBER_WORDS: dict[str, str] = {
+    "ноль": "0", "нуль": "0",
+    "один": "1", "одна": "1", "одно": "1", "одного": "1", "одну": "1", "одним": "1",
+    "два": "2", "две": "2", "двух": "2", "двумя": "2",
+    "три": "3", "трех": "3", "трёх": "3",
+    "четыре": "4", "четырех": "4", "четырёх": "4",
+    "пять": "5", "пяти": "5",
+    "шесть": "6", "шести": "6",
+    "семь": "7", "семи": "7",
+    "восемь": "8", "восьми": "8",
+    "девять": "9", "девяти": "9",
+    "десять": "10", "десяти": "10",
+    "двадцать": "20", "тридцать": "30", "сорок": "40", "пятьдесят": "50",
+    "сто": "100", "тысяча": "1000", "тысячи": "1000", "тысяч": "1000",
+}
+_EN_AT_LEAST = re.compile(r"\b(?:at\s+least|no\s+less\s+than|not\s+less\s+than|minimum\s+of?)\b", re.IGNORECASE)
+_EN_AT_MOST = re.compile(r"\b(?:at\s+most|no\s+more\s+than|not\s+more\s+than|maximum\s+of?)\b", re.IGNORECASE)
+_RU_AT_LEAST = re.compile(r"\b(?:не\s+менее|не\s+меньше|минимум|по\s+крайней\s+мере|как\s+минимум)\b", re.IGNORECASE)
+_RU_AT_MOST = re.compile(r"\b(?:не\s+более|не\s+больше|максимум|как\s+максимум)\b", re.IGNORECASE)
+_EN_GIVE = re.compile(r"\b(?:give|hand\s+over|pay|deliver)\b", re.IGNORECASE)
+_EN_RECEIVE = re.compile(r"\b(?:receive|obtain|get|gain|collect)\b", re.IGNORECASE)
+_RU_GIVE = re.compile(r"\b(?:отдай|отдать|отдайте|передай|передать|заплати|заплатить)\b", re.IGNORECASE)
+_RU_RECEIVE = re.compile(r"\b(?:получи|получить|получите|забери|забрать)\b", re.IGNORECASE)
+
+
+def _extract_numbers(text: str, *, include_ru_words: bool = False) -> Counter[str]:
+    counts = Counter(_DIGITS.findall(text))
+    if include_ru_words:
+        for word in re.findall(r"[А-Яа-яЁё]+", text.casefold()):
+            mapped = _RU_NUMBER_WORDS.get(word)
+            if mapped is not None:
+                counts[mapped] += 1
+    return counts
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -34,7 +70,7 @@ class SemanticAnalyzer(BaseAnalyzer):
         orig_plain = mask_tags_and_placeholders(original, placeholder_patterns)
         trans_plain = mask_tags_and_placeholders(translation, placeholder_patterns)
 
-        missing_digits = Counter(_DIGITS.findall(orig_plain)) - Counter(_DIGITS.findall(trans_plain))
+        missing_digits = _extract_numbers(orig_plain) - _extract_numbers(trans_plain, include_ru_words=True)
         if missing_digits:
             yield make_issue(
                 record,
@@ -45,6 +81,66 @@ class SemanticAnalyzer(BaseAnalyzer):
                 message=f"В переводе нет чисел из оригинала: {dict(missing_digits)}",
                 original_fragment=" ".join(missing_digits.elements()),
                 confidence=0.6,
+                source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
+            )
+
+        # X07: Inequality / bound direction reversal ("at least 5" vs "не более 5")
+        if _EN_AT_LEAST.search(orig_plain) and _RU_AT_MOST.search(trans_plain) and not _RU_AT_LEAST.search(trans_plain):
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="condition_direction_mismatch",
+                severity=Severity.WARNING,
+                category=IssueCategory.SEMANTIC,
+                message="Сменилось направление условия: в оригинале нижняя граница (не менее), в переводе верхняя (не более)",
+                original_fragment=original[:160],
+                confidence=0.75,
+                source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
+            )
+        elif _EN_AT_MOST.search(orig_plain) and _RU_AT_LEAST.search(trans_plain) and not _RU_AT_MOST.search(trans_plain):
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="condition_direction_mismatch",
+                severity=Severity.WARNING,
+                category=IssueCategory.SEMANTIC,
+                message="Сменилось направление условия: в оригинале верхняя граница (не более), в переводе нижняя (не менее)",
+                original_fragment=original[:160],
+                confidence=0.75,
+                source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
+            )
+
+        # X07: Action transfer direction reversal ("give" vs "получить", "receive" vs "отдать")
+        en_give = bool(_EN_GIVE.search(orig_plain))
+        en_recv = bool(_EN_RECEIVE.search(orig_plain))
+        ru_give = bool(_RU_GIVE.search(trans_plain))
+        ru_recv = bool(_RU_RECEIVE.search(trans_plain))
+        if en_give and not en_recv and ru_recv and not ru_give:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="action_direction_mismatch",
+                severity=Severity.WARNING,
+                category=IssueCategory.SEMANTIC,
+                message="Возможное изменение направления действия: в оригинале 'отдать/передать', в переводе 'получить'",
+                original_fragment=original[:160],
+                confidence=0.65,
+                source="heuristic",
+                evidence=["ORIGINAL", "TRADUIT"],
+            )
+        elif en_recv and not en_give and ru_give and not ru_recv:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="action_direction_mismatch",
+                severity=Severity.WARNING,
+                category=IssueCategory.SEMANTIC,
+                message="Возможное изменение направления действия: в оригинале 'получить', в переводе 'отдать/передать'",
+                original_fragment=original[:160],
+                confidence=0.65,
                 source="heuristic",
                 evidence=["ORIGINAL", "TRADUIT"],
             )
