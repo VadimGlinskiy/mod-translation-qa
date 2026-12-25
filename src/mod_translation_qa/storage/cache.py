@@ -17,6 +17,7 @@ def _stable_hash(value: object) -> str:
 def glossary_hash(profile: Profile, project_context: ProjectContext | None) -> str:
     return _stable_hash(
         {
+            "rules": profile.rules.model_dump(mode="json"),
             "terminology": profile.terminology.model_dump(mode="json"),
             "proper_names": profile.proper_names.model_dump(mode="json"),
             "exceptions": profile.exceptions.model_dump(mode="json"),
@@ -61,6 +62,7 @@ def record_cache_hash(
             "original": record.original,
             "translation": record.translation,
             "status": record.status,
+            "comment": record.comment,
             "engine_version": engine_version,
             "profile_id": profile_id,
             "profile_version": profile_version,
