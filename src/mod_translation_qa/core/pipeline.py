@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -64,6 +65,7 @@ class Pipeline:
         record_filter: RecordFilter | None = None,
         progress: bool = True,
         project_context: ProjectContext | None = None,
+        context_resolver: Callable[[Path], ProjectContext | None] | None = None,
     ) -> None:
         self.profile = profile
         self.config = config or QaConfig()
@@ -71,6 +73,7 @@ class Pipeline:
         self.record_filter = record_filter or RecordFilter()
         self.progress = progress
         self.project_context = project_context
+        self.context_resolver = context_resolver
 
     def run(self, path: str | Path) -> QaRunResult:
         return self.run_many([path])
@@ -130,8 +133,28 @@ class Pipeline:
             if self.config.analyzer_workers > 1 and len(parallel_names) > 1
             else None
         )
+        collected_ctx_files: list = []
+        collected_ctx_conflicts: list = []
+        collected_ctx_warnings: list[str] = []
+        seen_ctx_keys: set[tuple[str, str]] = set()
         try:
             for path in resolved:
+                if self.context_resolver is not None:
+                    file_ctx = self.context_resolver(path)
+                    context.project_context = file_ctx
+                    dictionaries = DictionaryManager(self.profile, file_ctx)
+                    context.dictionaries = dictionaries
+                    morph = MorphEngine(dictionaries)
+                    context.morph = morph
+                    glossary_digest = glossary_hash(self.profile, file_ctx)
+                    if file_ctx is not None:
+                        for cf in file_ctx.files:
+                            k = (str(cf.path), cf.sha256)
+                            if k not in seen_ctx_keys:
+                                seen_ctx_keys.add(k)
+                                collected_ctx_files.append(cf)
+                        collected_ctx_conflicts.extend(file_ctx.conflicts)
+                        collected_ctx_warnings.extend(file_ctx.warnings)
                 document = parser.open(path)
                 if first_document is None:
                     first_document = document
@@ -460,9 +483,9 @@ class Pipeline:
             analyzer_errors=stats.analyzer_errors,
             cache_hits=cache_hits,
             cache_misses=cache_misses,
-            context_files=self.project_context.files if self.project_context else [],
-            context_conflicts=self.project_context.conflicts if self.project_context else [],
-            context_warnings=self.project_context.warnings if self.project_context else [],
+            context_files=collected_ctx_files if self.context_resolver is not None else (self.project_context.files if self.project_context else []),
+            context_conflicts=collected_ctx_conflicts if self.context_resolver is not None else (self.project_context.conflicts if self.project_context else []),
+            context_warnings=collected_ctx_warnings if self.context_resolver is not None else (self.project_context.warnings if self.project_context else []),
             files=[str(p) for p in resolved],
             options={
                 "analyzers": list(self.analyzers),

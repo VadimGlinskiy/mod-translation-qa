@@ -14,18 +14,37 @@ from mod_translation_qa.profiles.base import Profile
 from mod_translation_qa.profiles.loader import load_profile
 
 
-def _xml_files(translation: str | Path | list[str | Path]) -> list[Path]:
+_BACKUP_XML_NAMES = {"orig_backup.xml", "backup.xml"}
+
+
+def _is_backup_xml(path: Path) -> bool:
+    name = path.name.casefold()
+    return name in _BACKUP_XML_NAMES or name.endswith(".bak.xml") or ".backup." in name
+
+
+def _select_xml_targets(translation: str | Path | list[str | Path]) -> tuple[list[Path], list[dict[str, str]]]:
+    excluded: list[dict[str, str]] = []
     if isinstance(translation, (list, tuple)):
         files = [Path(p) for p in translation]
     else:
         target = Path(translation)
         if target.is_dir():
-            files = sorted(target.glob("*.xml"))
+            files = []
+            for p in sorted(target.glob("*.xml")):
+                if _is_backup_xml(p):
+                    excluded.append({"path": str(p.resolve()), "reason": "backup_file"})
+                else:
+                    files.append(p)
         else:
             files = [target]
     if not files:
         raise ValueError(f"No XML files found in {translation}")
-    return [p.resolve() for p in files]
+    return [p.resolve() for p in files], excluded
+
+
+def _xml_files(translation: str | Path | list[str | Path]) -> list[Path]:
+    files, _ = _select_xml_targets(translation)
+    return files
 
 
 class QAEngine:
@@ -62,13 +81,21 @@ class QAEngine:
                     limit=limit,
                     progress=progress,
                 )
-        files = _xml_files(translation)
+        files, excluded_files = _select_xml_targets(translation)
         if context is None:
             context_dirs = None
         else:
             context_dirs = context if isinstance(context, (list, tuple)) else [context]
-        project_context = ContextDiscovery().discover(files[0], context_dirs)
-        return Pipeline(
+
+        discovery = ContextDiscovery()
+        if len(files) == 1:
+            project_context = discovery.discover(files[0], context_dirs)
+            resolver = None
+        else:
+            project_context = None
+            resolver = lambda p: discovery.discover(p, context_dirs)
+
+        result = Pipeline(
             self.profile,
             self.config,
             analyzers=analyzers,
@@ -79,7 +106,14 @@ class QAEngine:
             ),
             progress=progress,
             project_context=project_context,
+            context_resolver=resolver,
         ).run_many(files)
+        result.coverage["target_selection"] = {
+            "profile": self.profile.meta.id,
+            "selected_files": [str(p) for p in files],
+            "excluded_files": excluded_files,
+        }
+        return result
 
     def _check_translator_work(
         self,
