@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
-from mod_translation_qa.core.models import sha256_bytes
+from mod_translation_qa.core.models import Issue, IssueCategory, QaRunResult, Severity, sha256_bytes
+from mod_translation_qa.core.scoring import qa_status, score_issues, summarize
 from mod_translation_qa.integrations.base import BaseIntegration, IntegrationError
 from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.parsers.eet_writer import EetWriter, TextEdit
@@ -100,6 +102,13 @@ def _manifest_path(work: Path, manifest: dict) -> Path | None:
     return path if path.is_absolute() else (work / path).resolve()
 
 
+@dataclass(frozen=True, slots=True)
+class AuditImportResult:
+    imported_count: int = 0
+    duplicate_count: int = 0
+    warning: str | None = None
+
+
 class EetTranslatorIntegration(BaseIntegration):
     """Shared, non-invasive adapter for EET translator work folders."""
 
@@ -110,6 +119,12 @@ class EetTranslatorIntegration(BaseIntegration):
 
     def available(self) -> bool:
         return self.repo is None or (self.repo / "eet_tool.py").is_file()
+
+    def import_audit_report(
+        self, work_dir: str | Path, effective_xml: str | Path, result: QaRunResult
+    ) -> AuditImportResult:
+        """Import translator-specific audit data when this adapter supports it."""
+        return AuditImportResult()
 
     def materialize_work_xml(
         self, work_dir: str | Path, destination: str | Path
@@ -208,6 +223,74 @@ class EetTranslatorIntegration(BaseIntegration):
 
 class OblivionTranslatorIntegration(EetTranslatorIntegration):
     name = "oblivion-mod-translator"
+
+    def import_audit_report(
+        self, work_dir: str | Path, effective_xml: str | Path, result: QaRunResult
+    ) -> AuditImportResult:
+        audit_report, audit_warning = load_audit_report(work_dir)
+        if audit_report is None:
+            return AuditImportResult(warning=audit_warning)
+
+        work = Path(work_dir).resolve()
+        records = {record.ordinal: record for record in EetParser().open(effective_xml).iter_records()}
+        existing_rules = {(issue.record_ordinal, issue.rule_id) for issue in result.issues}
+        equivalent_rules = {
+            "missing_translation": {"empty_translation"},
+            "forbidden_glyph": {"forbidden_glyph"},
+            "cp1251_encoding": {"charset_error"},
+            "space_before_punctuation": {"space_before_punctuation"},
+            "book_html_tags": {"tag_mismatch", "book_dropcap_mismatch"},
+        }
+        imported_count = 0
+        duplicate_count = 0
+        for item in audit_report["issues"]:
+            if not isinstance(item, dict):
+                audit_warning = "Skipped malformed entries in audit_report.json"
+                continue
+            try:
+                ordinal = int(item["record_index"])
+                rule_id = str(item["rule_id"])
+                severity = Severity(item["severity"])
+                if severity not in {Severity.ERROR, Severity.WARNING}:
+                    raise ValueError("unsupported severity")
+            except (KeyError, TypeError, ValueError):
+                audit_warning = "Skipped malformed entries in audit_report.json"
+                continue
+            aliases = equivalent_rules.get(rule_id, set())
+            if any((ordinal, alias) in existing_rules for alias in aliases):
+                duplicate_count += 1
+                continue
+            record = records.get(ordinal)
+            result.issues.append(
+                Issue(
+                    record_id=str(item.get("record_id") or (record.record_id if record else f"AUDIT:{ordinal}")),
+                    record_uid=record.record_uid if record else "",
+                    record_ordinal=ordinal,
+                    analyzer="translator_audit",
+                    rule_id=rule_id,
+                    severity=severity,
+                    category=(
+                        IssueCategory.STYLE
+                        if rule_id == "dialogue_vy"
+                        else IssueCategory.GRAMMAR
+                        if rule_id == "player_gender_suspect"
+                        else IssueCategory.TECHNICAL
+                    ),
+                    message=str(item.get("message", "")),
+                    original_text=str(item.get("original", "")),
+                    translated_text=str(item.get("translation", "")),
+                    source="audit_report.json",
+                    evidence=["audit_report.json"],
+                    file_path=str(work),
+                    context={"translator_rule_id": rule_id, "details": item.get("details", {})},
+                )
+            )
+            imported_count += 1
+
+        result.summary = summarize(result.issues, records_checked=result.summary.records_checked)
+        result.score = round(score_issues(result.issues), 2)
+        result.status = qa_status(result.issues, analyzer_errors=result.analyzer_errors)
+        return AuditImportResult(imported_count, duplicate_count, audit_warning)
 
 
 class MorrowindTranslatorIntegration(EetTranslatorIntegration):

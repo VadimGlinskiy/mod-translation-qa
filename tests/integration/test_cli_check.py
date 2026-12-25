@@ -366,6 +366,21 @@ def test_check_returns_two_for_blocking_issue(tmp_path) -> None:
     assert result.exit_code == 2
 
 
+def test_check_with_blocking_issue_does_not_write_xml_or_change_eet_status(tmp_path) -> None:
+    source = tmp_path / "blocking-read-only.xml"
+    _write_single_record(source, "Use %s now.", "Use it now.")
+    before = source.read_bytes()
+
+    result = CliRunner().invoke(
+        app,
+        ["check", str(source), "--analyzers", "technical", "--no-language-tool", "--quiet"],
+    )
+
+    assert result.exit_code == 2
+    assert "placeholder_mismatch" in result.output
+    assert source.read_bytes() == before
+
+
 def test_check_returns_one_for_xml_parse_error(tmp_path) -> None:
     source = tmp_path / "broken.xml"
     source.write_text("<DocumentElement><ESP>", encoding="utf-8")

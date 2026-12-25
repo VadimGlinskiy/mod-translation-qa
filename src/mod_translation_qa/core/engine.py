@@ -7,9 +7,8 @@ from mod_translation_qa.config import QaConfig
 from mod_translation_qa.context.discovery import ContextDiscovery
 from mod_translation_qa.context.models import ProjectContext
 from mod_translation_qa.context.records import RecordNeighbors, quest_of, speaker_of
-from mod_translation_qa.core.models import Issue, IssueCategory, QaRunResult, RecordFilter, Severity
+from mod_translation_qa.core.models import QaRunResult, RecordFilter
 from mod_translation_qa.core.pipeline import Pipeline
-from mod_translation_qa.core.scoring import qa_status, score_issues, summarize
 from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.profiles.base import Profile
 from mod_translation_qa.profiles.loader import load_profile
@@ -93,7 +92,6 @@ class QAEngine:
         progress: bool,
     ) -> QaRunResult:
         from mod_translation_qa.integrations.eet import (
-            load_audit_report,
             translator_integration_for_profile,
         )
         from mod_translation_qa.parsers.eet_parser import EetParser
@@ -117,71 +115,11 @@ class QAEngine:
                 progress=progress,
                 project_context=project_context,
             ).run(effective_xml)
-            if adapter.name == "oblivion-mod-translator":
-                audit_report, audit_warning = load_audit_report(work)
-            else:
-                audit_report, audit_warning = None, None
-            imported_count = 0
-            duplicate_count = 0
-            if audit_report is not None:
-                records = {record.ordinal: record for record in EetParser().open(effective_xml).iter_records()}
-                existing_rules = {(issue.record_ordinal, issue.rule_id) for issue in result.issues}
-                equivalent_rules = {
-                    "missing_translation": {"empty_translation"},
-                    "forbidden_glyph": {"forbidden_glyph"},
-                    "cp1251_encoding": {"charset_error"},
-                    "space_before_punctuation": {"space_before_punctuation"},
-                    "book_html_tags": {"tag_mismatch", "book_dropcap_mismatch"},
-                }
-                for item in audit_report["issues"]:
-                    if not isinstance(item, dict):
-                        audit_warning = "Skipped malformed entries in audit_report.json"
-                        continue
-                    try:
-                        ordinal = int(item["record_index"])
-                        rule_id = str(item["rule_id"])
-                        severity = Severity(item["severity"])
-                        if severity not in {Severity.ERROR, Severity.WARNING}:
-                            raise ValueError("unsupported severity")
-                    except (KeyError, TypeError, ValueError):
-                        audit_warning = "Skipped malformed entries in audit_report.json"
-                        continue
-                    aliases = equivalent_rules.get(rule_id, set())
-                    if any((ordinal, alias) in existing_rules for alias in aliases):
-                        duplicate_count += 1
-                        continue
-                    record = records.get(ordinal)
-                    issue = Issue(
-                        record_id=str(item.get("record_id") or (record.record_id if record else f"AUDIT:{ordinal}")),
-                        record_uid=record.record_uid if record else "",
-                        record_ordinal=ordinal,
-                        analyzer="translator_audit",
-                        rule_id=rule_id,
-                        severity=severity,
-                        category=(
-                            IssueCategory.STYLE
-                            if rule_id == "dialogue_vy"
-                            else IssueCategory.GRAMMAR
-                            if rule_id == "player_gender_suspect"
-                            else IssueCategory.TECHNICAL
-                        ),
-                        message=str(item.get("message", "")),
-                        original_text=str(item.get("original", "")),
-                        translated_text=str(item.get("translation", "")),
-                        source="audit_report.json",
-                        evidence=["audit_report.json"],
-                        file_path=str(work),
-                        context={"translator_rule_id": rule_id, "details": item.get("details", {})},
-                    )
-                    result.issues.append(issue)
-                    imported_count += 1
-                result.summary = summarize(result.issues, records_checked=result.summary.records_checked)
-                result.score = round(score_issues(result.issues), 2)
-                result.status = qa_status(result.issues, analyzer_errors=result.analyzer_errors)
-            if audit_warning:
-                result.context_warnings.append(audit_warning)
-            result.options["translator_audit_imported"] = imported_count
-            result.options["translator_audit_duplicates_skipped"] = duplicate_count
+            audit_import = adapter.import_audit_report(work, effective_xml, result)
+            if audit_import.warning:
+                result.context_warnings.append(audit_import.warning)
+            result.options["translator_audit_imported"] = audit_import.imported_count
+            result.options["translator_audit_duplicates_skipped"] = audit_import.duplicate_count
             result.file_path = str(work)
             result.files = [str(work)]
             result.document.path = str(context_xml)
