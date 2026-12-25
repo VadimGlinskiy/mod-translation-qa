@@ -14,7 +14,14 @@ from mod_translation_qa.core.models import (
     RecordKind,
     Severity,
 )
-from mod_translation_qa.parsers.format_tokens import html_tag_names, placeholder_tokens, tag_counter
+from mod_translation_qa.parsers.format_tokens import (
+    check_tag_nesting,
+    find_residual_markers,
+    html_tag_names,
+    placeholder_tokens,
+    positional_printf_tokens,
+    tag_counter,
+)
 from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -296,6 +303,32 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 original_fragment=" ".join(expected),
                 context={"missing": dict(missing), "extra": dict(extra)},
             )
+        else:
+            orig_pos = positional_printf_tokens(record.original)
+            trad_pos = positional_printf_tokens(text)
+            if len(orig_pos) > 1 and Counter(orig_pos) == Counter(trad_pos) and orig_pos != trad_pos:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="placeholder_order_mismatch",
+                    severity=Severity.ERROR,
+                    category=IssueCategory.TECHNICAL,
+                    message=f"Нарушен порядок позиционных форматных меток: ожидалось {orig_pos}, получено {trad_pos}",
+                    original_fragment=" ".join(orig_pos),
+                    context={"expected_order": orig_pos, "actual_order": trad_pos},
+                )
+        residual = find_residual_markers(record.original, text)
+        if residual:
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="residual_marker",
+                severity=Severity.ERROR,
+                category=IssueCategory.TECHNICAL,
+                message=f"В переводе остались невосстановленные маркеры: {', '.join(residual)}",
+                original_fragment=residual[0],
+                context={"markers": residual},
+            )
         if kind != RecordKind.SCRIPT:
             yield from _untranslated_issues(record, context)
 
@@ -327,6 +360,19 @@ class TechnicalAnalyzer(BaseAnalyzer):
                     message="Не совпадают HTML-теги или форматирование текста",
                     context=tag_context,
                 )
+            else:
+                orig_nesting = check_tag_nesting(record.original)
+                trad_nesting = check_tag_nesting(text)
+                if trad_nesting and not orig_nesting:
+                    yield make_issue(
+                        record,
+                        analyzer=self.name,
+                        rule_id="tag_nesting_error",
+                        severity=Severity.ERROR,
+                        category=IssueCategory.TECHNICAL,
+                        message=f"Нарушена вложенность HTML-тегов: {', '.join(trad_nesting)}",
+                        context={"nesting_errors": trad_nesting},
+                    )
         if kind == RecordKind.BOOK_TEXT:
             yield from _dropcap_issues(record, text, context)
 

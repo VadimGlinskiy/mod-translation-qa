@@ -27,9 +27,15 @@ def test_tokenizer_recognizes_format_and_game_placeholders(profile) -> None:
 
 
 def test_placeholder_order_can_change_without_mismatch(context, make_record) -> None:
-    record = make_record("Use %s with %d.", "Use %d with %s.")
+    # Named placeholders may reorder safely; positional printf (%s vs %d) swap is a P0 error (X05).
+    named = make_record("Hello %PCName of %PCRank.", "Привет, %PCRank %PCName.")
+    assert _placeholder_issues(named, context) == []
 
-    assert _placeholder_issues(record, context) == []
+    swapped = make_record("Use %s with %d.", "Use %d with %s.")
+    issues = _placeholder_issues(swapped, context)
+    assert len(issues) == 1
+    assert issues[0].rule_id == "placeholder_order_mismatch"
+    assert issues[0].severity == Severity.ERROR
 
 
 def test_placeholder_case_is_an_exact_value_mismatch(context, make_record) -> None:

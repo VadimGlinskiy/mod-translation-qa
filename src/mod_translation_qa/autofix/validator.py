@@ -6,7 +6,15 @@ from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
 
 from mod_translation_qa.core.models import AutofixLevel, EetRecord, FixProposal
-from mod_translation_qa.parsers.format_tokens import TAG_RE, normalized_tag, placeholder_tokens, tag_counter
+from mod_translation_qa.parsers.format_tokens import (
+    TAG_RE,
+    check_tag_nesting,
+    find_residual_markers,
+    normalized_tag,
+    placeholder_tokens,
+    positional_printf_tokens,
+    tag_counter,
+)
 from mod_translation_qa.parsers.text_normalizer import protected_ranges
 from mod_translation_qa.profiles.base import Profile
 
@@ -74,10 +82,16 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
         and before_placeholders != original_placeholders
         and after_placeholders == original_placeholders
     )
+    if find_residual_markers(record.original, proposal.after_text):
+        return False, "replacement contains residual transport markers"
     if before_placeholders != after_placeholders and not repairs_missing_placeholders:
         return False, "replacement changes placeholders"
     if original_placeholders and after_placeholders != original_placeholders:
         return False, "placeholders no longer match the original"
+    orig_pos = positional_printf_tokens(record.original)
+    after_pos = positional_printf_tokens(proposal.after_text)
+    if len(orig_pos) > 1 and Counter(orig_pos) == Counter(after_pos) and orig_pos != after_pos:
+        return False, "replacement swaps positional placeholder order"
 
     before_tags = [normalized_tag(tag) for tag in TAG_RE.findall(record.translation)]
     after_tags = [normalized_tag(tag) for tag in TAG_RE.findall(proposal.after_text)]
@@ -85,6 +99,8 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
         return False, "replacement changes formatting tags"
     if tag_counter(record.original) == tag_counter(record.translation) and after_tags != before_tags:
         return False, "formatting tags no longer match the original"
+    if check_tag_nesting(proposal.after_text) and not check_tag_nesting(record.original):
+        return False, "replacement breaks HTML tag nesting"
 
     before_forbidden = Counter(ch for ch in record.translation if ch in rules.forbidden_glyphs)
     after_forbidden = Counter(ch for ch in proposal.after_text if ch in rules.forbidden_glyphs)
