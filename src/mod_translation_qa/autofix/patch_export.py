@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from mod_translation_qa.core.exceptions import EetWriteError
+from mod_translation_qa.core.exceptions import EetWriteError, QaError
 from mod_translation_qa.core.models import FixProposal
+from mod_translation_qa.core.path_guard import find_translator_work_collision
 
 
 def _merge_record_proposals(proposals: list[FixProposal]) -> str:
@@ -30,8 +31,11 @@ def _merge_record_proposals(proposals: list[FixProposal]) -> str:
 
 
 def export_patch(proposals: list[FixProposal], output_path: str | Path) -> tuple[Path, int]:
-    """Merge proposed full translations into the translator's idx -> text JSON format."""
+    """Merge proposed full translations into an external idx -> text JSON patch file."""
     target = Path(output_path)
+    work_reason = find_translator_work_collision(target)
+    if work_reason:
+        raise EetWriteError(f"Protected translator path: {work_reason}")
     by_record: dict[int, list[FixProposal]] = {}
     for proposal in proposals:
         by_record.setdefault(proposal.record_ordinal, []).append(proposal)

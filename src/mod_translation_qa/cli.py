@@ -24,6 +24,7 @@ from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.engine import QAEngine
 from mod_translation_qa.core.exceptions import QaError
 from mod_translation_qa.core.models import QaStatus
+from mod_translation_qa.core.path_guard import guard_output_path
 from mod_translation_qa.dictionaries.manager import DictionaryManager
 from mod_translation_qa.profiles.loader import list_profiles, load_profile
 from mod_translation_qa.reports.console_report import render_console
@@ -112,6 +113,14 @@ def check(
     """Run QA on an EET/XML file."""
     if report not in {"console", "json", "html"}:
         raise typer.BadParameter("report must be console, json or html")
+    effective_output = output if output is not None else (Path("qa_report.html") if report == "html" else None)
+    effective_db = db if db is not None else (default_db_path(Path.cwd()) if save else None)
+    try:
+        guard_output_path(effective_output, [file], label="report --output")
+        guard_output_path(effective_db, [file], label="database --db")
+    except QaError as exc:
+        _fail(exc)
+        return
     config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
     config.chunk_patterns = chunk_pattern
     if save and config.db_path is None:
@@ -182,7 +191,7 @@ def fix(
     interactive: bool = typer.Option(False, "--interactive", "-i"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview only"),
     export_patch: Optional[Path] = typer.Option(
-        None, "--export-patch", help="Export translator-compatible fixes to out/qa_fixes.json"
+        None, "--export-patch", help="Export translator-compatible fixes outside translator work/out"
     ),
     yes: bool = typer.Option(False, "--yes", "-y"),
     db: Optional[Path] = typer.Option(None, "--db"),
@@ -203,6 +212,12 @@ def fix(
         return
     if mode != "safe" and not dry_run and not interactive and not yes:
         _fail(QaError("review/ai fixes need --interactive or --yes (or use --dry-run)"))
+        return
+    try:
+        guard_output_path(export_patch, [file], label="--export-patch")
+        guard_output_path(db, [file], label="database --db")
+    except QaError as exc:
+        _fail(exc)
         return
     config = _config(hunspell_dict=hunspell_dict, language_tool=language_tool, db=db)
     try:
