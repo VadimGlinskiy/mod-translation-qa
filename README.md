@@ -134,6 +134,7 @@ modqa ai review "D:\path\to\mod.xml" --record-id "INFO:0001:dialogue:NAME:-1" --
 
 ## Документация
 
+- [docs/CROSS_CUTTING_RULES.md](docs/CROSS_CUTTING_RULES.md) — сквозные гарантии, их тесты и оставшиеся границы оценки качества.
 - [docs/STAGE0_RESEARCH.md](docs/STAGE0_RESEARCH.md) — исследование и архитектурные решения.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — установка и разработка.
 - [docs/GAME_PROFILES.md](docs/GAME_PROFILES.md) — создание игрового профиля.
