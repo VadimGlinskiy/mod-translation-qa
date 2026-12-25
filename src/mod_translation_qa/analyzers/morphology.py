@@ -27,6 +27,7 @@ class MorphologyAnalyzer(BaseAnalyzer):
             check_prepositions_enabled=bool(self.option("check_prepositions", True)),
             check_numerals_enabled=bool(self.option("check_numerals", True)),
             placeholder_patterns=context.profile.rules.placeholder_patterns,
+            is_allowed_word=context.dictionaries.is_allowed_word,
         )
         for finding in findings:
             yield make_issue(

@@ -27,6 +27,12 @@ def _allowed(context: AnalyzerContext, token: str) -> bool:
             continue
         if context.dictionaries.is_allowed_word(cleaned):
             continue
+        if any(
+            context.dictionaries.is_allowed_word(info.normal_form)
+            for info in context.morph.parse(cleaned)
+            if info.normal_form
+        ):
+            continue
         hunspell = context.services.hunspell
         if hunspell.available and hunspell.lookup(cleaned):
             continue
@@ -34,6 +40,12 @@ def _allowed(context: AnalyzerContext, token: str) -> bool:
             continue
         return False
     return True
+
+
+def _introduces_forbidden_glyph(fragment: str, replacement: str, forbidden: set[str]) -> bool:
+    if not forbidden:
+        return False
+    return any(ch in forbidden and ch not in fragment for ch in replacement)
 
 
 class SpellingAnalyzer(BaseAnalyzer):
@@ -73,6 +85,17 @@ class SpellingAnalyzer(BaseAnalyzer):
                 if re.search(r"[A-Za-z]", fragment) and not re.search(r"[А-Яа-яЁё]", fragment):
                     continue
                 replacements = list(getattr(match, "replacements", []) or [])
+                forbidden = set(context.profile.rules.forbidden_glyphs)
+                if replacements and ("ё" in forbidden or "Ё" in forbidden) and all(
+                    r.replace("ё", "е").replace("Ё", "Е").casefold()
+                    == fragment.replace("ё", "е").replace("Ё", "Е").casefold()
+                    for r in replacements
+                ):
+                    continue
+                if replacements and forbidden and all(
+                    _introduces_forbidden_glyph(fragment, r, forbidden) for r in replacements
+                ):
+                    continue
                 flagged.add((start, end))
                 yield make_issue(
                     record,

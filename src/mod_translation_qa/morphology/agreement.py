@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from mod_translation_qa.core.models import Severity
@@ -84,15 +85,33 @@ def _sentences(text: str, placeholder_patterns: list[str] | None = None):
         yield tokens, start, end
 
 
+_ADVERBIAL_VOKRUG_NEXT = {
+    "одни", "одна", "один", "одно", "все", "всё", "никого", "ничего",
+    "сплошные", "сплошной", "сплошная", "сплошное", "только", "лишь",
+    "пусто", "тихо", "темно",
+}
+
+
+def _is_lore_word(word: str, morph: MorphEngine, is_allowed_word: Callable[[str], bool] | None) -> bool:
+    if is_allowed_word is None:
+        return False
+    if is_allowed_word(word):
+        return True
+    return any(is_allowed_word(info.normal_form) for info in morph.parse(word) if info.normal_form)
+
+
 def check_agreement(
     text: str,
     morph: MorphEngine,
     min_confidence: float = 0.6,
     placeholder_patterns: list[str] | None = None,
+    is_allowed_word: Callable[[str], bool] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
     for tokens, _start, _end in _sentences(text, placeholder_patterns):
         for left, right in zip(tokens, tokens[1:]):
+            if _is_lore_word(right.text, morph, is_allowed_word):
+                continue
             adj_infos = [i for i in morph.parse(left.text) if i.pos in {"ADJF", "PRTF"} and i.is_known]
             noun_infos = [i for i in morph.parse(right.text) if i.pos == "NOUN" and i.is_known]
             if not adj_infos or not noun_infos:
@@ -136,8 +155,11 @@ def check_prepositions(
     findings: list[MorphFinding] = []
     for tokens, _start, _end in _sentences(text, placeholder_patterns):
         for prep, nxt in zip(tokens, tokens[1:]):
-            required = _PREP_CASES.get(prep.text.casefold())
+            prep_cf = prep.text.casefold()
+            required = _PREP_CASES.get(prep_cf)
             if not required:
+                continue
+            if prep_cf == "вокруг" and nxt.text.casefold() in _ADVERBIAL_VOKRUG_NEXT:
                 continue
             infos = [
                 i
@@ -180,6 +202,7 @@ def check_numerals(
     morph: MorphEngine,
     min_confidence: float = 0.6,
     placeholder_patterns: list[str] | None = None,
+    is_allowed_word: Callable[[str], bool] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
     for tokens, _start, _end in _sentences(text, placeholder_patterns):
@@ -188,6 +211,8 @@ def check_numerals(
             if value is None and num.text.isdigit():
                 value = int(num.text)
             if value is None:
+                continue
+            if _is_lore_word(noun_token.text, morph, is_allowed_word):
                 continue
             noun_infos = [i for i in morph.parse(noun_token.text) if i.pos == "NOUN" and i.is_known]
             if not noun_infos:
@@ -229,12 +254,13 @@ def check_morphology(
     check_prepositions_enabled: bool = True,
     check_numerals_enabled: bool = True,
     placeholder_patterns: list[str] | None = None,
+    is_allowed_word: Callable[[str], bool] | None = None,
 ) -> list[MorphFinding]:
     findings: list[MorphFinding] = []
     if check_agreement_enabled:
-        findings.extend(check_agreement(text, morph, min_confidence, placeholder_patterns))
+        findings.extend(check_agreement(text, morph, min_confidence, placeholder_patterns, is_allowed_word))
     if check_prepositions_enabled:
         findings.extend(check_prepositions(text, morph, min_confidence, placeholder_patterns))
     if check_numerals_enabled:
-        findings.extend(check_numerals(text, morph, min_confidence, placeholder_patterns))
+        findings.extend(check_numerals(text, morph, min_confidence, placeholder_patterns, is_allowed_word))
     return findings

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import re
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.core.models import AutofixLevel, EetRecord, Issue, IssueCategory, RecordKind, Severity
@@ -53,8 +54,25 @@ class GrammarAnalyzer(BaseAnalyzer):
             known_fragment = fragment.strip(" \t\r\n.,!?;:()[]{}«»\"'“”")
             if context.dictionaries.is_allowed_word(known_fragment):
                 continue
-            seen.add(key)
             replacements = list(getattr(match, "replacements", []) or [])
+            forbidden = set(context.profile.rules.forbidden_glyphs)
+            if replacements and forbidden and all(
+                any(ch in forbidden and ch not in fragment for ch in r) for r in replacements
+            ):
+                continue
+            if rule_id.upper() in {"SKLONENIJE_NUM_NN", "ADJECTIVE_NOUN_AGREEMENT"}:
+                frag_words = [w for w in re.findall(r"[А-Яа-яЁёA-Za-z\-]+", known_fragment) if w]
+                if any(
+                    context.dictionaries.is_allowed_word(w)
+                    or any(
+                        context.dictionaries.is_allowed_word(info.normal_form)
+                        for info in context.morph.parse(w)
+                        if info.normal_form
+                    )
+                    for w in frag_words
+                ):
+                    continue
+            seen.add(key)
             is_grammar = category in _GRAMMAR_CATEGORIES
             yield make_issue(
                 record,
