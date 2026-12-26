@@ -84,3 +84,24 @@ uv run --locked python scripts/freeze_protocol_10_1.py `
   --seed stage10_v1 `
   --sample-size 300
 ```
+
+## 9. Разметка ошибок и контрольных записей (Этап 10.2)
+
+- **Историческое наблюдение (340 замечаний):** исходный прогон коммита `02aaf70` (5 на `ShroudOverStalrousManor` + 335 на `OrdenDesDrachen_fresh`) не имеет сохранённого построчного JSON-отчёта и невоспроизводим после доработок правил 10.4. Он зафиксирован отдельно в `qa_workspace/stage10_protocol/historical_340_observation.json` как историческое наблюдение; количество замечаний на текущей кодовой базе под 340 не подгоняется.
+- **Новый воспроизводимый набор (замороженные снимки):**
+  - `shroud` (`ShroudOverStalrousManor`, `technical`): 3 замечания (`3 корректный перевод`, `objective_structural_check`) + 300 контрольных записей (36 страт, 0 пропусков).
+  - `orden` (`OrdenDesDrachen_fresh`, `technical`): 136 замечаний (`57 ошибка подтверждена`, `75 корректный перевод`, `4 неясно`) + 300 контрольных записей (47 страт, найден 1 реальный пропуск `FN`: `BOOK|01004349|ODDBuch2920C|DESC|1`, `book_dropcap_mismatch`).
+  - `saturalia` (полный самостоятельный прогон): 86 замечаний (`76 корректный перевод`, `9 неясно`, `1 рекомендация`) + 300 контрольных записей (23 страты, 0 пропусков).
+  - `thundercat` (полный самостоятельный прогон): 3 замечания (`3 корректный перевод`) + 116 контрольных записей (100% всех записей без замечаний, 26 страт, 0 пропусков).
+- **Происхождение меток и второй проверяющий:**
+  - В каждой строке хранятся `snapshot_sha256`, `record_uid`, `record_ordinal`, `analyzer`, `rule_id`, `original`, `translation`, `label`, `rationale`, `source`, `reviewer_provenance`, `second_reviewer`, `disputed`.
+  - Объективные структурные проверки помечены `objective_structural_check`, черновые языковые/смысловые оценки ИИ — `ai_single_reviewer_draft` (не выдаются за эталон человека).
+  - Все спорные смысловые/смешанные случаи без второго человека-проверяющего (`disputed: true, second_reviewer: null`) оставлены со статусом `неясно`.
+- **Положительные примеры для Recall:** 26 размеченных положительных и контрастных граничных кейсов (включая проверенные ошибки `orden` и зафиксированный пропуск `ODDBuch2920C`) хранятся в `tests/regression/stage10_2_positive_fixtures.json` и проверяются тестом `tests/test_stage10_2_labeling.py`.
+
+```powershell
+uv run --locked python scripts/prepare_stage10_2.py --seed stage10_v1 --sample-size 300
+uv run --locked python scripts/apply_stage10_2_labels.py
+uv run --locked python scripts/label_stage10_2_unflagged.py
+uv run --locked python scripts/validate_stage10_2.py
+```

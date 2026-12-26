@@ -83,7 +83,18 @@ uv run --locked modqa agent issue "D:\Mods\MyMod_ru.xml" --profile oblivion --ru
 
 ### Portable-сборка (`dist\modqa\`)
 
-Скрипт `packaging/build_windows.ps1` собирает автономную папку `dist\modqa\` (`modqa.exe`, Python, урезанная Java 21, LanguageTool 6.8 и Hunspell) — на другом ПК не нужно ставить Python, `uv` или Java:
+Скрипт `packaging/build_windows.ps1` собирает автономную папку `dist\modqa\` — на другом ПК не нужно ставить Python, `uv` или Java:
+
+| Компонент | Путь в пакете | Версия / лицензия |
+|---|---|---|
+| `modqa.exe` + Python runtime | `modqa.exe`, `_internal\` | `mod-translation-qa 0.1.0` (GPL-3.0), CPython 3.12 (PSF) |
+| Eclipse Temurin JRE (урезанная) | `runtime\java\` | Java 21 (GPL-2.0 with Classpath Exception) |
+| LanguageTool | `runtime\languagetool\LanguageTool-6.8\` | 6.8 (LGPL-2.1+) |
+| Словарь Hunspell `ru_RU` | `data\dictionaries\ru_RU.{aff,dic}` | Поставляется пользователем (например, из `ESP-ESM Translator` / LibreOffice `ru_RU`, GPL/LGPL/MPL) |
+| Морфология `pymorphy3` + словари | `_internal\pymorphy3*` | `2.0.6` (MIT) / `pymorphy3-dicts-ru 2.4` (OpenCorpora, CC BY-SA 3.0) |
+| Прочие Python-зависимости | `_internal\` | `pydantic 2.14.4` (MIT), `language-tool-python 4.0.0` (GPL-3.0), `psutil` (BSD-3-Clause), `tqdm` (MIT/MPL) |
+
+- **Сеть и офлайн-работа:** при первом запуске из исходников `language-tool-python` может скачать архив LanguageTool 6.8. В готовой portable-папке `runtime\languagetool\LanguageTool-6.8\` уже включён — после кэширования или в portable-сборке все 11 анализаторов работают **полностью без внешней сети** (AI Reviewer выключен по умолчанию). При отсутствии Java или LanguageTool остальные проверки продолжают работу, а неполнота явно отражается в `coverage.analyzers`.
 
 ```powershell
 .\packaging\build_windows.ps1 `

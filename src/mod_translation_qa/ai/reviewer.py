@@ -67,16 +67,15 @@ class AiReviewer:
         review = AiReview.model_validate(data)
         if review.record_id != record.record_id:
             raise ValueError("AI reviewer response record_id does not match the reviewed record")
-        allowed_evidence = {"ORIGINAL", "TRADUIT", "COMMENTAIRE"}
-        allowed_evidence.update(
-            reference
-            for issue in issues
-            for reference in (issue.evidence + [f"{issue.analyzer}/{issue.rule_id}"])
-        )
-        if project_context:
-            allowed_evidence.update(item.file_name for item in project_context.files)
-            allowed_evidence.update(fact.origin for fact in project_context.plot_facts if fact.origin)
-            allowed_evidence.update(term.origin for term in project_context.glossary if term.origin)
+        prompt_payload = json.loads(user_prompt)
+        allowed_evidence = set(prompt_payload.get("allowed_evidence_labels") or [])
+        if not allowed_evidence:
+            allowed_evidence = {"ORIGINAL", "TRADUIT", "COMMENTAIRE"}
+            allowed_evidence.update(
+                reference
+                for issue in issues[:10]
+                for reference in (issue.evidence + [f"{issue.analyzer}/{issue.rule_id}"])
+            )
         for issue in review.issues:
             if issue.fragment and issue.fragment not in record.translation:
                 raise ValueError("AI reviewer fragment is not an exact part of the reviewed translation")

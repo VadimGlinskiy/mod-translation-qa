@@ -31,9 +31,52 @@ _DROPCAP_TAG_RE = re.compile(
     r'(?i:<IMG\b[^>]*?\bsrc=["\'][^"\']*fancy_font/[^"\']+["\'][^>]*>)(?=\s*[A-ZА-ЯЁ])'
 )
 _DROPCAP_RE = re.compile(
-    r'<IMG\b[^>]*\bsrc=["\'](?P<asset>[^"\']*fancy_font/[^"\']+)["\'][^>]*>(?P<initial>[А-ЯЁ])',
+    r'<IMG\b[^>]*\bsrc=["\'](?P<asset>[^"\']*fancy_font/[^"\']+)["\'][^>]*>\s*(?P<initial>[А-ЯЁ])',
     re.IGNORECASE,
 )
+
+_SCRIPT_PAIR_GRUPS = frozenset({"SCPT", "INFO", "QUST"})
+_SCRIPT_PAIR_FIELDS = frozenset({"SCDA", "SCTX"})
+
+
+def _split_field(field: str) -> tuple[str, str]:
+    if "." in field:
+        grup, champ = field.split(".", 1)
+        return grup.upper(), champ.upper()
+    return "", field.upper()
+
+
+def _is_unreliable_script_pair(record: EetRecord, field: str, missing: Counter[str], extra: Counter[str]) -> bool:
+    """Detect likely shifted/unpaired ORIGINAL/TRADUIT rows in SCDA/SCTX script fields."""
+    grup, champ = _split_field(field)
+    if champ not in _SCRIPT_PAIR_FIELDS or grup not in _SCRIPT_PAIR_GRUPS:
+        return False
+    orig = record.original.strip()
+    trad = record.translation.strip()
+    if not orig or not trad:
+        return True
+    orig_words = orig.split()
+    trad_words = trad.split()
+    # Very short source token paired with a much longer unrelated translated sentence (e.g., "Abort" vs "%.0f gold...")
+    if len(orig_words) <= 2 and len(trad_words) >= 5 and extra and not missing:
+        return True
+    if len(trad_words) <= 2 and len(orig_words) >= 5 and missing and not extra:
+        return True
+    return False
+
+
+def _is_case_only_script_id_diff(field: str, missing: Counter[str], extra: Counter[str]) -> bool:
+    """In Oblivion/BET script fields, bare identifiers like Gold001 and gold001 are case-insensitive."""
+    _grup, champ = _split_field(field)
+    if champ not in _SCRIPT_PAIR_FIELDS or not missing or not extra:
+        return False
+    # Never exempt printf/percent/brace format placeholders
+    for tok in list(missing) + list(extra):
+        if "%" in tok or "{" in tok or "}" in tok:
+            return False
+    low_missing = Counter({k.casefold(): v for k, v in missing.items()})
+    low_extra = Counter({k.casefold(): v for k, v in extra.items()})
+    return low_missing == low_extra
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -119,23 +162,31 @@ def _dropcap_issues(record: EetRecord, text: str, context: AnalyzerContext) -> I
         return
     for match in _DROPCAP_RE.finditer(text):
         initial = match.group("initial")
-        if not initial.isupper():
+        actual = match.group("asset").replace("\\", "/")
+        is_english_asset = "book/fancy_font/" in actual.casefold()
+        if not initial.isupper() and not is_english_asset:
             continue
         expected = assets.get(initial.upper())
-        actual = match.group("asset").replace("\\", "/")
-        if expected and actual.casefold() == expected.replace("\\", "/").casefold():
+        if not is_english_asset and expected and actual.casefold() == expected.replace("\\", "/").casefold():
             continue
         expected_text = expected or "буквица без изображения"
+        if is_english_asset and not initial.isupper():
+            msg = (
+                f"Оставлена английская буквица «{actual}» перед русским текстом "
+                f"(для русской буквы ожидался ресурс «Book_rus/fancy_font/r_*.dds»)"
+            )
+        else:
+            msg = (
+                f"Для буквицы «{initial}» ожидался ресурс «{expected_text}», "
+                f"найден «{actual}»"
+            )
         yield make_issue(
             record,
             analyzer="technical",
             rule_id="book_dropcap_mismatch",
             severity=Severity.WARNING,
             category=IssueCategory.TECHNICAL,
-            message=(
-                f"Для буквицы «{initial}» ожидался ресурс «{expected_text}», "
-                f"найден «{actual}»"
-            ),
+            message=msg,
             original_fragment=match.group(0),
             fragment_start=match.start(),
             fragment_end=match.end(),
@@ -373,19 +424,28 @@ class TechnicalAnalyzer(BaseAnalyzer):
         actual_counts = Counter(actual)
         missing = expected_counts - actual_counts
         extra = actual_counts - expected_counts
-        if missing or extra:
+        if (missing or extra) and not _is_case_only_script_id_diff(field, missing, extra):
+            unreliable_pair = _is_unreliable_script_pair(record, field, missing, extra)
+            severity = Severity.WARNING if unreliable_pair else Severity.ERROR
+            message = (
+                "Не совпадают форматные метки: "
+                f"потеряны {dict(missing) or '{}'}, лишние {dict(extra) or '{}'}"
+            )
+            if unreliable_pair:
+                message += " (ненадёжная пара ORIGINAL/TRADUIT — проверьте привязку строки)"
             yield make_issue(
                 record,
                 analyzer=self.name,
                 rule_id="placeholder_mismatch",
-                severity=Severity.ERROR,
+                severity=severity,
                 category=IssueCategory.TECHNICAL,
-                message=(
-                    "Не совпадают форматные метки: "
-                    f"потеряны {dict(missing) or '{}'}, лишние {dict(extra) or '{}'}"
-                ),
+                message=message,
                 original_fragment=" ".join(expected),
-                context={"missing": dict(missing), "extra": dict(extra)},
+                context={
+                    "missing": dict(missing),
+                    "extra": dict(extra),
+                    "pairing_reliable": not unreliable_pair,
+                },
             )
         else:
             orig_pos = positional_printf_tokens(record.original)

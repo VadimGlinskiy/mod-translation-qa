@@ -157,9 +157,9 @@ class SemanticAnalyzer(BaseAnalyzer):
                 record,
                 analyzer=self.name,
                 rule_id="negation_lost",
-                severity=Severity.WARNING,
+                severity=Severity.INFO,
                 category=IssueCategory.SEMANTIC,
-                message="В оригинале есть отрицание, в переводе оно не найдено",
+                message="Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
                 original_fragment=original[:160],
                 confidence=0.55,
                 source="heuristic",
@@ -172,7 +172,7 @@ class SemanticAnalyzer(BaseAnalyzer):
                 rule_id="negation_added",
                 severity=Severity.INFO,
                 category=IssueCategory.SEMANTIC,
-                message="В переводе есть отрицание, которого нет в оригинале",
+                message="Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
                 original_fragment=translation[:160],
                 confidence=0.45,
                 source="heuristic",
@@ -188,7 +188,11 @@ class SemanticAnalyzer(BaseAnalyzer):
                 rule_id="possible_omission",
                 severity=Severity.WARNING if trans_sentences == 0 else Severity.INFO,
                 category=IssueCategory.SEMANTIC,
-                message=f"В оригинале {orig_sentences} предложений, в переводе {trans_sentences}",
+                message=(
+                    f"Подсказка: в оригинале {orig_sentences} предложений, в переводе {trans_sentences}"
+                    if trans_sentences > 0
+                    else f"В оригинале {orig_sentences} предложений, в переводе 0"
+                ),
                 original_fragment=original[:160],
                 confidence=0.5,
                 source="heuristic",

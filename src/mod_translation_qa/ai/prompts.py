@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+from mod_translation_qa.ai.budget import collect_included_evidence
 from mod_translation_qa.context.models import ProjectContext
 from mod_translation_qa.context.records import speaker_of
 from mod_translation_qa.core.models import EetRecord, Issue
@@ -68,16 +69,12 @@ def build_review_request(
             if fact.subject.casefold() == speaker.casefold() or speaker.casefold() in fact.fact.casefold()
         ][:8]
 
-    evidence_labels = {"ORIGINAL", "TRADUIT", "COMMENTAIRE"}
-    evidence_labels.update(
-        reference
-        for issue in issues[:10]
-        for reference in (issue.evidence + [f"{issue.analyzer}/{issue.rule_id}"])
+    selected_issues = issues[:10]
+    evidence_labels = collect_included_evidence(
+        issues=selected_issues,
+        approved_terms=approved_terms,
+        facts=facts,
     )
-    if project_context:
-        evidence_labels.update(item.file_name for item in project_context.files)
-        evidence_labels.update(fact.origin for fact in project_context.plot_facts if fact.origin)
-        evidence_labels.update(term.origin for term in project_context.glossary if term.origin)
 
     payload = {
         "profile": {"id": profile.meta.id, "language": profile.meta.language},

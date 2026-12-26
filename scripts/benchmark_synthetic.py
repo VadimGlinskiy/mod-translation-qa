@@ -56,19 +56,47 @@ def _peak_memory() -> dict[str, int]:
     }
 
 
-def _write_corpus(path: Path, count: int) -> None:
+def _write_corpus(path: Path, count: int, *, unique: bool = False) -> None:
+    subjects_en = ("traveler", "guard", "merchant", "mage", "smith", "hunter", "scholar", "captain")
+    subjects_ru = ("путник", "страж", "торговец", "маг", "кузнец", "охотник", "ученый", "капитан")
+    places_en = ("Balmora", "Vivec", "Sadrith Mora", "Bravil", "Cheydinhal", "Skingrad", "Anvil", "Chorrol")
+    places_ru = ("Балмору", "Вивек", "Садрит Мору", "Бравил", "Чейдинхол", "Скинград", "Анвил", "Коррол")
     with path.open("w", encoding="utf-8", newline="\n") as output:
         output.write('<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n')
         for index in range(count):
             record_id = f"{index:08X}"
+            if unique:
+                s_i = index % len(subjects_en)
+                p_i = (index // len(subjects_en)) % len(places_en)
+                orig = f"Record {index}: the {subjects_en[s_i]} must reach {places_en[p_i]} in {index + 1} hours with %s."
+                trad = f"Запись {index}: {subjects_ru[s_i]} должен добраться в {places_ru[p_i]} за {index + 1} ч. с %s."
+            else:
+                orig = "Welcome %s."
+                trad = "Добро пожаловать %s."
             output.write(
                 f"<ESP><GRUP>INFO</GRUP><ID>{record_id}</ID>"
                 f"<EDID>Bench{record_id}</EDID><CHAMP>NAME</CHAMP>"
-                "<ORIGINAL>Welcome %s.</ORIGINAL>"
-                "<TRADUIT>Добро пожаловать %s.</TRADUIT>"
+                f"<ORIGINAL>{orig}</ORIGINAL>"
+                f"<TRADUIT>{trad}</TRADUIT>"
                 "<INDEX>-1</INDEX><STATUS>50</STATUS></ESP>\n"
             )
         output.write("</DocumentElement>\n")
+
+
+def _child_java_memory_bytes() -> int:
+    try:
+        import psutil
+        proc = psutil.Process(os.getpid())
+        total = 0
+        for child in proc.children(recursive=True):
+            try:
+                if "java" in child.name().casefold():
+                    total += int(child.memory_info().rss)
+            except psutil.Error:
+                pass
+        return total
+    except Exception:
+        return 0
 
 
 def _run_worker(
@@ -79,7 +107,7 @@ def _run_worker(
     hunspell_dict: Path | None,
 ) -> dict[str, object]:
     started = time.perf_counter()
-    result = QAEngine(
+    engine = QAEngine(
         "morrowind",
         QaConfig(
             language_tool=full,
@@ -87,7 +115,8 @@ def _run_worker(
             analyzer_workers=workers,
             progress_every=0,
         ),
-    ).check_file(
+    )
+    result = engine.check_file(
         path,
         analyzers=None if full else _ANALYZERS,
         only_translated=True,
@@ -95,6 +124,7 @@ def _run_worker(
         context=ProjectContext(),
     )
     elapsed = time.perf_counter() - started
+    java_rss = _child_java_memory_bytes()
     return {
         "records": result.summary.records_checked,
         "workers": workers,
@@ -105,6 +135,7 @@ def _run_worker(
         "end_to_end_seconds": round(elapsed, 3),
         "records_per_second": round(result.summary.records_checked / max(elapsed, 0.001), 1),
         "issues": len(result.issues),
+        "java_rss_bytes": java_rss,
         **_peak_memory(),
     }
 
@@ -115,6 +146,7 @@ def main() -> None:
     parser.add_argument("--file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--workers", type=int, nargs="+", default=[1, 4])
     parser.add_argument("--records", type=int, nargs="+", default=[25_000, 100_000, 125_000])
+    parser.add_argument("--unique", action="store_true", help="Generate unique strings per record (no cache warm-up).")
     parser.add_argument(
         "--full",
         action="store_true",
@@ -145,7 +177,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="modqa-benchmark-") as temp_dir:
         for count in args.records:
             source = Path(temp_dir) / f"generated-{count}.xml"
-            _write_corpus(source, count)
+            _write_corpus(source, count, unique=args.unique)
             for worker_count in args.workers:
                 worker_args = [
                     sys.executable,

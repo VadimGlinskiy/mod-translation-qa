@@ -1,0 +1,120 @@
+{
+  "schema_version": "10.5",
+  "description": "Эталонные пары (ошибка / корректный перевод) для 6 обязательных анализаторов версии 1.0 отдельно для профилей oblivion и morrowind.",
+  "profiles": {
+    "oblivion": {
+      "project_glossary_md": "| EN | RU |\n|---|---|\n| Cyrodiil | Сиродил |\n| Imperial City | Имперский город |\n",
+      "analyzers": {
+        "technical": {
+          "cases": [
+            {"id": "obl_tech_pos", "expected_hit": true, "grup": "INFO", "champ": "NAM1", "edid": "T1", "orig": "Hello, %PCName!", "trad": "Привет!"},
+            {"id": "obl_tech_neg", "expected_hit": false, "grup": "INFO", "champ": "NAM1", "edid": "T2", "orig": "Hello, %PCName!", "trad": "Привет, %PCName!"}
+          ]
+        },
+        "morphology": {
+          "cases": [
+            {"id": "obl_morph_pos", "expected_hit": true, "grup": "INFO", "champ": "NAM1", "edid": "M1", "orig": "An old key lies in the chest.", "trad": "Старая ключ лежит в сундуке."},
+            {"id": "obl_morph_neg", "expected_hit": false, "grup": "INFO", "champ": "NAM1", "edid": "M2", "orig": "An old key lies in the chest.", "trad": "Старый ключ лежит в сундуке."}
+          ]
+        },
+        "terminology": {
+          "cases": [
+            {"id": "obl_term_pos", "expected_hit": true, "grup": "INFO", "champ": "NAM1", "edid": "TR1", "orig": "Travel to Cyrodiil soon.", "trad": "Скоро отправляйся в Киродиил."},
+            {"id": "obl_term_neg", "expected_hit": false, "grup": "INFO", "champ": "NAM1", "edid": "TR2", "orig": "Travel to Cyrodiil soon.", "trad": "Скоро отправляйся в Сиродил."}
+          ]
+        },
+        "consistency": {
+          "group_cases": [
+            {
+              "id": "obl_cons_pos",
+              "expected_hit": true,
+              "records": [
+                {"grup": "INFO", "champ": "NAM1", "edid": "C1", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."},
+                {"grup": "INFO", "champ": "NAM1", "edid": "C2", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Старые ворота распахнуты перед всеми странниками."}
+              ]
+            },
+            {
+              "id": "obl_cons_neg",
+              "expected_hit": false,
+              "records": [
+                {"grup": "INFO", "champ": "NAM1", "edid": "C3", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."},
+                {"grup": "INFO", "champ": "NAM1", "edid": "C4", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."}
+              ]
+            }
+          ]
+        },
+        "spelling": {
+          "requires_external_tool": "hunspell_or_languagetool",
+          "cases": [
+            {"id": "obl_spell_pos", "expected_hit": true, "grup": "INFO", "champ": "NAM1", "edid": "S1", "orig": "The door is open.", "trad": "Дврь открыта."},
+            {"id": "obl_spell_neg", "expected_hit": false, "grup": "INFO", "champ": "NAM1", "edid": "S2", "orig": "The door is open.", "trad": "Дверь открыта."}
+          ]
+        },
+        "grammar": {
+          "requires_external_tool": "languagetool",
+          "cases": [
+            {"id": "obl_gram_pos", "expected_hit": true, "grup": "INFO", "champ": "NAM1", "edid": "G1", "orig": "Hi, how are you?", "trad": "Привет как дела?"},
+            {"id": "obl_gram_neg", "expected_hit": false, "grup": "INFO", "champ": "NAM1", "edid": "G2", "orig": "Hi, how are you?", "trad": "Привет, как дела?"}
+          ]
+        }
+      }
+    },
+    "morrowind": {
+      "project_glossary_md": null,
+      "analyzers": {
+        "technical": {
+          "cases": [
+            {"id": "mor_tech_pos", "expected_hit": true, "grup": "INFO", "champ": "NAME", "edid": "T1", "orig": "Hello, %PCName!", "trad": "Привет!"},
+            {"id": "mor_tech_neg", "expected_hit": false, "grup": "INFO", "champ": "NAME", "edid": "T2", "orig": "Hello, %PCName!", "trad": "Привет, %PCName!"}
+          ]
+        },
+        "morphology": {
+          "cases": [
+            {"id": "mor_morph_pos", "expected_hit": true, "grup": "INFO", "champ": "NAME", "edid": "M1", "orig": "An old key lies in the chest.", "trad": "Старая ключ лежит в сундуке."},
+            {"id": "mor_morph_neg", "expected_hit": false, "grup": "INFO", "champ": "NAME", "edid": "M2", "orig": "An old key lies in the chest.", "trad": "Старый ключ лежит в сундуке."}
+          ]
+        },
+        "terminology": {
+          "cases": [
+            {"id": "mor_term_pos", "expected_hit": true, "grup": "INFO", "champ": "NAME", "edid": "TR1", "orig": "Travel to Balmora soon.", "trad": "Скоро отправляйся в город."},
+            {"id": "mor_term_neg", "expected_hit": false, "grup": "INFO", "champ": "NAME", "edid": "TR2", "orig": "Travel to Balmora soon.", "trad": "Скоро отправляйся в Балмору."}
+          ]
+        },
+        "consistency": {
+          "group_cases": [
+            {
+              "id": "mor_cons_pos",
+              "expected_hit": true,
+              "records": [
+                {"grup": "INFO", "champ": "NAME", "edid": "C1", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."},
+                {"grup": "INFO", "champ": "NAME", "edid": "C2", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Старые ворота распахнуты перед всеми странниками."}
+              ]
+            },
+            {
+              "id": "mor_cons_neg",
+              "expected_hit": false,
+              "records": [
+                {"grup": "INFO", "champ": "NAME", "edid": "C3", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."},
+                {"grup": "INFO", "champ": "NAME", "edid": "C4", "orig": "The ancient gate is open and waiting for every traveler.", "trad": "Древние врата открыты для путников."}
+              ]
+            }
+          ]
+        },
+        "spelling": {
+          "requires_external_tool": "hunspell_or_languagetool",
+          "cases": [
+            {"id": "mor_spell_pos", "expected_hit": true, "grup": "INFO", "champ": "NAME", "edid": "S1", "orig": "The door is open.", "trad": "Дврь открыта."},
+            {"id": "mor_spell_neg", "expected_hit": false, "grup": "INFO", "champ": "NAME", "edid": "S2", "orig": "The door is open.", "trad": "Дверь открыта."}
+          ]
+        },
+        "grammar": {
+          "requires_external_tool": "languagetool",
+          "cases": [
+            {"id": "mor_gram_pos", "expected_hit": true, "grup": "INFO", "champ": "NAME", "edid": "G1", "orig": "Hi, how are you?", "trad": "Привет как дела?"},
+            {"id": "mor_gram_neg", "expected_hit": false, "grup": "INFO", "champ": "NAME", "edid": "G2", "orig": "Hi, how are you?", "trad": "Привет, как дела?"}
+          ]
+        }
+      }
+    }
+  }
+}
