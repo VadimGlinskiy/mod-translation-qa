@@ -593,8 +593,18 @@ def compute_corpus_matrix(
                 continue
             lbl = str(urow.get("label") or "").strip()
             prov = str(urow.get("reviewer_provenance") or "unreviewed").strip()
-            # Guard: unreviewed rows MUST NEVER be counted as TN (prevents declaring FPR=0 on unverified corpus)
-            if not lbl or prov == "unreviewed":
+            # QA02: Count ONLY independently verified examples within this rule's scope.
+            # 'не проверено', empty label, 'unreviewed', or AI drafts MUST NEVER inflate TN.
+            verified_provs = {"human_verified", "human_double_verified"}
+            if analyzer == "technical":
+                verified_provs.add("objective_structural_check")
+            scope = urow.get("verification_scope")
+            if isinstance(scope, list) and scope:
+                rule_token = f"{analyzer}:{rule_id}"
+                if rule_token not in scope and analyzer not in scope and "*" not in scope:
+                    unflagged_unreviewed_raw += 1
+                    continue
+            if not lbl or lbl == "не проверено" or prov not in verified_provs:
                 unflagged_unreviewed_raw += 1
                 continue
 

@@ -449,17 +449,22 @@ def agent_issue(
     if issue is None:
         _agent_error("issue ID is stale or does not belong to this XML; run `agent summary` again", status="not_found", exit_code=2)
         return
+    is_stale = bool(run_id and snapshot_is_stale(result, file))
     context = None
     if with_context:
-        try:
-            context = engine.get_record_context(
-                file,
-                issue.record_id,
-                record_ordinal=issue.record_ordinal,
-            )
-        except (QaError, KeyError, ValueError) as exc:
-            _agent_error(str(exc))
-            return
+        if is_stale:
+            # QA04: Never fetch live record text from a changed/different XML for a historical run snapshot!
+            context = None
+        else:
+            try:
+                context = engine.get_record_context(
+                    file,
+                    issue.record_id,
+                    record_ordinal=issue.record_ordinal,
+                )
+            except (QaError, KeyError, ValueError) as exc:
+                _agent_error(str(exc))
+                return
     out = issue_payload(
         issue,
         file_sha256=result.file_sha256,
@@ -467,9 +472,10 @@ def agent_issue(
         record_context=context,
         max_context_chars=max_context_chars,
     )
-    if run_id and snapshot_is_stale(result, file):
+    if is_stale:
         out["historical"] = True
-        out["stale_warning"] = "Target XML changed since this saved run; patching from a historical run is disallowed."
+        out["patch_template"] = None
+        out["stale_warning"] = "Target XML changed since this saved run; live context and patch template are disabled."
     typer.echo(json.dumps(out, ensure_ascii=False, indent=2))
 
 
@@ -499,10 +505,16 @@ def ai_review(
     file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="One EET/XML file"),
     record_id: str = typer.Option(..., "--record-id"),
     ordinal: Optional[int] = typer.Option(None, "--ordinal", min=0),
+    issue_id: list[str] = typer.Option([], "--issue-id", help="Explicit issue ID(s) to send to AI (QA05)"),
+    analyzer: list[str] = typer.Option([], "--analyzer", help="Filter issues by analyzer (QA05)"),
+    rule_id: list[str] = typer.Option([], "--rule-id", help="Filter issues by rule_id (QA05)"),
+    context_window: int = typer.Option(4096, "--context-window", min=512, help="Local token budget window (QA06)"),
     profile: str = typer.Option("morrowind", "--profile", "-p"),
     db: Optional[Path] = typer.Option(None, "--db", help="SQLite database used for the answer cache"),
 ) -> None:
     """Review one locally flagged record after showing the exact request and asking for consent."""
+    from mod_translation_qa.ai.budget import plan_token_window, select_issues_for_ai
+
     config = _config(language_tool=False, db=db)
     try:
         provider, local_endpoint = configured_provider(config)
@@ -514,15 +526,49 @@ def ai_review(
             max_file_bytes=config.max_file_bytes,
             max_field_chars=config.max_field_chars,
         )
+        # QA05: Explicit selection by issue_id / analyzer / rule_id; empty selection sends ZERO requests.
+        selected_issues = select_issues_for_ai(
+            candidate.issues,
+            issue_ids=set(issue_id) if issue_id else None,
+            analyzers=set(analyzer) if analyzer else None,
+            rule_ids=set(rule_id) if rule_id else None,
+        )
+        if not selected_issues:
+            typer.echo(json.dumps({"status": "skipped", "reason": "no_issues_selected", "requests_sent": 0}, ensure_ascii=False))
+            return
+
         reviewer = AiReviewer(provider)
         system_prompt, user_prompt = reviewer.request(
             candidate.record,
-            candidate.issues,
+            selected_issues,
             load_profile(profile),
             candidate.project_context,
             max_record_chars=config.ai_max_record_chars,
             max_prompt_chars=config.ai_max_prompt_chars,
         )
+        # QA06: Enforce token budget before asking consent or sending request.
+        plan = plan_token_window(
+            instructions=system_prompt,
+            schema_text="",
+            original=candidate.record.original,
+            translation=candidate.record.translation,
+            evidence_items=[user_prompt],
+            window_tokens=context_window,
+        )
+        if not plan.fits:
+            typer.echo(
+                json.dumps(
+                    {
+                        "status": "unchecked_fragment",
+                        "reason": plan.reason,
+                        "used_tokens": plan.used_tokens,
+                        "window_tokens": plan.window_tokens,
+                        "requests_sent": 0,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            raise typer.Exit(2)
     except Exception as exc:
         _agent_error(str(exc), status="unavailable", exit_code=2)
         return

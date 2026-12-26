@@ -5,6 +5,8 @@ from collections.abc import Iterable
 from threading import Lock
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
+from mod_translation_qa.context.facts import parse_plot_summary_lines, resolve_facts
+from mod_translation_qa.context.lore_rules import make_lore_discrepancy_issue
 from mod_translation_qa.context.models import GlossaryEntry, PlotFact
 from mod_translation_qa.context.records import speaker_of
 from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
@@ -249,6 +251,71 @@ class ContextPlotAnalyzer(BaseAnalyzer):
         expected_source = "COMMENTAIRE"
         if not expected_gender and "gender" in plot_attributes:
             expected_gender, expected_source = plot_attributes["gender"]
+
+        # QA07: Check explicitly structured gender facts from plot_summary files via facts.py + lore_rules.py
+        if not expected_gender and speaker and context.project_context:
+            from pathlib import Path
+
+            structured_facts = []
+            for cf in context.project_context.files:
+                if cf.kind != "plot_summary":
+                    continue
+                p = Path(cf.path)
+                if not p.is_file():
+                    continue
+                try:
+                    raw_summary = p.read_text(encoding="utf-8-sig", errors="replace")
+                except OSError:
+                    continue
+                sf, _notes = parse_plot_summary_lines(
+                    raw_summary,
+                    source_kind="mod_material",
+                    file_path=cf.file_name,
+                    sha256=cf.sha256,
+                    trust_level="confirmed",
+                )
+                structured_facts.extend(sf)
+            if structured_facts:
+                resolution = resolve_facts(structured_facts)
+                speaker_key = speaker.strip().casefold()
+                # Abstain silently when equally reliable sources conflict for this speaker
+                has_gender_conflict = any(
+                    c.key[0] == "gender" and c.key[1] == speaker_key and c.abstained
+                    for c in resolution.conflicts
+                )
+                if has_gender_conflict:
+                    return
+                matched = [
+                    f for f in resolution.resolved
+                    if f.category == "gender" and _same_name(f.subject, speaker)
+                ]
+                if len(matched) == 1:
+                    fact = matched[0]
+                    f_gender = _gender(fact.value)
+                    m_match = _MALE_SELF_RE.search(record.translation)
+                    f_match = _FEMALE_SELF_RE.search(record.translation)
+                    bad_frag = ""
+                    if f_gender == "femn" and m_match and not f_match:
+                        bad_frag = m_match.group(0)
+                    elif f_gender == "masc" and f_match and not m_match:
+                        bad_frag = f_match.group(0)
+                    if bad_frag:
+                        lore_issue = make_lore_discrepancy_issue(
+                            record,
+                            rule_id="gender_change",
+                            fact=fact,
+                            original_quote=record.original[:160],
+                            translated_quote=bad_frag,
+                            explanation=f"форма первого лица «{bad_frag}» не совпадает с полом «{fact.value}» персонажа {speaker}",
+                            severity=Severity.WARNING,
+                            confidence=0.8,
+                            resolution=resolution,
+                            ambiguous_candidates=1,
+                        )
+                        if lore_issue is not None:
+                            yield lore_issue
+                    return
+
         if not expected_gender and speaker:
             for entry in context.profile.proper_names.names:
                 if entry.gender and any(

@@ -177,33 +177,77 @@ class ContextDiscovery:
         roots: list[Path] = []
         if context_dirs:
             items = context_dirs if isinstance(context_dirs, (list, tuple)) else [context_dirs]
-            roots.extend(Path(x).resolve() for x in items)
+            for item in items:
+                try:
+                    roots.append(Path(item).resolve())
+                except OSError as exc:
+                    ctx.warnings.append(f"Cannot resolve explicit context dir {item}: {exc}")
         else:
-            roots.extend([target.parent, target.parent.parent, target.parent.parent.parent])
+            # QA09: Scan target directory first; only add parent directory if it has a verified manifest binding.
+            # Preserve read-only translator databases in parent/data/ (bdd.sqlite, tm.sqlite) without leaking parent glossaries.
+            roots.append(target.parent)
+            parent = target.parent.parent
+            try:
+                parent_manifest = parent / "manifest.json"
+                if parent != target.parent and parent_manifest.is_file():
+                    binding, _ = _manifest_binding(parent_manifest, target)
+                    if binding in {"manifest:path", "manifest:sha256"}:
+                        roots.append(parent)
+                elif parent != target.parent:
+                    parent_data = parent / "data"
+                    is_translator_root = (
+                        target.parent.name.casefold() == "work"
+                        and parent_data.is_dir()
+                        and ((parent_data / "bdd.sqlite").is_file() or (parent_data / "tm.sqlite").is_file())
+                    )
+                    if is_translator_root:
+                        roots.append(parent)
+            except OSError as exc:
+                ctx.warnings.append(f"Cannot inspect parent context dir {parent}: {exc}")
 
         seen: set[Path] = set()
         for root in roots:
-            if not root.is_dir():
-                continue
-            manifest = root / "manifest.json"
-            if manifest.is_file():
-                binding, warning = _manifest_binding(manifest, target)
-                if binding == "mismatch":
-                    ctx.warnings.append(f"Skipped context dir {root.name}: {warning}")
+            try:
+                if not root.is_dir():
                     continue
+            except OSError as exc:
+                ctx.warnings.append(f"Cannot access context dir {root}: {exc}")
+                continue
+            try:
+                manifest = root / "manifest.json"
+                if manifest.is_file():
+                    binding, warning = _manifest_binding(manifest, target)
+                    if binding == "mismatch":
+                        ctx.warnings.append(f"Skipped context dir {root.name}: {warning}")
+                        continue
+            except OSError as exc:
+                ctx.warnings.append(f"Cannot inspect manifest in {root}: {exc}")
             self._scan_dir(root, target, stem, ctx, seen, explicit=explicit_mode)
-            self._scan_dir(root / "data", target, stem, ctx, seen, explicit=explicit_mode)
-            for subdir in (root / "chunks", root / "out"):
-                if subdir.is_dir():
-                    self._scan_dir(subdir, target, stem, ctx, seen, explicit=explicit_mode)
+            try:
+                data_dir = root / "data"
+                if data_dir.is_dir():
+                    self._scan_dir(data_dir, target, stem, ctx, seen, explicit=explicit_mode)
+            except OSError as exc:
+                ctx.warnings.append(f"Cannot access context subdir {root / 'data'}: {exc}")
+            for sub_name in ("chunks", "out"):
+                subdir = root / sub_name
+                try:
+                    if subdir.is_dir():
+                        self._scan_dir(subdir, target, stem, ctx, seen, explicit=explicit_mode)
+                except OSError as exc:
+                    ctx.warnings.append(f"Cannot access context subdir {subdir}: {exc}")
             if not explicit_mode:
                 try:
                     siblings = list(root.iterdir())
-                except OSError:
+                except OSError as exc:
+                    ctx.warnings.append(f"Cannot list context dir {root}: {exc}")
                     siblings = []
                 for sibling in siblings:
-                    if sibling.is_dir() and _stem_tokens(sibling.name) & _stem_tokens(stem):
-                        self._scan_dir(sibling, target, stem, ctx, seen, explicit=False)
+                    try:
+                        if sibling.is_dir() and _stem_tokens(sibling.name) & _stem_tokens(stem):
+                            self._scan_dir(sibling, target, stem, ctx, seen, explicit=False)
+                    except OSError as exc:
+                        ctx.warnings.append(f"Skipped inaccessible sibling {sibling.name}: {exc}")
         self._resolve(ctx)
         return ctx
 
@@ -219,12 +263,18 @@ class ContextDiscovery:
     ) -> None:
         try:
             children = sorted(directory.iterdir())
-        except OSError:
+        except OSError as exc:
+            ctx.warnings.append(f"Cannot list context directory {directory}: {exc}")
             return
         for path in children:
-            if path in seen or not path.is_file():
+            # QA08: Isolate per-candidate OSError (e.g., WinError 1920 on Windows socket_* reparse points).
+            try:
+                if path in seen or not path.is_file():
+                    continue
+                resolved = path.resolve()
+            except OSError as exc:
+                ctx.warnings.append(f"Skipped inaccessible context entry {path}: {exc}")
                 continue
-            resolved = path.resolve()
             seen.add(resolved)
             if resolved == target:
                 continue
