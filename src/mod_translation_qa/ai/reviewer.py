@@ -34,6 +34,38 @@ class AiReviewer:
             max_prompt_chars=max_prompt_chars,
         )
 
+    def review_prepared(
+        self,
+        record: EetRecord,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> AiReview:
+        """Send an already-prepared (and previewed/budget-checked) request without rebuilding it (QA12)."""
+        raw = self.provider.complete(system_prompt, user_prompt).strip()
+        if raw.startswith("```"):
+            lines = raw.splitlines()
+            if lines and lines[0].strip().casefold() in {"```", "```json"}:
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            raw = "\n".join(lines).strip()
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"AI reviewer returned invalid JSON: {exc}") from exc
+        review = AiReview.model_validate(data)
+        if review.record_id != record.record_id:
+            raise ValueError("AI reviewer response record_id does not match the reviewed record")
+        prompt_payload = json.loads(user_prompt)
+        allowed_evidence = set(prompt_payload.get("allowed_evidence_labels") or [])
+        for issue in review.issues:
+            if issue.fragment and issue.fragment not in record.translation:
+                raise ValueError("AI reviewer fragment is not an exact part of the reviewed translation")
+            unknown = set(issue.evidence) - allowed_evidence
+            if unknown:
+                raise ValueError(f"AI reviewer cited unknown evidence labels: {sorted(unknown)}")
+        return review
+
     def review(
         self,
         record: EetRecord,
@@ -52,34 +84,4 @@ class AiReviewer:
             max_record_chars=max_record_chars,
             max_prompt_chars=max_prompt_chars,
         )
-        raw = self.provider.complete(system_prompt, user_prompt).strip()
-        if raw.startswith("```"):
-            lines = raw.splitlines()
-            if lines and lines[0].strip().casefold() in {"```", "```json"}:
-                lines = lines[1:]
-            if lines and lines[-1].strip() == "```":
-                lines = lines[:-1]
-            raw = "\n".join(lines).strip()
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"AI reviewer returned invalid JSON: {exc}") from exc
-        review = AiReview.model_validate(data)
-        if review.record_id != record.record_id:
-            raise ValueError("AI reviewer response record_id does not match the reviewed record")
-        prompt_payload = json.loads(user_prompt)
-        allowed_evidence = set(prompt_payload.get("allowed_evidence_labels") or [])
-        if not allowed_evidence:
-            allowed_evidence = {"ORIGINAL", "TRADUIT", "COMMENTAIRE"}
-            allowed_evidence.update(
-                reference
-                for issue in issues[:10]
-                for reference in (issue.evidence + [f"{issue.analyzer}/{issue.rule_id}"])
-            )
-        for issue in review.issues:
-            if issue.fragment and issue.fragment not in record.translation:
-                raise ValueError("AI reviewer fragment is not an exact part of the reviewed translation")
-            unknown = set(issue.evidence) - allowed_evidence
-            if unknown:
-                raise ValueError(f"AI reviewer cited unknown evidence labels: {sorted(unknown)}")
-        return review
+        return self.review_prepared(record, system_prompt, user_prompt)

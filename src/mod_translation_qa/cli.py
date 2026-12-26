@@ -479,6 +479,33 @@ def agent_issue(
     typer.echo(json.dumps(out, ensure_ascii=False, indent=2))
 
 
+@agent_app.command("compare")
+def agent_compare(
+    old_run: str = typer.Option(..., "--old-run", help="Previous saved run_id"),
+    new_run: str = typer.Option(..., "--new-run", help="Current saved run_id"),
+    cache_dir: Optional[Path] = typer.Option(None, "--cache-dir", help="Directory for saved agent run snapshots"),
+    output_json: bool = typer.Option(True, "--json/--no-json", help="Emit JSON report"),
+) -> None:
+    """Compare two saved QA run snapshots without re-running analyzers or LLM (QA17)."""
+    from mod_translation_qa.core.run_diff import compare_run_results
+
+    try:
+        prev = load_run_snapshot(old_run, cache_dir=cache_dir)
+        curr = load_run_snapshot(new_run, cache_dir=cache_dir)
+    except (QaError, AgentPatchError, ValueError) as exc:
+        _agent_error(f"Cannot load run snapshot: {exc}", status="not_found", exit_code=2)
+        return
+    report = compare_run_results(prev, curr)
+    if output_json:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        c = report["counts"]
+        typer.echo(
+            f"Compare {prev.run_id} -> {curr.run_id}: "
+            f"new={c['new']} remaining={c['remaining']} resolved={c['resolved']} unverified={c['unverified']}"
+        )
+
+
 @agent_app.command("apply-patch")
 def agent_apply_patch(
     file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="EET/XML file"),
@@ -547,11 +574,12 @@ def ai_review(
             max_prompt_chars=config.ai_max_prompt_chars,
         )
         # QA06: Enforce token budget before asking consent or sending request.
+        # QA13: Count the prepared system_prompt and user_prompt ONCE (no double-counting original/translation).
         plan = plan_token_window(
             instructions=system_prompt,
             schema_text="",
-            original=candidate.record.original,
-            translation=candidate.record.translation,
+            original="",
+            translation="",
             evidence_items=[user_prompt],
             window_tokens=context_window,
         )
@@ -569,6 +597,8 @@ def ai_review(
                 )
             )
             raise typer.Exit(2)
+    except typer.Exit:
+        raise
     except Exception as exc:
         _agent_error(str(exc), status="unavailable", exit_code=2)
         return
@@ -586,17 +616,22 @@ def ai_review(
         provider="openai-compatible",
         model=config.ai_model,
         base_url=config.ai_base_url,
+        selected_issue_ids=[
+            f"{i.record_uid or i.record_id}:{i.analyzer}:{i.rule_id}:{i.original_fragment}"
+            for i in selected_issues
+        ],
+        params={"context_window": context_window},
     )
     try:
         cache = AiReviewCacheRepository(connection, limit=config.ai_cache_limit)
         cached = cache.get(cache_key)
         candidate_summary = [
-            {"analyzer": issue.analyzer, "rule_id": issue.rule_id, "severity": issue.severity.value}
-            for issue in candidate.issues
+            {"id": issue.issue_id, "analyzer": issue.analyzer, "rule_id": issue.rule_id, "severity": issue.severity.value}
+            for issue in selected_issues
         ]
         evidence = [
             {"source": issue.source, "references": issue.evidence}
-            for issue in candidate.issues
+            for issue in selected_issues
         ]
         context_files = [
             {"name": item.file_name, "kind": item.kind, "sha256": item.sha256}
@@ -654,13 +689,11 @@ def ai_review(
                 )
             )
             return
-        review = reviewer.review(
+        # QA12: Send the EXACT previewed and budget-checked request without rebuilding it.
+        review = reviewer.review_prepared(
             candidate.record,
-            candidate.issues,
-            load_profile(profile),
-            candidate.project_context,
-            max_record_chars=config.ai_max_record_chars,
-            max_prompt_chars=config.ai_max_prompt_chars,
+            system_prompt,
+            user_prompt,
         )
         cache_warning = None
         try:

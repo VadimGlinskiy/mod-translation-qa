@@ -127,53 +127,8 @@ class DecisionStore:
         return None
 
 
-def _issue_key(issue: Issue) -> tuple[str, str, str, str]:
-    return (issue.record_uid, issue.analyzer, issue.rule_id, issue.original_fragment)
-
-
 def compare_qa_runs(previous: QaRunResult, current: QaRunResult) -> dict[str, Any]:
-    """Classify findings across two QA runs into new, remaining, resolved, and unverified (X10).
+    """Classify findings across two QA runs using the unified core/run_diff matcher (QA15-QA16)."""
+    from mod_translation_qa.core.run_diff import compare_run_results
 
-    A finding from `previous` missing in `current` is marked `unverified` (NOT `resolved`) when
-    its analyzer was disabled/unavailable/errored or the current run had partial scope/filters.
-    """
-    prev_map = {_issue_key(i): i for i in previous.issues}
-    curr_map = {_issue_key(i): i for i in current.issues}
-
-    curr_analyzers = current.analyzer_status
-    curr_truncated = bool(current.coverage.get("limitations")) and any(
-        lim.startswith(("truncated_by_limit", "filtered_by_status", "filtered_by_record_id", "interrupted"))
-        for lim in current.coverage.get("limitations", [])
-    )
-
-    new_issues: list[dict[str, Any]] = []
-    remaining_issues: list[dict[str, Any]] = []
-    resolved_issues: list[dict[str, Any]] = []
-    unverified_issues: list[dict[str, Any]] = []
-
-    for key, issue in curr_map.items():
-        item = {"record_uid": issue.record_uid, "analyzer": issue.analyzer, "rule_id": issue.rule_id, "fragment": issue.original_fragment}
-        if key in prev_map:
-            remaining_issues.append(item)
-        else:
-            new_issues.append(item)
-
-    for key, issue in prev_map.items():
-        if key in curr_map:
-            continue
-        item = {"record_uid": issue.record_uid, "analyzer": issue.analyzer, "rule_id": issue.rule_id, "fragment": issue.original_fragment}
-        an_status = curr_analyzers.get(issue.analyzer)
-        if an_status not in ("ok", "fallback_no_hunspell") or curr_truncated:
-            item["reason"] = "analyzer_not_run_or_unavailable" if an_status not in ("ok", "fallback_no_hunspell") else "current_run_filtered_or_partial"
-            unverified_issues.append(item)
-        else:
-            resolved_issues.append(item)
-
-    return {
-        "previous_run_id": previous.run_id,
-        "current_run_id": current.run_id,
-        "new": new_issues,
-        "remaining": remaining_issues,
-        "resolved": resolved_issues,
-        "unverified": unverified_issues,
-    }
+    return compare_run_results(previous, current)

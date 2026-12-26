@@ -47,7 +47,13 @@ Use the installed `modqa` CLI as the QA engine. Do not copy analyzer rules into 
    modqa agent apply-patch "D:\Mods\MyMod.ru.xml" --patch "patch.json" --profile oblivion --recheck
    ```
 
-7. After accepted edits, repeat the original check with the same profile and analyzers and report what changed, what remains, and any unverified analyzers.
+7. After accepted edits, repeat the original check with the same profile and analyzers and report what changed, what remains, and any unverified analyzers. You can compare two saved runs without re-running analyzers or an LLM:
+
+   ```powershell
+   modqa agent compare --old-run <OLD_RUN_ID> --new-run <NEW_RUN_ID> --json
+   ```
+
+   Use `--no-json` for a compact one-line summary of `new`, `remaining`, `resolved`, and `unverified` counts. Missing snapshots return a clear error without touching XML or history.
 
 ## Optional AI review & dictionaries
 

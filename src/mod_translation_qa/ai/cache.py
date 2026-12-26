@@ -8,10 +8,30 @@ from datetime import datetime, timezone
 from mod_translation_qa.ai.schemas import AiReview
 
 
-def review_cache_key(system_prompt: str, user_prompt: str, *, provider: str, model: str, base_url: str) -> str:
+def review_cache_key(
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    provider: str,
+    model: str,
+    base_url: str,
+    selected_issue_ids: list[str] | None = None,
+    params: dict | None = None,
+) -> str:
+    """Versioned cache key (ai-review-v2, QA14) bound to exact prepared messages, model, selection, and params."""
     payload = json.dumps(
-        ["ai-review-v1", provider, model, base_url.rstrip("/"), system_prompt, user_prompt],
+        [
+            "ai-review-v2",
+            provider,
+            model,
+            base_url.rstrip("/"),
+            sorted(selected_issue_ids or []),
+            params or {},
+            system_prompt,
+            user_prompt,
+        ],
         ensure_ascii=False,
+        sort_keys=True,
         separators=(",", ":"),
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()

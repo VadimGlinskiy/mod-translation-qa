@@ -72,7 +72,10 @@ uv run --locked modqa agent summary "D:\Mods\MyMod_ru.xml" --profile oblivion --
 ```powershell
 uv run --locked modqa agent summary "D:\Mods\MyMod_ru.xml" --profile oblivion --run-id "RUN_ID" --offset 50 --limit 50
 uv run --locked modqa agent issue "D:\Mods\MyMod_ru.xml" --profile oblivion --run-id "RUN_ID" --issue-id "ISSUE_ID" --with-context
+uv run --locked modqa agent compare --old-run "OLD_RUN_ID" --new-run "NEW_RUN_ID" --json
 ```
+
+Команда `agent compare` сравнивает два сохранённых прогона без повторного запуска анализаторов и без модели. Она различает `new`, `remaining`, `resolved` и `unverified` (например, если анализатор был отключён или прогон был частичным), а также повторные срабатывания внутри одной записи с учётом контекста и файла.
 
 После изменения XML получите новую сводку. Применение исправлений описано в [инструкции по патчам](docs/AGENT_API.md).
 
