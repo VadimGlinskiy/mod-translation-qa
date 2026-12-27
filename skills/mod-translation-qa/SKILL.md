@@ -45,13 +45,15 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
    - **Recommendation**: optional style/consistency improvement.
    - **False positive**: conflicts with source context or confirmed user decision.
 
-5. Only when edits are requested, build a JSON patch for the standalone XML (`schema_version`, `file_path`, `file_sha256`, `record_ordinal`, `record_id`, `translation_sha256`, exact `start`/`end`/`before`/`after` spans — see `docs/AGENT_API.md`). If text is truncated, re-fetch with `--max-context-chars` up to 100000; never compute spans from a preview.
+5. Build a JSON patch for the standalone XML when edits are requested or when you identify an unambiguous confirmed translation error during translation or review. Previously accepted text is still correctable when it contains an objective defect. Limit proactive edits to clear mistakes such as grammar, spelling, untranslated source text, or damaged meaning. Do not turn recommendations or stylistic preferences into edits. For probable or uncertain errors, verify the context before editing. Use the guarded patch fields (`schema_version`, `file_path`, `file_sha256`, `record_ordinal`, `record_id`, `translation_sha256`, exact `start`/`end`/`before`/`after` spans — see `docs/AGENT_API.md`). If text is truncated, re-fetch with `--max-context-chars` up to 100000; never compute spans from a preview.
 
 6. Apply through the guarded command and verify `"status": "applied"`:
 
    ```powershell
    modqa agent apply-patch "D:\Mods\MyMod.ru.xml" --patch "patch.json" --profile oblivion --recheck
    ```
+
+If the guarded parser rejects a legacy EET export because of preserved invalid numeric control references, do not remove or normalize them. For a confirmed error in the assembled copy only, an exact byte-preserving replacement is allowed after checking the file hash, unique exact phrase, and record context. Verify that no other bytes changed and rerun an EET-aware audit. Never use this fallback on the source XML or uncertain text.
 
 7. After accepted edits, repeat the original check with the same profile and analyzers and report what changed, what remains, and any unverified analyzers. You can compare two saved runs without re-running analyzers or an LLM:
 
