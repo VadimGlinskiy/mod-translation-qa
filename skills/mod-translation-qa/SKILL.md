@@ -5,7 +5,13 @@ description: Run and interpret offline QA for Russian game translations in EET/X
 
 # Mod Translation QA
 
-Use the installed `modqa` CLI as the QA engine. Do not copy analyzer rules into this Skill and do not edit an XML directly from a report.
+Use the `modqa` CLI as the QA engine. Do not copy analyzer rules into this Skill and do not edit an XML directly from a report.
+
+## Set up the engine
+
+The user can ask for a check without installing the Skill or the CLI first. Read this file from an existing `mod-translation-qa` checkout; if there is no checkout, obtain it from `https://github.com/VadimGlinskiy/mod-translation-qa` in an appropriate workspace location. Do not overwrite an existing directory.
+
+Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a checkout with `uv` available, run the commands below as `uv run --locked --project "<repo>" modqa ...`; `uv` prepares the project's Python environment as needed. If `uv` or the required Python is missing, set it up using an appropriate supported method when the environment permits. Check that the CLI runs before starting QA. If a necessary dependency or network access is unavailable and cannot be set up in the current environment, explain what is missing. Do not require the user to run the installation script or install this Skill just to complete a check.
 
 ## Workflow
 
