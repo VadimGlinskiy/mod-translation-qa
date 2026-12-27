@@ -29,6 +29,8 @@ def test_stage10_4_positive_and_negative_rule_precision_pairs(tmp_path: Path) ->
             ("INFO", "NAM1", "RealPlaceholderLost", "Hello %PCName!", "Привет!"),
             # 2) Valid localized Book_rus dropcap with different dimensions -> NO tag_mismatch or dropcap mismatch
             ("BOOK", "DESC", "DropcapOk", '<IMG src="Book/fancy_font/w_69x62.dds" width=69 height=62>What a tale.', '<IMG src="Book_rus/fancy_font/r_10.dds" width=65 height=70>Какая история.'),
+            # Localized drop caps can replace the source image before a lowercase continuation.
+            ("BOOK", "DESC", "DropcapLowercaseContinuation", '<IMG src="Book/fancy_font/e_78x61.dds" width=78 height=61>lder Council.', '<IMG src="Book_rus/fancy_font/r_17.dds" width=65 height=64>оветом старейшин.'),
             # Wrong dropcap asset for 'К' (r_01 is А, not К) -> book_dropcap_mismatch!
             ("BOOK", "DESC", "DropcapBad", '<IMG src="Book/fancy_font/w_69x62.dds" width=69 height=62>What a tale.', '<IMG src="Book_rus/fancy_font/r_01.dds" width=65 height=70>Какая история.'),
             # 3) Trailing serialization newline ignored in prose, internal newline loss caught!
@@ -50,6 +52,8 @@ def test_stage10_4_positive_and_negative_rule_precision_pairs(tmp_path: Path) ->
 
     assert "tag_mismatch" not in by_edid.get("DropcapOk", set())
     assert "book_dropcap_mismatch" not in by_edid.get("DropcapOk", set())
+    assert "tag_mismatch" not in by_edid.get("DropcapLowercaseContinuation", set())
+    assert "book_dropcap_mismatch" not in by_edid.get("DropcapLowercaseContinuation", set())
     assert "book_dropcap_mismatch" in by_edid.get("DropcapBad", set())
 
     assert "line_break_mismatch" not in by_edid.get("TrailingNewlineOk", set())

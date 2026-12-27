@@ -27,8 +27,10 @@ from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholder
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _SPACE_PUNCT_RE = re.compile(r"[ \t]+([!?])")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*")
+# A localized fancy_font image is still the same logical drop-cap tag even when
+# its asset path, filename, and dimensions differ from the source image.
 _DROPCAP_TAG_RE = re.compile(
-    r'(?i:<IMG\b[^>]*?\bsrc=["\'][^"\']*fancy_font/[^"\']+["\'][^>]*>)(?=\s*[A-ZА-ЯЁ])'
+    r'(?i:<IMG\b[^>]*?\bsrc=["\'][^"\']*fancy_font/[^"\']+["\'][^>]*>)'
 )
 _DROPCAP_RE = re.compile(
     r'<IMG\b[^>]*\bsrc=["\'](?P<asset>[^"\']*fancy_font/[^"\']+)["\'][^>]*>\s*(?P<initial>[А-ЯЁ])',

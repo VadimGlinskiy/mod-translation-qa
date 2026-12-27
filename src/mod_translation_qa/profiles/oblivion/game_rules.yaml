@@ -88,6 +88,8 @@ player_address_fields:
 formal_address: "вы"
 informal_address: "ты"
 max_sentence_words: 45
+# Localized Book_rus drop-cap images replace the source letter image, so their
+# path and dimensions are allowed to differ during technical tag comparison.
 book_dropcap_assets:
   "А": Book_rus/fancy_font/r_01.dds
   "Б": Book_rus/fancy_font/r_02.dds
