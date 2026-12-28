@@ -7,6 +7,7 @@ import pytest
 from mod_translation_qa.core.exceptions import EetParseError, UnsafeXmlError
 from mod_translation_qa.parsers import eet_parser as eet_parser_module
 from mod_translation_qa.parsers.eet_parser import EetParser
+from mod_translation_qa.parsers.xml_parser import parse_xml_block
 
 
 _RECORD = """  <ESP>
@@ -23,6 +24,35 @@ _RECORD = """  <ESP>
 
 def _document_text() -> str:
     return f'<?xml version="1.0" encoding="utf-8"?>\n<DocumentElement>\n{_RECORD}\n</DocumentElement>\n'
+
+
+def test_open_preserves_invalid_numeric_character_reference_as_eet_token(tmp_path) -> None:
+    text = _document_text().replace(
+        "<ORIGINAL>Привет, мир</ORIGINAL>",
+        "<ORIGINAL>Control &#x2; reference</ORIGINAL>",
+    ).replace(
+        "<TRADUIT>Здравствуйте &amp; добро пожаловать</TRADUIT>",
+        "<TRADUIT>Оставить &#x2; как есть</TRADUIT>",
+    )
+    path = tmp_path / "control-reference.xml"
+    path.write_text(text, encoding="utf-8")
+
+    document = EetParser().open(path)
+    record = next(document.iter_records())
+
+    assert record.original == "Control [[EETREF_262378323b]] reference"
+    assert record.translation == "Оставить [[EETREF_262378323b]] как есть"
+    assert "&#x2;" in document.text
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_parse_block_preserves_invalid_references_in_attributes_and_skips_cdata_comments() -> None:
+    element = parse_xml_block(
+        '<ESP note="&#x2;">before &#x2;<!-- &#x2; --><![CDATA[ &#x2; ]]></ESP>'
+    )
+
+    assert element.attrib["note"] == "[[EETREF_262378323b]]"
+    assert element.text == "before [[EETREF_262378323b]] &#x2; "
 
 
 @pytest.mark.parametrize(
