@@ -871,7 +871,55 @@ def _render_section(section_id: str, title: str, description: str, issues: list[
 </section>"""
 
 
-def render_html(result: QaRunResult) -> str:
+def _render_coverage_details(
+    result: QaRunResult,
+    *,
+    blocking_count: int,
+    warnings_count: int,
+    info_count: int,
+    affected_records: int,
+) -> str:
+    """Explicit coverage vs result summary block (HTML-09)."""
+    cov = result.coverage or {}
+    scope = str(cov.get("scope") or "unknown")
+    complete = bool(cov.get("complete_check"))
+    lims = cov.get("limitations") or []
+    skipped = max(0, int(result.document.record_count) - int(result.summary.records_checked))
+    lim_html = escape(", ".join(str(x) for x in lims[:8])) if lims else "нет"
+    return (
+        '<details class="context-panel" id="coverage-details">'
+        f'<summary>Охват проверки и итоги: проверено {result.summary.records_checked} из {result.document.record_count}'
+        f' · область: {escape(scope)} · {"полная" if complete else "неполная"}</summary>'
+        '<div class="stats-grid">'
+        f'<div class="aux-table"><table>'
+        f'<tr><td>В файле</td><td><strong>{result.document.record_count}</strong></td></tr>'
+        f'<tr><td>Проверено</td><td><strong>{result.summary.records_checked}</strong></td></tr>'
+        f'<tr><td>Пропущено / вне области</td><td><strong>{skipped}</strong></td></tr>'
+        f'<tr><td>Затронуто записей</td><td><strong>{affected_records}</strong></td></tr>'
+        f'<tr><td>Блокирующих / предупр. / инфо</td><td><strong>{blocking_count} / {warnings_count} / {info_count}</strong></td></tr>'
+        f'<tr><td>Ограничения</td><td>{lim_html}</td></tr>'
+        '</table></div></div></details>'
+    )
+
+
+def _render_comparison_block(comparison: dict | None) -> str:
+    """Render run-to-run diff summary when a compatible previous run is passed (HTML-17)."""
+    if not comparison or not isinstance(comparison, dict):
+        return ""
+    counts = comparison.get("counts") or {}
+    return (
+        '<section class="context-panel" id="run-comparison" aria-label="Сравнение с прошлой проверкой">'
+        f'<h3>Сравнение с прошлой проверкой</h3>'
+        '<div class="meta-chips">'
+        f'<span>Новые: <strong>{counts.get("new", 0)}</strong></span>'
+        f'<span>Оставшиеся: <strong>{counts.get("remaining", 0)}</strong></span>'
+        f'<span>Устранённые: <strong>{counts.get("resolved", 0)}</strong></span>'
+        f'<span>Непроверенные: <strong>{counts.get("unverified", 0)}</strong></span>'
+        '</div></section>'
+    )
+
+
+def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
     issues = sorted(
         result.issues,
         key=lambda issue: (_SEVERITY_ORDER.get(issue.severity.value, 9), issue.record_ordinal, issue.rule_id),
@@ -924,6 +972,14 @@ def render_html(result: QaRunResult) -> str:
     context_files = _render_context_files(result)
     ctx_count_badge = f'<span class="ctx-inline">Контекст: <strong>{len(result.context_files)}</strong></span>'
     stats_panel = _render_stats_panel(issues)
+    coverage_details = _render_coverage_details(
+        result,
+        blocking_count=len(blocking),
+        warnings_count=len(warnings),
+        info_count=len(information),
+        affected_records=len({issue.record_id for issue in issues}),
+    )
+    comparison_block = _render_comparison_block(comparison)
     storage_key = json.dumps(f"modqa_review_{result.file_sha256[:16]}")
     analyzer_labels_js = json.dumps(_ANALYZER_LABELS, ensure_ascii=False)
 
@@ -978,11 +1034,14 @@ def render_html(result: QaRunResult) -> str:
         <option value="record">Вид: по записи</option>
         <option value="analyzer">Вид: по анализатору</option>
       </select>
+      <button type="button" id="next-unreviewed">Следующее непроверенное</button>
       <button type="button" id="toggle-all">Раскрыть всё</button>
       <button type="button" id="reset-filters">Сброс</button>
       <p class="filter-result" id="filter-result" aria-live="polite">Показано __TOTAL__ из __TOTAL__</p>
     </section>
 
+    __COVERAGE_DETAILS__
+    __COMPARISON_BLOCK__
     __STATS_PANEL__
     __CONTEXT_FILES__
 
@@ -1273,6 +1332,19 @@ def render_html(result: QaRunResult) -> str:
         }
       });
 
+      const nextUnrevBtn = document.getElementById("next-unreviewed");
+      if (nextUnrevBtn) {
+        nextUnrevBtn.addEventListener("click", () => {
+          const target = rows.find((r) => !r.hidden && (!r.dataset.review || r.dataset.review === ""));
+          if (target) {
+            target.open = true;
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+          } else {
+            showToast("Непроверенных замечаний в текущей выборке нет");
+          }
+        });
+      }
+
       update();
     })();
   </script>
@@ -1300,6 +1372,8 @@ def render_html(result: QaRunResult) -> str:
         "__COUNTS__": count_strip,
         "__CTX_BADGE__": ctx_count_badge,
         "__COVERAGE_BANNER__": coverage_banner,
+        "__COVERAGE_DETAILS__": coverage_details,
+        "__COMPARISON_BLOCK__": comparison_block,
         "__STATS_PANEL__": stats_panel,
         "__ANALYZERS__": analyzer_options,
         "__GAMES__": game_options,
