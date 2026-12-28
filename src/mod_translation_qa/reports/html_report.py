@@ -6,7 +6,12 @@ from collections import Counter
 from html import escape
 from pathlib import Path
 
-from mod_translation_qa.core.models import Issue, QaRunResult
+from mod_translation_qa.core.models import Issue, QaRunResult, classify_issue_disposition
+
+
+def _safe_json_for_script(value: object) -> str:
+    """Serialize JSON safely for inline <script> blocks (HTML-12)."""
+    return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
 
 _SEVERITY_LABELS = {
     "critical": "Критично",
@@ -872,9 +877,16 @@ def render_html(result: QaRunResult) -> str:
         key=lambda issue: (_SEVERITY_ORDER.get(issue.severity.value, 9), issue.record_ordinal, issue.rule_id),
     )
     counts = Counter(issue.severity.value for issue in issues)
-    blocking = [issue for issue in issues if issue.severity.value in {"critical", "error"}]
-    warnings = [issue for issue in issues if issue.severity.value == "warning"]
-    information = [issue for issue in issues if issue.severity.value == "info"]
+    blocking: list[Issue] = []
+    warnings: list[Issue] = []
+    information: list[Issue] = []
+    for issue in issues:
+        if classify_issue_disposition(issue)["blocking"]:
+            blocking.append(issue)
+        elif issue.severity.value == "info":
+            information.append(issue)
+        else:
+            warnings.append(issue)
 
     count_strip = "".join(
         f'<button type="button" class="sev-chip {severity}" data-chip-sev="{severity}" aria-pressed="false">'
@@ -1139,6 +1151,16 @@ def render_html(result: QaRunResult) -> str:
             grp.items.forEach((origRow) => {
               const clone = origRow.cloneNode(true);
               clone.hidden = false;
+              const origSel = origRow.querySelector(".review-select");
+              const cloneSel = clone.querySelector(".review-select");
+              if (origSel && cloneSel) {
+                cloneSel.value = origSel.value;
+                cloneSel.addEventListener("change", () => {
+                  origSel.value = cloneSel.value;
+                  origSel.dispatchEvent(new Event("change"));
+                  clone.dataset.review = origRow.dataset.review || "";
+                });
+              }
               list.appendChild(clone);
             });
             box.appendChild(list);
@@ -1259,8 +1281,8 @@ def render_html(result: QaRunResult) -> str:
 """
     values = {
         "__FILE_NAME__": file_name,
-        "__FILE_NAME_JSON__": json.dumps(Path(result.file_path).name, ensure_ascii=False),
-        "__FILE_SHA256__": json.dumps(result.file_sha256),
+        "__FILE_NAME_JSON__": _safe_json_for_script(Path(result.file_path).name),
+        "__FILE_SHA256__": _safe_json_for_script(result.file_sha256),
         "__STATUS__": escape(status),
         "__INCOMPLETE__": "true" if incomplete else "false",
         "__STATUS_LABEL__": escape(status_label),
