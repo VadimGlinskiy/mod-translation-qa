@@ -21,8 +21,11 @@ ignore_identifier_tokens_fields:
 - ENCH.FULL
 - FACT.FULL
 - FLST.FULL
+- INNR.WNAM
 - MISC.FULL
 - NPC_.FULL
+- OMOD.DESC
+- OMOD.FULL
 - PERK.FULL
 - PGRD.NAME
 - QUST.FULL

@@ -11,14 +11,14 @@ _BUILTIN_PLACEHOLDER_PATTERNS = (
     r"@[A-Za-z_][A-Za-z0-9_]*@",
     r"%%",
     r"%[A-Za-z][A-Za-z0-9_]*%",
-    r"%(?:\d+\$)?[-+#0 ]*\d*(?:\.\d+)?(?:hh|ll|[hlLzjt])?[diuoxXfFeEgGaAcspn]",
+    r"%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?(?:hh|ll|[hlLzjt])?[diuoxXfFeEgGaAcspn]",
     r"%[A-Za-z][A-Za-z0-9_]*",
     r"(?<!\{)\{(?:\d+|[A-Za-z_][A-Za-z0-9_]*)(?::[^{}]*)?\}(?!\})",
     r"<Alias=[^<>]+>",
     r"(?<![A-Za-z0-9_])0x[0-9A-Fa-f]{4,}(?![A-Za-z0-9_])",
 )
 _POSITIONAL_PRINTF_RE = re.compile(
-    r"%%|%(?:\d+\$)?[-+#0 ]*\d*(?:\.\d+)?(?:hh|ll|[hlLzjt])?[diuoxXfFeEgGaAcspn]"
+    r"%%|%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?(?:hh|ll|[hlLzjt])?[diuoxXfFeEgGaAcspn]"
 )
 _RESIDUAL_MARKER_RE = re.compile(
     r"(?:\[\[|\{\{|<<|\[@|\[#)[TP]\d+(?:\]\]|\}\}|>>|@\]|#\])"

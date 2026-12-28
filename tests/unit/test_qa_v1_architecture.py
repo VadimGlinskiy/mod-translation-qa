@@ -388,3 +388,12 @@ def test_qa_b05_project_dict_wired_into_dictionary_manager() -> None:
     assert dm.is_allowed_word("Ра")
     assert dm.is_allowed_word("Драд")
     assert dm.is_allowed_word("Шакса")
+
+
+def test_percent_followed_by_space_is_not_printf() -> None:
+    from mod_translation_qa.parsers.format_tokens import placeholder_tokens, positional_printf_tokens
+
+    assert placeholder_tokens("+2% XP gain and 10% of caps", []) == placeholder_tokens("+2% к опыту и 10% крышек", [])
+    assert positional_printf_tokens("+2% XP gain and 75% of earnings") == []
+    # Real printf specifiers are still preserved
+    assert positional_printf_tokens("Found %d of %s (%.1f)") == ["%d", "%s", "%.1f"]
