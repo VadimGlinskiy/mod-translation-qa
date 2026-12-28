@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mod_translation_qa.core.exceptions import QaError
 
-_TRANSLATOR_PROTECTED_SUBDIRS = {"out", "state", "chunks"}
+_TRANSLATOR_PROTECTED_SUBDIRS = {"out", "state", "chunks", "source", "exports", "reports"}
 _TRANSLATOR_PROTECTED_FILES = {
     "manifest.json",
     "orig_backup.xml",
@@ -41,8 +41,14 @@ def _is_translator_work_root(directory: Path) -> bool:
         (directory / "orig_backup.xml").is_file()
         or (directory / "manifest.json").is_file()
         or (directory / "output_registry.json").is_file()
+        or (directory / "source").is_dir()
+        or (directory / "exports" / "qa").is_dir()
     )
-    return has_marker and ((directory / "out").is_dir() or (directory / "state").is_dir())
+    return has_marker and (
+        (directory / "out").is_dir()
+        or (directory / "state").is_dir()
+        or (directory / "exports").is_dir()
+    )
 
 
 def find_translator_work_collision(target: Path, protected_roots: Iterable[Path] = ()) -> str | None:

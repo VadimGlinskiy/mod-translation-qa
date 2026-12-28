@@ -141,6 +141,10 @@ _RULE_LABELS = {
     "double_space": "Два пробела подряд",
     "long_sentence": "Слишком длинное предложение",
     "style_cliche": "Шаблонный оборот",
+    "anachronism_hint": "Возможный анахронизм",
+    "modern_slang_hint": "Современный сленг",
+    "calque_hint": "Возможная калька",
+    "contextual_register_hint": "Несоответствие регистра речи",
     "lt_spelling": "Возможная орфографическая ошибка",
     "hunspell_unknown_word": "Слово не найдено в словаре",
     "translator_pending": "Перевод ожидает проверки",
@@ -935,7 +939,7 @@ def render_html(result: QaRunResult) -> str:
       <div class="meta-chips">
         <span>Профиль: <strong>__PROFILE__</strong></span>
         <span>Записи: <strong>__CHECKED__ / __RECORDS__</strong></span>
-        <span>Оценка: <strong>__SCORE__ / 100</strong></span>
+        <span>Подтверждённых / критичных: <strong>__SCORE_SUMMARY__</strong></span>
         <span>Время: <strong>__DURATION__ с</strong></span>
         __COUNTS__
         __CTX_BADGE__
@@ -1263,7 +1267,12 @@ def render_html(result: QaRunResult) -> str:
         "__PROFILE__": escape(_PROFILE_LABELS.get(result.profile_id, result.profile_id)),
         "__CHECKED__": str(result.summary.records_checked),
         "__RECORDS__": str(result.document.record_count),
-        "__SCORE__": f"{result.score:.1f}",
+        "__SCORE_SUMMARY__": (
+            f"критичных {result.summary.by_severity.get('critical', 0)}, "
+            f"ошибок {result.summary.by_severity.get('error', 0)}, "
+            f"предупр. {result.summary.by_severity.get('warning', 0)}, "
+            f"инфо {result.summary.by_severity.get('info', 0)}"
+        ),
         "__DURATION__": f"{result.duration_seconds:.1f}",
         "__TOTAL__": str(len(issues)),
         "__COUNTS__": count_strip,

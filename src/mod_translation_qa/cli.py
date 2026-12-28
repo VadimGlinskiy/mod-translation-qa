@@ -305,18 +305,22 @@ def profile_list() -> None:
 def dictionary_validate(
     profile: str = typer.Option("morrowind", "--profile", "-p"),
 ) -> None:
-    """Validate profile YAML and dictionary regexes."""
+    """Validate profile YAML, dictionary regexes, and style catalog (QA-E01)."""
+    from mod_translation_qa.dictionaries.style_catalog import load_style_catalog
+
     try:
         loaded = load_profile(profile)
         manager = DictionaryManager(loaded)
-    except QaError as exc:
+        style_catalog = load_style_catalog()
+    except (QaError, ValueError) as exc:
         _fail(exc)
         return
     typer.echo(
         f"OK {loaded.meta.id} {loaded.version}: "
         f"{len(loaded.terminology.terms)} terms, {len(loaded.proper_names.names)} names, "
         f"{len(loaded.exceptions.allowed_words)} allowed words, "
-        f"{len(manager._exception_regexes)} exception patterns"
+        f"{len(manager._exception_regexes)} exception patterns, "
+        f"{len(style_catalog.entries)} style catalog entries"
     )
 
 
@@ -726,6 +730,20 @@ def ai_review(
             indent=2,
         )
     )
+
+
+@app.command("doctor")
+def doctor_command(
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Game profile id to inspect"),
+    db_path: Path | None = typer.Option(None, "--db", help="Optional QA SQLite database path"),
+) -> None:
+    """Inspect analyzers, dictionaries, Java/LanguageTool, profiles, and offline readiness."""
+    from mod_translation_qa.core.doctor import run_doctor
+
+    report = run_doctor(profile_id=profile, db_path=db_path)
+    typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    if not report.get("ready"):
+        raise typer.Exit(code=1)
 
 
 def main() -> None:

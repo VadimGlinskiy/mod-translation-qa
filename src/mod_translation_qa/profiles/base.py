@@ -37,6 +37,9 @@ class GameRules(BaseModel):
     glyph_replacements: dict[str, str] = Field(default_factory=dict)
     check_cp1251: bool = True
     charset: str = "cp1251"
+    xml_encoding: str = "detect"
+    target_charset: str = ""
+    dictionary_encoding: str = "utf-8"
     html_tags: list[str] = Field(default_factory=list)
     placeholder_patterns: list[str] = Field(default_factory=list)
     ignore_identifier_tokens_fields: list[str] = Field(default_factory=list)
@@ -77,6 +80,11 @@ class GameRules(BaseModel):
         if invalid:
             raise ValueError(f"field character limits must be positive: {invalid}")
         return limits
+
+    @property
+    def effective_target_charset(self) -> str:
+        """Encoding used to validate translated text (QA-A05)."""
+        return (self.target_charset or self.charset or "utf-8").strip()
 
     @staticmethod
     def _field(record: EetRecord) -> str:

@@ -53,8 +53,6 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
    modqa agent apply-patch "D:\Mods\MyMod.ru.xml" --patch "patch.json" --profile oblivion --recheck
    ```
 
-If the guarded parser rejects a legacy EET export because of preserved invalid numeric control references, do not remove or normalize them. For a confirmed error in the assembled copy only, an exact byte-preserving replacement is allowed after checking the file hash, unique exact phrase, and record context. Verify that no other bytes changed and rerun an EET-aware audit. Never use this fallback on the source XML or uncertain text.
-
 7. After accepted edits, repeat the original check with the same profile and analyzers and report what changed, what remains, and any unverified analyzers. You can compare two saved runs without re-running analyzers or an LLM:
 
    ```powershell

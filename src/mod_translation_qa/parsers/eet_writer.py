@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -42,11 +43,26 @@ def _norm_newlines(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+_EET_REF_TOKEN_RE = re.compile(r"\[\[EETREF_([0-9a-fA-F]+)\]\]")
+_NUMERIC_REF_RE = re.compile(r"^&#(?:[0-9]+|x[0-9a-fA-F]+);$")
+
+
+def _restore_eet_refs(text: str) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        try:
+            decoded = bytes.fromhex(match.group(1)).decode("ascii")
+        except ValueError:
+            return match.group(0)
+        return decoded if _NUMERIC_REF_RE.fullmatch(decoded) else match.group(0)
+
+    return _EET_REF_TOKEN_RE.sub(_repl, text)
+
+
 def _encode_text(text: str, newline: str) -> str:
     normalized = _norm_newlines(text)
     if newline == "\r\n":
         normalized = normalized.replace("\n", "\r\n")
-    return escape(normalized)
+    return _restore_eet_refs(escape(normalized))
 
 
 class EetWriter:

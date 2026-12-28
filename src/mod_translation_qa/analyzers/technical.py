@@ -108,7 +108,17 @@ def _untranslated_issues(record: EetRecord, context: AnalyzerContext) -> Iterabl
         exc_edids = {e.casefold() for e in context.profile.rules.empty_translation_exception_edids}
         stripped = record.original.strip()
         is_short_abbrev = len(original_words) == 1 and stripped.isupper() and len(stripped) <= 4
-        if edid_cf in exc_edids or stripped.casefold() == edid_cf or is_short_abbrev:
+        is_tech_dummy = (
+            (
+                stripped.isupper()
+                and re.search(r"\b(?:DUMMY|TEST|TEMP|UNUSED|PLACEHOLDER|DEBUG|OBSOLETE)\b", stripped) is not None
+            )
+            or (
+                record.identity.grup == "CELL"
+                and re.fullmatch(r"(?:dummy|test|temp|unused)(?:\s+cell)?", stripped, re.IGNORECASE) is not None
+            )
+        )
+        if edid_cf in exc_edids or stripped.casefold() == edid_cf or is_short_abbrev or is_tech_dummy:
             return
         yield make_issue(
             record,

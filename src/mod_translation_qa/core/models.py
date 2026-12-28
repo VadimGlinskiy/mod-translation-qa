@@ -19,6 +19,25 @@ class Severity(StrEnum):
     INFO = "info"
 
 
+class ConfidenceLevel(StrEnum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class ReviewStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    NEEDS_REVIEW = "needs_review"
+    SUPPRESSED = "suppressed"
+    RESOLVED = "resolved"
+
+
+class Actionability(StrEnum):
+    REPAIR_REQUIRED = "repair_required"
+    REVIEW_ONLY = "review_only"
+    INFORMATIONAL = "informational"
+
+
 class IssueCategory(StrEnum):
     SPELLING = "spelling"
     GRAMMAR = "grammar"
@@ -188,6 +207,62 @@ class Issue(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     file_path: str = ""
     context: dict[str, Any] = Field(default_factory=dict)
+    confidence_level: ConfidenceLevel | None = None
+    review_status: ReviewStatus | None = None
+    actionability: Actionability | None = None
+    blocking: bool | None = None
+
+
+def classify_issue_disposition(issue: Issue) -> dict[str, Any]:
+    """Derive 4 orthogonal QA-A02 fields (severity/confidence/status/actionability + blocking)."""
+    if issue.confidence_level is not None:
+        conf_level = issue.confidence_level
+    elif issue.confidence >= 0.85:
+        conf_level = ConfidenceLevel.HIGH
+    elif issue.confidence >= 0.55:
+        conf_level = ConfidenceLevel.MEDIUM
+    else:
+        conf_level = ConfidenceLevel.LOW
+
+    is_hard_technical = (
+        issue.category == IssueCategory.TECHNICAL
+        and issue.severity in {Severity.CRITICAL, Severity.ERROR}
+        and conf_level == ConfidenceLevel.HIGH
+    )
+    if issue.review_status is not None:
+        status = issue.review_status
+    elif issue.resolved:
+        status = ReviewStatus.RESOLVED
+    elif is_hard_technical or (issue.severity == Severity.CRITICAL and conf_level == ConfidenceLevel.HIGH):
+        status = ReviewStatus.CONFIRMED
+    else:
+        status = ReviewStatus.NEEDS_REVIEW
+
+    if issue.actionability is not None:
+        actionability = issue.actionability
+    elif status == ReviewStatus.CONFIRMED and issue.severity in {Severity.CRITICAL, Severity.ERROR}:
+        actionability = Actionability.REPAIR_REQUIRED
+    elif issue.severity == Severity.INFO:
+        actionability = Actionability.INFORMATIONAL
+    else:
+        actionability = Actionability.REVIEW_ONLY
+
+    if issue.blocking is not None:
+        blocking = issue.blocking
+    else:
+        blocking = (
+            status == ReviewStatus.CONFIRMED
+            and actionability == Actionability.REPAIR_REQUIRED
+            and conf_level == ConfidenceLevel.HIGH
+        )
+
+    return {
+        "severity": str(issue.severity),
+        "confidence_level": str(conf_level),
+        "review_status": str(status),
+        "actionability": str(actionability),
+        "blocking": bool(blocking),
+    }
 
 
 class IssueSummary(BaseModel):

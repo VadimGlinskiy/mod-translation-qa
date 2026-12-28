@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "task": "QA-E13",
+  "status": "frozen_before_tuning",
+  "cases": [
+    {"id": "e13_01", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Don't get ahead of yourself.", "translation": "Не беги впереди паровоза.", "expected": "inappropriate", "image_in_original": false},
+    {"id": "e13_02", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Don't get ahead of yourself.", "translation": "Не забегай вперёд.", "expected": "appropriate", "image_in_original": false},
+    {"id": "e13_03", "game": "fallout4", "record_kind": "dialogue", "setting_mode": "normal", "original": "Don't get ahead of yourself.", "translation": "Не беги впереди паровоза.", "expected": "appropriate", "image_in_original": false},
+    {"id": "e13_04", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Stay ahead of the locomotive.", "translation": "Беги впереди паровоза.", "expected": "appropriate", "image_in_original": true},
+    {"id": "e13_05", "game": "skyrim", "record_kind": "dialogue", "setting_mode": "parody", "original": "Don't run ahead of the train.", "translation": "Не беги впереди паровоза.", "expected": "appropriate", "image_in_original": true},
+    {"id": "e13_06", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Give the signal.", "translation": "Дай зелёный свет.", "expected": "insufficient_context", "image_in_original": false},
+    {"id": "e13_07", "game": "morrowind", "record_kind": "dialogue", "setting_mode": "normal", "original": "I need to rest.", "translation": "Я не в ресурсе.", "expected": "inappropriate", "image_in_original": false},
+    {"id": "e13_08", "game": "fallout4", "record_kind": "ui", "setting_mode": "normal", "original": "The terminal is offline.", "translation": "Терминал отключён.", "expected": "appropriate", "image_in_original": false},
+    {"id": "e13_09", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Don't rush <br> ahead.", "translation": "Не беги <br> впереди паровоза.", "expected": "inappropriate", "image_in_original": false, "note": "tags and breaks"},
+    {"id": "e13_10", "game": "skyrim", "record_kind": "dialogue", "setting_mode": "normal", "original": "I'm not ready.", "translation": "Я не готов\nили не готова.", "expected": "appropriate", "image_in_original": false, "note": "negation and ambiguous gender"}
+  ]
+}

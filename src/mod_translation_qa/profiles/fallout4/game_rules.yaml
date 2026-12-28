@@ -1,4 +1,7 @@
-charset: cp1251
+charset: utf-8
+xml_encoding: detect
+target_charset: utf-8
+dictionary_encoding: utf-8
 html_tags:
 - BR
 - DIV
@@ -11,11 +14,22 @@ placeholder_patterns:
 ignore_identifier_tokens_fields:
 - ACTI.FNAM
 - BOOK.FNAM
+- BPTD.BPTN
 - CELL.DNAM
 - CELL.NAME
-- PGRD.NAME
-- SCPT.CELL
 - DIAL.FULL
+- ENCH.FULL
+- FACT.FULL
+- FLST.FULL
+- MISC.FULL
+- NPC_.FULL
+- PERK.FULL
+- PGRD.NAME
+- QUST.FULL
+- RACE.TTGP
+- SCPT.CELL
+- SPEL.FULL
+- STAT.FULL
 empty_translation_statuses:
 - 50
 - 52

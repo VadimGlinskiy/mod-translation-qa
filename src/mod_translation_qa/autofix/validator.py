@@ -112,10 +112,11 @@ def validate(proposal: FixProposal, record: EetRecord, profile: Profile) -> tupl
     if after_control - before_control:
         return False, "replacement introduces control characters"
 
+    target_charset = rules.effective_target_charset
     try:
-        proposal.after_text.encode(rules.charset)
+        proposal.after_text.encode(target_charset)
     except UnicodeEncodeError:
-        return False, f"replacement is not encodable in {rules.charset}"
+        return False, f"replacement is not encodable in {target_charset}"
 
     try:
         ET.fromstring(f"<x>{escape(proposal.after_text)}</x>")

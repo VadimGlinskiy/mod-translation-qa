@@ -31,6 +31,21 @@ def _surface_words(text: str) -> list[str]:
     return re.findall(r"[A-Za-zА-Яа-яЁё0-9]+", text.casefold())
 
 
+_DERIVATIONAL_SUFFIX_RE = re.compile(r"^(?:ск|ов|ев|ин|енн|н)[а-яё]{0,3}$")
+
+
+def _matches_single_word_stem(translation_words: list[str], target_word: str) -> bool:
+    """Match exact lemma/surface OR Russian derivational adjective (e.g. двемер -> двемерский)."""
+    if target_word in translation_words:
+        return True
+    if len(target_word) < 4:
+        return False
+    for word in translation_words:
+        if word.startswith(target_word) and _DERIVATIONAL_SUFFIX_RE.match(word[len(target_word) :]):
+            return True
+    return False
+
+
 class TerminologyAnalyzer(BaseAnalyzer):
     name = "terminology"
 
@@ -63,6 +78,7 @@ class TerminologyAnalyzer(BaseAnalyzer):
         term_matches = context.dictionaries.terminology_matches(
             record.original, record.identity.grup, record.identity.champ
         )
+        seen_missing: set[tuple[str, str]] = set()
         for match in term_matches:
             entry = match.entry
             if len(entry.source) < min_source:
@@ -71,11 +87,22 @@ class TerminologyAnalyzer(BaseAnalyzer):
             matched_variant = None
             for variant in variants:
                 translation_words = translation_lemmas if entry.match_forms else translation_surfaces
-                if _contains_sequence(translation_words, self._sequences(entry, variant, context)) or _contains_sequence(
-                    translation_surfaces, _surface_words(variant)
+                variant_lemmas = self._sequences(entry, variant, context)
+                variant_surfaces = _surface_words(variant)
+                if _contains_sequence(translation_words, variant_lemmas) or _contains_sequence(
+                    translation_surfaces, variant_surfaces
                 ):
                     matched_variant = variant
                     break
+                if entry.match_forms and len(variant_surfaces) == 1:
+                    # pymorphy3 can mis-lemmatize unknown proper nouns (e.g. Кимер -> кимера),
+                    # and Russian adjectives derive from race/place nouns (Двемер -> двемерский).
+                    stem = variant_surfaces[0]
+                    if _matches_single_word_stem(translation_lemmas, stem) or _matches_single_word_stem(
+                        translation_surfaces, stem
+                    ):
+                        matched_variant = variant
+                        break
             if matched_variant is not None:
                 continue
             forbidden_hit = None
@@ -109,6 +136,10 @@ class TerminologyAnalyzer(BaseAnalyzer):
                     context={"source_term": entry.source, "approved": variants},
                 )
             else:
+                dedup_key = (entry.source.casefold(), entry.target.casefold())
+                if dedup_key in seen_missing:
+                    continue
+                seen_missing.add(dedup_key)
                 yield make_issue(
                     record,
                     analyzer=self.name,

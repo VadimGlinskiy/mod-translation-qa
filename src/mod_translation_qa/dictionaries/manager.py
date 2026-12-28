@@ -128,17 +128,27 @@ class DictionaryManager:
         return word.casefold() in self._allowed_words
 
     def add_document_proper_names(self, records) -> None:
-        """Harvest capitalized entity names (NPC, RACE, CELL, WRLD, FACT, CREA) from the checked XML."""
-        name_groups = {"NPC_", "RACE", "CELL", "WRLD", "FACT", "CREA"}
-        for rec in records:
+        """Harvest project entity names and confirmed glossary candidates (QA-B05)."""
+        from mod_translation_qa.dictionaries.project_dict import collect_project_dictionary_candidates
+
+        record_list = list(records)
+        glossary_terms = [t.target for t in self._terms if t.target]
+        candidates = collect_project_dictionary_candidates(record_list, glossary_terms=glossary_terms)
+        self._project_candidates = candidates
+        for token in candidates.confirmed:
+            self._allowed_words.add(token)
+
+        name_groups = {"NPC_", "RACE", "CELL", "WRLD", "FACT", "CREA", "LCTN", "CLAS"}
+        for rec in record_list:
             ident = getattr(rec, "identity", None)
             if ident is None or ident.grup not in name_groups or ident.champ not in {"FULL", "FNAM"}:
                 continue
             trad = (getattr(rec, "translation", "") or "").strip()
             if not trad:
                 continue
+            min_len = 2 if ident.grup == "NPC_" else 3
             for token in _WORD_SPLIT.split(trad):
-                if len(token) >= 3 and token[0].isupper() and re.search(r"[А-Яа-яЁё]", token):
+                if len(token) >= min_len and token[0].isupper() and re.search(r"[А-Яа-яЁё]", token):
                     self._allowed_words.add(token.casefold())
 
     def name_info(

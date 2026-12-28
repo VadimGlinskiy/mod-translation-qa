@@ -227,7 +227,7 @@ def _issue_key(issue: Issue) -> tuple[str, str, str]:
     return (rec_key, issue.analyzer, issue.rule_id)
 
 
-def compare_qa_runs(
+def compare_record_lifecycle(
     *,
     old_records: list[EetRecord],
     new_records: list[EetRecord],
@@ -323,6 +323,10 @@ def compare_qa_runs(
         force_full_analyzers=force_full,
         reason=reason,
     )
+
+
+# Backward-compatible alias (QA-D04); canonical snapshot comparison is compare_run_results().
+compare_qa_runs = compare_record_lifecycle
 
 
 def summarize_run_comparison(comp: RunComparison) -> dict[str, Any]:

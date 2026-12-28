@@ -1,0 +1,385 @@
+schema_version: "1.0"
+entries:
+  - id: anach_train_ahead
+    category: anachronism
+    status: pilot
+    universes: [tes]
+    record_kinds: [dialogue, book_text]
+    required_lemmas: [впереди, паровоз]
+    variants: [бежать впереди паровоза, беги впереди паровоза, лезть впереди паровоза]
+    pattern: '\bвпереди\s+паровоза\b'
+    english_cues: [train, locomotive, steam engine]
+    explanation: Железнодорожный образ может выбиваться из мира TES, если в оригинале просто совет не торопиться.
+    alternatives: [Не торопись, Не забегай вперёд]
+    source: "catalog:ru_style_v1 (STYLE_REVIEW_TZ)"
+    examples:
+      - {original: "Don't get ahead of yourself.", translation: "Не беги впереди паровоза.", game: oblivion, expected: inappropriate}
+      - {original: "Stay ahead of the locomotive.", translation: "Беги впереди паровоза.", game: oblivion, expected: appropriate}
+  - id: anach_green_light
+    category: anachronism
+    status: pilot
+    universes: [tes]
+    record_kinds: [dialogue, book_text]
+    required_lemmas: [зеленый, свет]
+    pattern: '\b(?:дать|дай|дали)\s+зел[её]ный\s+свет\b'
+    english_cues: [green light, signal lantern, green flame]
+    explanation: Светофорная идиома требует проверки контекста в мире без светофоров.
+    alternatives: [дать добро, разрешить]
+    source: "catalog:ru_style_v1 (STYLE_REVIEW_TZ)"
+    examples:
+      - {original: "Give the signal.", translation: "Дай зелёный свет.", game: oblivion, expected: insufficient_context}
+  - id: anach_rails
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [рельс]
+    pattern: '\bна\s+рельсы\b'
+    english_cues: [rail, railway, track]
+    explanation: Железнодорожная метафора для TES.
+    alternatives: [на нужный путь, наладить дело]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Put it back on track.", translation: "Поставить на рельсы.", game: skyrim, expected: inappropriate}
+  - id: anach_short_circuit
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [замыкание]
+    pattern: '\bкоротк\w+\s+замыкани\w*'
+    english_cues: [short circuit, electric]
+    explanation: Электротехнический образ для TES.
+    alternatives: [сбой, осечка]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "My mind froze.", translation: "У меня короткое замыкание.", game: morrowind, expected: inappropriate}
+  - id: anach_brakes
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [тормоз]
+    pattern: '\bдать\s+по\s+тормозам\b'
+    english_cues: [brake, pedal]
+    explanation: Автомобильная идиома для TES.
+    alternatives: [остановиться, притормозить]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Stop right there.", translation: "Дай по тормозам.", game: oblivion, expected: inappropriate}
+  - id: anach_gas
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [газ]
+    pattern: '\bнажать\s+на\s+газ\b'
+    english_cues: [gas pedal, throttle]
+    explanation: Автомобильная идиома для TES.
+    alternatives: [ускориться, поспешить]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Hurry up.", translation: "Нажми на газ.", game: skyrim, expected: inappropriate}
+  - id: anach_conveyor
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [конвейер]
+    pattern: '\bконвейер\w*'
+    english_cues: [assembly line, conveyor]
+    explanation: Заводской термин для TES.
+    alternatives: [поток, череда]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "One after another.", translation: "Как на конвейере.", game: oblivion, expected: inappropriate}
+  - id: anach_reboot
+    category: anachronism
+    status: experimental
+    universes: [tes]
+    required_lemmas: [перезагрузить]
+    pattern: '\bперезагруз\w+'
+    english_cues: [reboot, restart]
+    explanation: Компьютерный термин в фэнтези.
+    alternatives: [начать заново, перестроить]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Start over.", translation: "Перезагрузить жизнь.", game: skyrim, expected: inappropriate}
+  - id: slang_not_in_resource
+    category: modern_slang
+    status: pilot
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [ресурс]
+    pattern: '\bне\s+в\s+ресурсе\b'
+    english_cues: [out of resources, low on supplies]
+    explanation: Современный психологический сленг.
+    alternatives: [Мне нужно отдохнуть, У меня нет сил]
+    source: "catalog:ru_style_v1 (STYLE_REVIEW_TZ)"
+    examples:
+      - {original: "I need to rest.", translation: "Я не в ресурсе.", game: oblivion, expected: inappropriate}
+  - id: slang_cringe
+    category: modern_slang
+    status: pilot
+    universes: [tes, fallout]
+    required_lemmas: [кринж]
+    pattern: '\bкринж\w*'
+    english_cues: [cringe]
+    explanation: Сетевой сленг XXI века.
+    alternatives: [неловкость, стыд]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "That's embarrassing.", translation: "Это полный кринж.", game: fallout4, expected: inappropriate}
+  - id: slang_vibe
+    category: modern_slang
+    status: pilot
+    universes: [tes, fallout]
+    required_lemmas: [вайб]
+    pattern: '\bвайб\w*'
+    english_cues: [vibe]
+    explanation: Сетевой сленг XXI века.
+    alternatives: [атмосфера, настрой]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Nice mood here.", translation: "Хороший вайб.", game: fallout4, expected: inappropriate}
+  - id: slang_fake
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [фейк]
+    pattern: '\bфейк\w*'
+    english_cues: [fake]
+    explanation: Современный интернет-англицизм.
+    alternatives: [подделка, фальшивка]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "It's a forgery.", translation: "Это фейк.", game: oblivion, expected: inappropriate}
+  - id: slang_google
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [погуглить]
+    pattern: '\bпогугл\w*'
+    english_cues: [google]
+    explanation: Упоминание современного поисковика.
+    alternatives: [узнать, разузнать]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Look it up.", translation: "Погугли это.", game: fallout3, expected: inappropriate}
+  - id: slang_lifehack
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [лайфхак]
+    pattern: '\bлайфхак\w*'
+    english_cues: [lifehack]
+    explanation: Сетевой сленг XXI века.
+    alternatives: [хитрость, уловка]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "A neat trick.", translation: "Отличный лайфхак.", game: vegas, expected: inappropriate}
+  - id: slang_max
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [максималка]
+    pattern: '\bна\s+максималках\b'
+    english_cues: [at maximum]
+    explanation: Современный разговорный оборот.
+    alternatives: [на пределе, изо всех сил]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Go all out.", translation: "Выложись на максималках.", game: skyrim, expected: inappropriate}
+  - id: slang_top
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [топ]
+    pattern: '\bпопасть\s+в\s+топ\b'
+    english_cues: [top list, ranking]
+    explanation: Современный медиа-оборот.
+    alternatives: [прославиться, стать лучшим]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Become the best.", translation: "Попасть в топ.", game: fallout4, expected: inappropriate}
+  - id: slang_offline
+    category: modern_slang
+    status: experimental
+    universes: [tes]
+    record_kinds: [dialogue, book_text]
+    required_lemmas: [уйти, офлайн]
+    pattern: '\bуйти\s+в\s+офф?лайн\b'
+    english_cues: [offline]
+    explanation: Сетевой оборот для фэнтези.
+    alternatives: [уединиться, исчезнуть]
+    source: "catalog:ru_style_v1 (STYLE_REVIEW_TZ)"
+    examples:
+      - {original: "I need to disappear.", translation: "Мне нужно уйти в офлайн.", game: skyrim, expected: inappropriate}
+  - id: slang_hater
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [хейтер]
+    pattern: '\bхейтер\w*'
+    english_cues: [hater]
+    explanation: Сетевой сленг XXI века.
+    alternatives: [недоброжелатель, враг]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Ignore your critics.", translation: "Не слушай хейтеров.", game: fallout4, expected: inappropriate}
+  - id: slang_podcast
+    category: modern_slang
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [подкаст]
+    pattern: '\bподкаст\w*'
+    english_cues: [podcast]
+    explanation: Формат XXI века.
+    alternatives: [передача, рассказ]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "I listened to a show.", translation: "Слушал подкаст.", game: fallout4, expected: inappropriate}
+  - id: slang_comfort_zone
+    category: modern_idiom
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [зона, комфорт]
+    pattern: '\bзон[ауеы]\s+комфорта\b'
+    english_cues: [comfort zone]
+    explanation: Современная психологическая метафора.
+    alternatives: [привычная обстановка, покой]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Leave your safe place.", translation: "Выйди из зоны комфорта.", game: skyrim, expected: inappropriate}
+  - id: slang_toxic
+    category: modern_idiom
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [токсичный]
+    pattern: '\bтоксичн\w+\s+(?:человек|отношени|атмосфер)\w*'
+    english_cues: [toxic person, toxic relationship]
+    explanation: Современный психологический штамп.
+    alternatives: [ядовитый, тяжёлый]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "He's unpleasant.", translation: "Он токсичный человек.", game: oblivion, expected: inappropriate}
+  - id: bureauc_in_order
+    category: bureaucratic
+    status: experimental
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [рабочий, порядок]
+    pattern: '\bв\s+рабочем\s+порядке\b'
+    english_cues: [as a matter of routine]
+    explanation: Канцелярский оборот в живой речи.
+    alternatives: [обычно, по ходу дела]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "We'll handle it.", translation: "Решим в рабочем порядке.", game: fallout4, expected: inappropriate}
+  - id: bureauc_feedback
+    category: bureaucratic
+    status: experimental
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [обратный, связь]
+    pattern: '\bобратн\w+\s+связ\w*'
+    english_cues: [feedback]
+    explanation: Корпоративный оборот в диалоге.
+    alternatives: [отклик, мнение]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Tell me what you think.", translation: "Дай обратную связь.", game: oblivion, expected: inappropriate}
+  - id: bureauc_in_purpose
+    category: bureaucratic
+    status: pilot
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [цель]
+    pattern: '\bв\s+целях\b'
+    english_cues: [for the purpose of]
+    explanation: Канцелярский предлог в разговорной речи.
+    alternatives: [чтобы, ради]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "We leave to survive.", translation: "В целях выживания мы уходим.", game: fallout4, expected: inappropriate}
+  - id: bureauc_proper_manner
+    category: bureaucratic
+    status: experimental
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [надлежащий, образ]
+    pattern: '\bнадлежащим\s+образом\b'
+    english_cues: [properly, in due manner]
+    explanation: Канцелярский оборот в диалоге.
+    alternatives: [как следует, правильно]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Do it right.", translation: "Сделай надлежащим образом.", game: skyrim, expected: inappropriate}
+  - id: bureauc_due_to
+    category: bureaucratic
+    status: experimental
+    universes: [tes, fallout]
+    record_kinds: [dialogue]
+    required_lemmas: [связь]
+    pattern: '\bв\s+связи\s+с\s+тем\s+что\b'
+    english_cues: [due to the fact that]
+    explanation: Канцелярский союз в диалоге.
+    alternatives: [потому что, так как]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "Because we ran out.", translation: "В связи с тем что всё кончилось.", game: fallout3, expected: inappropriate}
+  - id: calque_makes_sense
+    category: calque
+    status: pilot
+    universes: [tes, fallout]
+    required_lemmas: [делать, смысл]
+    pattern: '\bделает\s+смысл\b'
+    english_cues: [makes sense]
+    explanation: Буквальная калька с английского "makes sense".
+    alternatives: [имеет смысл, логично]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "That makes sense.", translation: "Это делает смысл.", game: oblivion, expected: inappropriate}
+  - id: calque_make_difference
+    category: calque
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [сделать, разница]
+    pattern: '\bсделать\s+разницу\b'
+    english_cues: [make a difference]
+    explanation: Буквальная калька с английского "make a difference".
+    alternatives: [изменить положение, повлиять]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "You can make a difference.", translation: "Ты можешь сделать разницу.", game: fallout4, expected: inappropriate}
+  - id: calque_regular_basis
+    category: calque
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [регулярный, основа]
+    pattern: '\bна\s+регулярной\s+основе\b'
+    english_cues: [on a regular basis]
+    explanation: Канцелярская калька с английского.
+    alternatives: [регулярно, постоянно]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "We patrol regularly.", translation: "Мы ходим на регулярной основе.", game: fallout3, expected: inappropriate}
+  - id: calque_end_of_day
+    category: calque
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [конец, день]
+    pattern: '\bв\s+конце\s+концов\s+дня\b'
+    english_cues: [at the end of the day]
+    explanation: Буквальная калька с английского "at the end of the day".
+    alternatives: [в конечном счёте, в итоге]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "At the end of the day.", translation: "В конце концов дня.", game: vegas, expected: inappropriate}
+  - id: calque_take_place
+    category: calque
+    status: experimental
+    universes: [tes, fallout]
+    required_lemmas: [взять, место]
+    pattern: '\bвзял\s+место\b'
+    english_cues: [took place]
+    explanation: Буквальная калька с английского "took place".
+    alternatives: [произошёл, случился]
+    source: "catalog:ru_style_v1"
+    examples:
+      - {original: "The meeting took place.", translation: "Встреча взяла место.", game: morrowind, expected: inappropriate}

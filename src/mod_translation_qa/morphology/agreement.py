@@ -92,7 +92,7 @@ _ADVERBIAL_VOKRUG_NEXT = {
 }
 
 _RELATIVE_KOTORYI_NOMN = {"который", "которая", "которое", "которые"}
-_PUNCT_BARRIER = set(",.;:!?—–-()[]{}«»\"'“”\n\r")
+_PUNCT_BARRIER = set(",.;:!?—–-()[]{}«»\"'“”|\n\r\t^")
 
 
 def _has_barrier(segment: str, left_end: int, right_start: int) -> bool:

@@ -70,3 +70,71 @@ def export_patch(proposals: list[FixProposal], output_path: str | Path) -> tuple
             raise
         raise EetWriteError(f"Could not atomically export QA patch {target}: {exc}") from exc
     return target, len(updates)
+
+
+def export_versioned_patch(
+    *,
+    proposals: list[FixProposal],
+    output_path: str | Path,
+    project_id: str,
+    qa_run_id: str,
+    source_revision: str = "",
+    translation_revision: str = "",
+    reasons_by_issue: dict[str, str] | None = None,
+) -> tuple[Path, dict[str, object]]:
+    """Export a schema_version=2 correction package for Translation Core (QA-B03)."""
+    from mod_translation_qa.core.models import sha256_text
+
+    target = Path(output_path)
+    work_reason = find_translator_work_collision(target)
+    if work_reason:
+        raise EetWriteError(f"Protected translator path: {work_reason}")
+
+    by_record: dict[str, list[FixProposal]] = {}
+    for proposal in proposals:
+        by_record.setdefault(proposal.record_id, []).append(proposal)
+
+    corrections: list[dict[str, object]] = []
+    for record_id in sorted(by_record):
+        items = by_record[record_id]
+        before_text = items[0].before_text
+        after_text = _merge_record_proposals(items)
+        rules = sorted({f"{p.analyzer}.{p.rule_id}" for p in items})
+        reason_parts = [
+            reasons_by_issue.get(p.issue_id, p.rule_id)
+            for p in items
+            if reasons_by_issue
+        ]
+        corrections.append(
+            {
+                "record_id": record_id,
+                "record_ordinal": items[0].record_ordinal,
+                "expected_translation_sha256": sha256_text(before_text),
+                "proposed_translation": after_text,
+                "rule": rules[0] if len(rules) == 1 else ",".join(rules),
+                "reason": "; ".join(dict.fromkeys(reason_parts)) if reason_parts else rules[0],
+            }
+        )
+
+    payload: dict[str, object] = {
+        "schema_version": "2",
+        "project_id": project_id,
+        "source_revision": source_revision,
+        "translation_revision": translation_revision,
+        "qa_run_id": qa_run_id,
+        "corrections": corrections,
+    }
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f"{target.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        os.replace(temporary, target)
+    except Exception as exc:
+        temporary.unlink(missing_ok=True)
+        raise EetWriteError(f"Could not atomically export versioned QA patch {target}: {exc}") from exc
+    return target, payload

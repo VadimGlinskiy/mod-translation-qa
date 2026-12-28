@@ -48,6 +48,8 @@ _CACHEABLE_ANALYZERS = frozenset(
         "context_plot",
     }
 )
+# Pure row-local analyzers safe to memoize across identical texts within one run (QA-B07).
+_IN_RUN_MEMO_ANALYZERS = frozenset({"morphology", "syntax", "style", "semantic"})
 
 
 def _materialize_analyzer(analyzer, record: EetRecord, context: AnalyzerContext) -> list[Issue] | None:
@@ -123,6 +125,9 @@ class Pipeline:
         analyzer_checked: dict[str, int] = {name: 0 for name in self.analyzers}
         analyzer_skipped_rows: dict[str, int] = {name: 0 for name in self.analyzers}
         analyzer_err_counts: dict[str, int] = {name: 0 for name in self.analyzers}
+        analyzer_elapsed_ms: dict[str, float] = {name: 0.0 for name in self.analyzers}
+        analyzer_memo_hits: dict[str, int] = {name: 0 for name in self.analyzers}
+        in_run_memo: dict[tuple[str, str, str, str, str], list[Issue]] = {}
         truncated_by_limit = False
         parallel_names = [name for name, analyzer in self.analyzers.items() if analyzer.thread_safe]
         executor = (
@@ -301,8 +306,38 @@ class Pipeline:
                                 analyzer_checked[name] += 1
                             continue
                         analyzer_checked[name] += 1
+                        a_t0 = time.perf_counter()
                         try:
-                            produced = futures[name].result() if name in futures else analyzer.analyze(record, context)
+                            memo_key = None
+                            if name in _IN_RUN_MEMO_ANALYZERS and name not in futures:
+                                memo_key = (
+                                    name,
+                                    record.identity.grup,
+                                    record.identity.champ,
+                                    record.original,
+                                    record.translation,
+                                )
+                                if memo_key in in_run_memo:
+                                    analyzer_memo_hits[name] += 1
+                                    produced = [
+                                        it.model_copy(
+                                            update={
+                                                "issue_id": uuid.uuid4().hex,
+                                                "record_id": record.record_id,
+                                                "record_uid": record.record_uid,
+                                                "record_ordinal": record.ordinal,
+                                                "context": dict(it.context),
+                                            }
+                                        )
+                                        for it in in_run_memo[memo_key]
+                                    ]
+                                else:
+                                    raw_produced = analyzer.analyze(record, context)
+                                    memo_list = list(raw_produced) if raw_produced is not None else []
+                                    in_run_memo[memo_key] = [it.model_copy(deep=True) for it in memo_list]
+                                    produced = memo_list
+                            else:
+                                produced = futures[name].result() if name in futures else analyzer.analyze(record, context)
                             if produced is None:
                                 continue
                             for issue in produced:
@@ -334,6 +369,8 @@ class Pipeline:
                             stats.analyzer_errors.append(
                                 f"{name} at {path.name}:{record.record_id}: {type(exc).__name__}: {exc}"
                             )
+                        finally:
+                            analyzer_elapsed_ms[name] += (time.perf_counter() - a_t0) * 1000.0
                     if (
                         cache_repository is not None
                         and cache_key
@@ -456,9 +493,12 @@ class Pipeline:
                 "records_checked": analyzer_checked.get(name, 0),
                 "skipped_records": analyzer_skipped_rows.get(name, 0),
                 "error_count": analyzer_err_counts.get(name, 0),
+                "elapsed_ms": round(analyzer_elapsed_ms.get(name, 0.0), 2),
+                "memo_hits": analyzer_memo_hits.get(name, 0),
             }
             for name in self.analyzers
         }
+        total_memo_hits = sum(analyzer_memo_hits.values())
         coverage_report: dict[str, Any] = {
             "execution": execution_state,
             "scope": scope_state,
@@ -466,6 +506,12 @@ class Pipeline:
             "limitations": limitations,
             "files": file_coverage,
             "analyzers": analyzer_coverage,
+            "cache": {
+                "hits": cache_hits,
+                "misses": cache_misses,
+                "hit_ratio": round(cache_hits / max(1, cache_hits + cache_misses), 4),
+                "in_run_memo_hits": total_memo_hits,
+            },
         }
 
         summary = summarize(issues, records_checked=stats.records_checked)

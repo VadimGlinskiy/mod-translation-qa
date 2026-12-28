@@ -9,15 +9,22 @@ from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, Reco
 from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders, split_sentence_spans
 
 _EN_NEGATION = re.compile(
-    r"\b(?:not|no|never|none|nobody|nothing|neither|nor|cannot|forbidden|trespassing|unable|impossible|unstoppable|helpless|hopeless)\b|n't\b|\b[a-z]{3,}less\b",
+    r"\b(?:not|no|never|none|nobody|nothing|neither|nor|cannot|forbidden|trespassing|unable|impossible|unstoppable|helpless|hopeless|unless|without|lack|lacks|lacking|fail|fails|failed)\b|n't\b|\b[a-z]{3,}less\b",
     re.IGNORECASE,
 )
 _RU_CONCESSIVE_NI = re.compile(
     r"\b(?:кто|что|где|куда|откуда|когда|как|сколько|какой|какая|какое|какие)\s+бы\b[^.!?;]{0,40}\bни\b",
     re.IGNORECASE,
 )
+_RU_BENIGN_NEGATION = re.compile(
+    r"\bне\s+(?:помеша(?:ет|ют)|только|разобрать|иссяк(?:ла|нет)|зря|меша(?:ет|ют)|сомнева(?:юсь|йся)|удивительно|лишн(?:е|им|яя|ий))\b"
+    r"|\bума\s+не\s+приложу\b"
+    r"|\bбез\s+(?:оружия|труда|конца|сомнения|проблем|остановки|ведома)\b"
+    r"|^\s*ничего[.!]*\s*$",
+    re.IGNORECASE,
+)
 _RU_NEGATION = re.compile(
-    r"\b(?:не|ни|нет|никогда|ничего|никто|нигде|без|нельзя|невозможно|запрещено|отсутствует|отказаться|отказался|отказалась|лишен|лишена|недостаточно)\b",
+    r"\b(?:не|ни|нет|никогда|ничего|никто|нигде|без|нельзя|невозможно|запрещено|отсутствует|отказаться|отказался|отказалась|лишен|лишена|недостаточно|некогда|некуда|неоткуда|незачем|некому|нечего|нечем|некем)\b",
     re.IGNORECASE,
 )
 _DIGITS = re.compile(r"\d+")
@@ -149,35 +156,42 @@ class SemanticAnalyzer(BaseAnalyzer):
                 evidence=["ORIGINAL", "TRADUIT"],
             )
 
-        orig_neg = bool(_EN_NEGATION.search(orig_plain))
-        trans_for_neg = _RU_CONCESSIVE_NI.sub("", trans_plain)
-        trans_neg = bool(_RU_NEGATION.search(trans_for_neg))
-        if orig_neg and not trans_neg:
-            yield make_issue(
-                record,
-                analyzer=self.name,
-                rule_id="negation_lost",
-                severity=Severity.INFO,
-                category=IssueCategory.SEMANTIC,
-                message="Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
-                original_fragment=original[:160],
-                confidence=0.55,
-                source="heuristic",
-                evidence=["ORIGINAL", "TRADUIT"],
-            )
-        elif trans_neg and not orig_neg:
-            yield make_issue(
-                record,
-                analyzer=self.name,
-                rule_id="negation_added",
-                severity=Severity.INFO,
-                category=IssueCategory.SEMANTIC,
-                message="Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
-                original_fragment=translation[:160],
-                confidence=0.45,
-                source="heuristic",
-                evidence=["ORIGINAL", "TRADUIT"],
-            )
+        if " ".join(original.split()).casefold() != " ".join(translation.split()).casefold():
+            orig_neg = bool(_EN_NEGATION.search(orig_plain))
+            trans_for_neg = _RU_CONCESSIVE_NI.sub("", trans_plain)
+            trans_neg = bool(_RU_NEGATION.search(trans_for_neg))
+            trans_neg_strict = bool(_RU_NEGATION.search(_RU_BENIGN_NEGATION.sub("", trans_for_neg)))
+            if orig_neg and not trans_neg:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="negation_lost",
+                    severity=Severity.INFO,
+                    category=IssueCategory.SEMANTIC,
+                    message="Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+                    original_fragment=original[:160],
+                    confidence=0.55,
+                    source="heuristic",
+                    evidence=["ORIGINAL", "TRADUIT"],
+                )
+            elif trans_neg_strict and not orig_neg:
+                # Avoid noisy negation_added hints on long books/notes triggered only by preposition "без".
+                ru_matches = {m.casefold() for m in _RU_NEGATION.findall(_RU_BENIGN_NEGATION.sub("", trans_for_neg))}
+                if len(orig_plain) > 200 and ru_matches == {"без"}:
+                    pass
+                else:
+                    yield make_issue(
+                        record,
+                        analyzer=self.name,
+                        rule_id="negation_added",
+                        severity=Severity.INFO,
+                        category=IssueCategory.SEMANTIC,
+                        message="Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+                        original_fragment=translation[:160],
+                        confidence=0.35 if len(orig_plain) > 200 else 0.45,
+                        source="heuristic",
+                        evidence=["ORIGINAL", "TRADUIT"],
+                    )
 
         orig_sentences = len(split_sentence_spans(orig_plain))
         trans_sentences = len(split_sentence_spans(trans_plain))

@@ -4,11 +4,26 @@ import re
 from collections.abc import Iterable
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
-from mod_translation_qa.core.models import EetRecord, Issue, IssueCategory, RecordKind, Severity
+from mod_translation_qa.analyzers.style_appropriateness import check_style_appropriateness
+from mod_translation_qa.core.models import (
+    Actionability,
+    AutofixLevel,
+    ConfidenceLevel,
+    EetRecord,
+    Issue,
+    IssueCategory,
+    RecordKind,
+    ReviewStatus,
+    Severity,
+)
 from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders, split_sentence_spans
 
 _REPEAT_WORD_RE = re.compile(r"\b([А-Яа-яЁёA-Za-z]{3,})\s+\1\b", re.IGNORECASE)
 _DOUBLE_SPACE_RE = re.compile(r" {2,}")
+_SLANG_BOOK_RE = re.compile(
+    r"\b(?:окей|прикольно|чувак|норм|фигня|красавчик)\b",
+    re.IGNORECASE,
+)
 
 
 def _kind(record: EetRecord, context: AnalyzerContext) -> RecordKind:
@@ -71,6 +86,48 @@ class StyleAnalyzer(BaseAnalyzer):
                     fragment_start=start,
                     fragment_end=end,
                     confidence=0.6,
+                )
+        for hit in check_style_appropriateness(
+            profile_id=context.profile.meta.id,
+            kind=kind,
+            original=record.original,
+            translation=text,
+            morph=context.morph,
+            placeholder_patterns=context.profile.rules.placeholder_patterns,
+        ):
+            iss = make_issue(
+                record,
+                analyzer=self.name,
+                rule_id=hit.rule_id,
+                severity=Severity.INFO,
+                category=IssueCategory.STYLE,
+                message=hit.message,
+                original_fragment=hit.fragment,
+                fragment_start=hit.start,
+                fragment_end=hit.end,
+                confidence=0.45,
+                autofix_level=AutofixLevel.NONE,
+                source=hit.source,
+            )
+            iss.confidence_level = ConfidenceLevel.LOW
+            iss.review_status = ReviewStatus.NEEDS_REVIEW
+            iss.actionability = Actionability.REVIEW_ONLY
+            iss.blocking = False
+            yield iss
+        if kind == RecordKind.BOOK_TEXT:
+            reg_match = _SLANG_BOOK_RE.search(text)
+            if reg_match:
+                yield make_issue(
+                    record,
+                    analyzer=self.name,
+                    rule_id="contextual_register_hint",
+                    severity=Severity.INFO,
+                    category=IssueCategory.STYLE,
+                    message=f"Разговорный сленг в книжном тексте: «{reg_match.group(0)}»",
+                    original_fragment=reg_match.group(0),
+                    fragment_start=reg_match.start(),
+                    fragment_end=reg_match.end(),
+                    confidence=0.45,
                 )
         lowered = text.casefold()
         for cliche in context.dictionaries.style_cliches:
