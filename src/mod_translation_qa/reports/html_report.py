@@ -510,8 +510,10 @@ mark.hl-ins {
 .toast.show { opacity: 1; }
 [hidden] { display: none !important; }
 
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (max-width: 960px) {
   .compare-grid { grid-template-columns: 1fr; }
+  .issue-id, .meta-chips, .compare-text { overflow-wrap: anywhere; }
   .issue-summary { grid-template-columns: 1fr auto; }
   .row-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
   .row-main { grid-column: 1 / -1; }
@@ -1004,6 +1006,8 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
         <span class="status-pill" data-status="__STATUS__" data-incomplete="__INCOMPLETE__">__STATUS_LABEL__</span>
         <button type="button" class="util-btn" id="theme-toggle" title="Переключить тему">Тема</button>
         <button type="button" class="util-btn" id="export-decisions" title="Скачать локальные пометки вычитки">Экспорт решений JSON</button>
+        <button type="button" class="util-btn" id="import-decisions-btn" title="Восстановить пометки для этого снимка">Импорт решений JSON</button>
+        <input type="file" id="import-decisions-file" accept=".json,application/json" hidden>
       </div>
       <div class="meta-chips">
         <span>Профиль: <strong>__PROFILE__</strong></span>
@@ -1133,6 +1137,8 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
 
       document.getElementById("export-decisions").addEventListener("click", () => {
         const payload = {
+          schema_version: "1.0",
+          run_id: __RUN_ID_JSON__,
           file_sha256: __FILE_SHA256__,
           file_name: __FILE_NAME_JSON__,
           exported_at: new Date().toISOString(),
@@ -1147,6 +1153,53 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
         URL.revokeObjectURL(url);
         showToast("Решения выгружены в JSON");
       });
+
+      const importBtn = document.getElementById("import-decisions-btn");
+      const importInput = document.getElementById("import-decisions-file");
+      if (importBtn && importInput) {
+        importBtn.addEventListener("click", () => importInput.click());
+        importInput.addEventListener("change", () => {
+          const file = importInput.files && importInput.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result || ""));
+              if (!data || typeof data !== "object" || typeof data.decisions !== "object") {
+                showToast("Ошибка: некорректный JSON решений");
+                return;
+              }
+              if (data.file_sha256 && data.file_sha256 !== __FILE_SHA256__) {
+                showToast("Отклонено: файл решений относится к другому снимку");
+                return;
+              }
+              const knownIds = new Set(rows.map((r) => r.dataset.issueId).filter(Boolean));
+              let accepted = 0, conflicts = 0, unknown = 0;
+              Object.entries(data.decisions).forEach(([id, val]) => {
+                if (!knownIds.has(id)) { unknown += 1; return; }
+                if (decisions[id] && decisions[id] !== val) { conflicts += 1; return; }
+                decisions[id] = val;
+                accepted += 1;
+              });
+              saveDecisions();
+              rows.forEach((row) => {
+                const id = row.dataset.issueId;
+                const sel = row.querySelector(".review-select");
+                if (sel && decisions[id]) {
+                  sel.value = decisions[id];
+                  row.dataset.review = decisions[id];
+                }
+              });
+              showToast(`Импорт: принято ${accepted}, конфликтов ${conflicts}, неизвестных ${unknown}`);
+            } catch (_e) {
+              showToast("Ошибка: не удалось разобрать JSON");
+            } finally {
+              importInput.value = "";
+            }
+          };
+          reader.readAsText(file, "utf-8");
+        });
+      }
 
       // Copy buttons with file:// fallback
       document.addEventListener("click", (ev) => {
@@ -1356,6 +1409,7 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
         "__FILE_NAME__": file_name,
         "__FILE_NAME_JSON__": _safe_json_for_script(Path(result.file_path).name),
         "__FILE_SHA256__": _safe_json_for_script(result.file_sha256),
+        "__RUN_ID_JSON__": _safe_json_for_script(result.run_id),
         "__STATUS__": escape(status),
         "__INCOMPLETE__": "true" if incomplete else "false",
         "__STATUS_LABEL__": escape(status_label),
