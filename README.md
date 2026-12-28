@@ -351,6 +351,13 @@ uv run --locked modqa ai review "D:\Mods\MyMod_ru.xml" --record-id "INFO:0001:di
 
 </details>
 
+### Новое в подготовке 1.0
+
+- **Диагностика окружения:** `modqa doctor [--profile <game>]` проверяет профили, анализаторы, словари, Java/LanguageTool, SQLite, свободное место и офлайн-готовность.
+- **Уместность речи и анахронизмы (`QA-E`):** каталог `src/mod_translation_qa/resources/style_catalog.yaml` (31 запись: анахронизмы фэнтези, сетевой сленг XXI века, кальки, канцеляризмы в диалогах) проверяется через `modqa dictionary validate --profile <game>` и работает строго неблокирующе (`INFO`, без AutoFix).
+- **Автономный HTML-отчёт (`HTML-09`–`HTML-20`):** скрытие пустых секций, блок «Охват проверки и итоги», единый подсчёт `blocking`, кнопка «Следующее непроверенное», экспорт/импорт решений JSON (`schema_version`, `run_id`, `file_sha256`, счётчик `принято/конфликтов/неизвестных`) и опциональное сравнение двух прогонов.
+- **Документация и замеры:** [Замеры на 6 играх](docs/EVALUATION.md) · [Дорожная карта](ROADMAP.md) · [История изменений](CHANGELOG.md)
+
 [Разработка и тесты](docs/DEVELOPMENT.md) · [Оценка точности](docs/EVALUATION_PROTOCOL.md) · [GPL-3.0](LICENSE)
 
 ---
