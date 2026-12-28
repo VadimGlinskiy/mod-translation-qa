@@ -962,13 +962,14 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
     if incomplete and status == "passed":
         status_label = "Ошибок нет (проверка неполная)"
 
-    sections = "".join(
-        (
-            _render_section("blocking", "Блокирующие ошибки", "критичные и блокирующие", blocking, game_id, 0),
-            _render_section("warnings", "Предупреждения", "требуют внимания", warnings, game_id, len(blocking)),
-            _render_section("information", "Информация", "заметки и стиль", information, game_id, len(blocking) + len(warnings)),
-        )
-    )
+    non_empty_sections = []
+    if blocking:
+        non_empty_sections.append(_render_section("blocking", "Блокирующие ошибки", "критичные и блокирующие", blocking, game_id, 0))
+    if warnings:
+        non_empty_sections.append(_render_section("warnings", "Предупреждения", "требуют внимания", warnings, game_id, len(blocking)))
+    if information:
+        non_empty_sections.append(_render_section("information", "Информация", "заметки и стиль", information, game_id, len(blocking) + len(warnings)))
+    sections = "".join(non_empty_sections) or '<section class="issue-section"><p class="empty-section">Замечаний не найдено.</p></section>'
     context_files = _render_context_files(result)
     ctx_count_badge = f'<span class="ctx-inline">Контекст: <strong>{len(result.context_files)}</strong></span>'
     stats_panel = _render_stats_panel(issues)
@@ -1040,11 +1041,6 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
       <p class="filter-result" id="filter-result" aria-live="polite">Показано __TOTAL__ из __TOTAL__</p>
     </section>
 
-    __COVERAGE_DETAILS__
-    __COMPARISON_BLOCK__
-    __STATS_PANEL__
-    __CONTEXT_FILES__
-
     <div id="issue-sections">__SECTIONS__</div>
     <div id="grouped-view" hidden></div>
     <div class="load-more-bar" id="load-more-bar" hidden>
@@ -1052,6 +1048,11 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
       <button type="button" class="util-btn" id="load-all-btn">Показать все</button>
     </div>
     <p class="no-filter-results" id="no-filter-results" role="status">По выбранным фильтрам замечаний нет.</p>
+
+    __COMPARISON_BLOCK__
+    __COVERAGE_DETAILS__
+    __STATS_PANEL__
+    __CONTEXT_FILES__
 
     <footer class="footer">
       <span>Движок __ENGINE__</span>
