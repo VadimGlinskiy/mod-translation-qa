@@ -109,8 +109,8 @@ def test_html_report_stage14_compare_highlight_coverage_and_xss_safety() -> None
 
     # HTML-02: side-by-side original & translation with missing marker highlighted
     assert "Оригинал" in html and "Перевод" in html
-    assert '<mark class="hl-del">%PCName</mark>' in html
-    assert "missing-pill" in html and "− %PCName" in html
+    assert '<mark class="hl-ins">%PCName</mark>' in html
+    assert "Должно быть (как в оригинале):" in html and "%PCName" in html
     assert "С возвращением, %PCName!" in html
     assert "Соседний контекст" in html
 

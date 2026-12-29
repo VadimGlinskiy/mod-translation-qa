@@ -616,26 +616,26 @@ def _render_compare_block(issue: Issue) -> str:
     )
 
     if missing:
-        orig_html = _highlight_tokens(escape(orig_ex), missing, "hl-del")
+        orig_html = _highlight_tokens(escape(orig_ex), missing, "hl-ins")
     else:
         orig_html = _highlight_span(orig_ex, None, None, issue.original_fragment if not trad else "", "hl")
 
     if trad:
         if extra:
-            trad_html = _highlight_tokens(escape(trad_ex), extra, "hl")
+            trad_html = _highlight_tokens(escape(trad_ex), extra, "hl-del")
         else:
             trad_html = _highlight_span(trad_ex, adj_s, adj_e, issue.original_fragment, "hl")
         if missing:
-            pills = "".join(f'<span class="missing-pill">− {escape(m)}</span>' for m in missing[:8])
-            trad_html += f'<div class="marker-strip">Отсутствуют в переводе:{pills}</div>'
+            pills = "".join(f'<mark class="hl-ins">{escape(m)}</mark>' for m in missing[:8])
+            trad_html += f'<div class="marker-strip">Должно быть (как в оригинале): {pills}</div>'
     else:
         trad_html = '<span class="is-empty">(пустой перевод)</span>'
 
     sug_html = f'<div class="suggestion-line">Предложение: <mark class="hl-ins">{escape(issue.suggestion)}</mark></div>' if issue.suggestion else ""
     extra_note = ""
     if extra:
-        pills = "".join(f'<span class="missing-pill">+ {escape(x)}</span>' for x in extra[:8])
-        extra_note = f'<div class="marker-strip">Лишние в переводе:{pills}</div>'
+        pills = "".join(f'<span class="missing-pill">{escape(x)}</span>' for x in extra[:8])
+        extra_note = f'<div class="marker-strip">Лишнее / ошибочное в переводе: {pills}</div>'
 
     full_html = ""
     if orig_trimmed or trad_trimmed:
