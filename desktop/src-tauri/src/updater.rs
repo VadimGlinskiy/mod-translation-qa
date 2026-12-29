@@ -42,15 +42,26 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 
 pub fn check_github_release() -> UpdateCheckResult {
     let current = env!("CARGO_PKG_VERSION").to_string();
-    let api_url = format!("https://api.github.com/repos/{REPO}/releases?per_page=5");
+    let atom_url = format!("https://github.com/{REPO}/releases.atom");
+    // Use releases.atom instead of api.github.com to avoid the 60 req/hr unauthenticated rate limit
+    // while still detecting pre-releases.
     let ps = format!(
         "$ProgressPreference='SilentlyContinue'; \
          [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
-         $r=Invoke-RestMethod -Uri '{api_url}' -Headers @{{'User-Agent'='ModQA-Desktop/{current}'}} -TimeoutSec 15; \
-         if (-not $r -or $r.Count -eq 0) {{ '{{\"empty\":true}}' }} else {{ \
-           $rel = $r[0]; \
-           $asset = $rel.assets | Where-Object {{ $_.name -eq '{ASSET_PREFIX}' }} | Select-Object -First 1; \
-           @{{ tag_name=$rel.tag_name; html_url=$rel.html_url; download_url=if($asset){{$asset.browser_download_url}}else{{$null}}; asset_name=if($asset){{$asset.name}}else{{$null}} }} | ConvertTo-Json -Compress \
+         $feed=Invoke-WebRequest -Uri '{atom_url}' -Headers @{{'User-Agent'='ModQA-Desktop/{current}'}} -UseBasicParsing -TimeoutSec 15; \
+         $m=[regex]::Match($feed.Content, '/releases/tag/([^\"''<>\\s]+)'); \
+         if (-not $m.Success) {{ \
+           @{{ empty=$true }} | ConvertTo-Json -Compress \
+         }} else {{ \
+           $tag=$m.Groups[1].Value; \
+           $html='https://github.com/{REPO}/releases/tag/' + $tag; \
+           $dl='https://github.com/{REPO}/releases/download/' + $tag + '/{ASSET_PREFIX}'; \
+           $hasAsset=$false; \
+           try {{ \
+             $h=Invoke-WebRequest -Uri $dl -Method Head -MaximumRedirection 5 -UseBasicParsing -TimeoutSec 10; \
+             if ($h.StatusCode -eq 200) {{ $hasAsset=$true }} \
+           }} catch {{ $hasAsset=$false }} \
+           @{{ tag_name=$tag; html_url=$html; download_url=if($hasAsset){{$dl}}else{{$null}}; asset_name=if($hasAsset){{'{ASSET_PREFIX}'}}else{{$null}} }} | ConvertTo-Json -Compress \
          }}"
     );
 
@@ -141,6 +152,51 @@ pub fn check_github_release() -> UpdateCheckResult {
     }
 }
 
+pub fn build_update_script(
+    download_url: &str,
+    zip_path: &str,
+    extract_dir: &str,
+    pid: u32,
+    app_dir: &str,
+    exe_path: &str,
+) -> String {
+    let engine_dir = PathBuf::from(app_dir).join("engine");
+    let engine_prefix = engine_dir.to_string_lossy().to_string();
+    format!(
+        "$ErrorActionPreference='Stop'\n\
+         $ProgressPreference='SilentlyContinue'\n\
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\n\
+         Invoke-WebRequest -Uri '{url}' -OutFile '{zip}' -UseBasicParsing\n\
+         if (Test-Path -LiteralPath '{ext}') {{ Remove-Item -LiteralPath '{ext}' -Recurse -Force }}\n\
+         Expand-Archive -Path '{zip}' -DestinationPath '{ext}' -Force\n\
+         while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 300 }}\n\
+         $enginePrefix = '{eng}'\n\
+         Get-CimInstance Win32_Process -Filter \"Name='modqa.exe'\" -ErrorAction SilentlyContinue | \
+           Where-Object {{ $_.ExecutablePath -and $_.ExecutablePath.StartsWith($enginePrefix, [System.StringComparison]::OrdinalIgnoreCase) }} | \
+           ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}\n\
+         Start-Sleep -Milliseconds 300\n\
+         $copied = $false\n\
+         for ($i = 0; $i -lt 5; $i++) {{\n\
+           try {{\n\
+             Copy-Item -Path (Join-Path '{ext}' '*') -Destination '{app}' -Recurse -Force\n\
+             $copied = $true\n\
+             break\n\
+           }} catch {{\n\
+             Start-Sleep -Milliseconds 500\n\
+           }}\n\
+         }}\n\
+         if (-not $copied) {{ throw 'Не удалось скопировать файлы обновления (папка приложения занята)' }}\n\
+         Start-Process -FilePath '{exe}'\n",
+        url = download_url.replace('\'', "''"),
+        zip = zip_path.replace('\'', "''"),
+        ext = extract_dir.replace('\'', "''"),
+        pid = pid,
+        eng = engine_prefix.replace('\'', "''"),
+        app = app_dir.replace('\'', "''"),
+        exe = exe_path.replace('\'', "''"),
+    )
+}
+
 pub fn download_and_launch_updater(download_url: &str) -> Result<String, String> {
     if !download_url.starts_with("https://github.com/") {
         return Err("Разрешено скачивание обновлений только с https://github.com/".to_string());
@@ -157,22 +213,13 @@ pub fn download_and_launch_updater(download_url: &str) -> Result<String, String>
     let extract_dir = tmp_dir.join("extracted");
     let script_path = tmp_dir.join("apply_update.ps1");
 
-    let script = format!(
-        "$ErrorActionPreference='Stop'\n\
-         $ProgressPreference='SilentlyContinue'\n\
-         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\n\
-         Invoke-WebRequest -Uri '{url}' -OutFile '{zip}' -UseBasicParsing\n\
-         if (Test-Path '{ext}') {{ Remove-Item -LiteralPath '{ext}' -Recurse -Force }}\n\
-         Expand-Archive -Path '{zip}' -DestinationPath '{ext}' -Force\n\
-         while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 300 }}\n\
-         Copy-Item -Path (Join-Path '{ext}' '*') -Destination '{app}' -Recurse -Force\n\
-         Start-Process -FilePath '{exe}'\n",
-        url = download_url.replace('\'', "''"),
-        zip = zip_path.display().to_string().replace('\'', "''"),
-        ext = extract_dir.display().to_string().replace('\'', "''"),
-        pid = pid,
-        app = app_dir.display().to_string().replace('\'', "''"),
-        exe = current_exe.display().to_string().replace('\'', "''"),
+    let script = build_update_script(
+        download_url,
+        &zip_path.to_string_lossy(),
+        &extract_dir.to_string_lossy(),
+        pid,
+        &app_dir.to_string_lossy(),
+        &current_exe.to_string_lossy(),
     );
     std::fs::write(&script_path, script).map_err(|e| e.to_string())?;
 
@@ -197,5 +244,21 @@ mod tests {
         assert!(is_newer("1.0.0", "0.9.9"));
         assert!(!is_newer("v0.1.0", "0.1.0"));
         assert!(!is_newer("v0.0.9", "0.1.0"));
+    }
+
+    #[test]
+    fn test_build_update_script_stops_engine() {
+        let s = build_update_script(
+            "https://github.com/VadimGlinskiy/mod-translation-qa/releases/download/v0.2.0/ModQA-Desktop-light-win-x64.zip",
+            r"C:\Temp\update.zip",
+            r"C:\Temp\extracted",
+            1234,
+            r"C:\Apps\ModQA",
+            r"C:\Apps\ModQA\ModQA.exe",
+        );
+        assert!(s.contains("Name='modqa.exe'"));
+        assert!(s.contains(r"C:\Apps\ModQA\engine"));
+        assert!(s.contains("Stop-Process"));
+        assert!(s.contains("Expand-Archive"));
     }
 }
