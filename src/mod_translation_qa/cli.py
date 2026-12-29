@@ -150,6 +150,31 @@ def check(
             progress=not quiet,
             **extra_kwargs,
         )
+        decisions_path = (file if file.is_dir() else file.parent) / ".qa_decisions.json"
+        if not file.is_dir() and decisions_path.is_file():
+            from mod_translation_qa.core.models import sha256_text
+            from mod_translation_qa.storage.decisions import DecisionStore
+            saved = [d for d in DecisionStore(decisions_path)._load_all() if d.mod_scope == file.stem and d.verdict == "false_positive"]
+            if saved:
+                kept = []
+                suppressed = 0
+                for issue in result.issues:
+                    trad_sha = sha256_text(issue.translated_text or "")
+                    matched = any(
+                        d.rule_id == issue.rule_id and (
+                            d.scope == "project"
+                            or (d.record_uid == issue.record_id and (not d.translation_sha256 or d.translation_sha256 == trad_sha))
+                        )
+                        for d in saved
+                    )
+                    if matched:
+                        suppressed += 1
+                    else:
+                        kept.append(issue)
+                if suppressed:
+                    result.issues = kept
+                    result.summary["total"] = len(kept)
+                    result.summary["suppressed_by_decisions"] = suppressed
     except (QaError, ValueError) as exc:
         _fail(exc)
         return
@@ -741,6 +766,56 @@ def ai_review(
             indent=2,
         )
     )
+
+
+@app.command("serve")
+def serve(
+    file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="Target EET/XML file to inspect and patch live"),
+    report_json: Optional[Path] = typer.Option(None, "--report-json", help="Reuse an existing QA JSON report instead of re-running check"),
+    profile: str = typer.Option("skyrim", "--profile", "-p"),
+    bdd: Optional[Path] = typer.Option(None, "--bdd", help="Path to translator bdd.sqlite for lore-term checks"),
+    port: int = typer.Option(8765, "--port", help="Localhost port (0 = auto)"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open browser automatically"),
+    language_tool: bool = typer.Option(False, "--language-tool/--no-language-tool"),
+) -> None:
+    """Serve the interactive HTML QA report locally with live Apply / Rollback buttons."""
+    import json
+    import webbrowser
+    from mod_translation_qa.core.models import QaRunResult
+    from mod_translation_qa.server import create_server
+
+    if report_json is not None:
+        if not report_json.is_file():
+            _fail(QaError(f"Report JSON not found: {report_json}"))
+            return
+        result = QaRunResult.from_dict(json.loads(report_json.read_text(encoding="utf-8"))) if hasattr(QaRunResult, "from_dict") else QaRunResult(**json.loads(report_json.read_text(encoding="utf-8")))
+    else:
+        config = _config(language_tool=language_tool)
+        engine = QAEngine(profile, config)
+        extra_kwargs: dict = {}
+        if bdd is not None:
+            from mod_translation_qa.context.discovery import ContextDiscovery, _load_reference_pairs
+            if not bdd.is_file():
+                _fail(QaError(f"BDD database not found: {bdd}"))
+                return
+            project_context = ContextDiscovery().discover(file)
+            project_context.reference_pairs.extend(_load_reference_pairs(bdd, "bdd_database", project_context))
+            extra_kwargs["context"] = project_context
+        result = engine.check_file(file, progress=True, **extra_kwargs)
+
+    server, _state = create_server(file, result, port=port)
+    actual_port = server.server_address[1]
+    url = f"http://127.0.0.1:{actual_port}/"
+    typer.echo(f"modqa serve listening on {url} (target: {file.resolve()})")
+    typer.echo("Press Ctrl+C to stop.")
+    if not no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        typer.echo("\nStopping server.")
+    finally:
+        server.server_close()
 
 
 @app.command("doctor")

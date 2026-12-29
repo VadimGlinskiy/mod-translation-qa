@@ -828,7 +828,7 @@ def _render_issue(issue: Issue, game_id: str, idx: int) -> str:
     copy_frag = escape(issue.original_fragment or issue.original_text[:200] or "")
     search_attr = escape(_search_blob(issue, rule_label))
 
-    return f"""<details class="issue-row" data-key="{issue_key}" data-game="{escape(game_id)}" data-category="{escape(issue.category.value)}" data-severity="{escape(severity)}" data-analyzer="{escape(issue.analyzer)}" data-rule="{escape(issue.rule_id)}" data-rule-label="{escape(rule_label)}" data-record="{escape(issue.record_id)}" data-chunk="{escape(issue.chunk)}" data-search="{search_attr}" data-review="open">
+    return f"""<details class="issue-row" data-key="{issue_key}" data-game="{escape(game_id)}" data-category="{escape(issue.category.value)}" data-severity="{escape(severity)}" data-analyzer="{escape(issue.analyzer)}" data-rule="{escape(issue.rule_id)}" data-rule-label="{escape(rule_label)}" data-record="{escape(issue.record_id)}" data-suggestion="{escape(issue.suggestion or '')}" data-chunk="{escape(issue.chunk)}" data-search="{search_attr}" data-review="open">
   <summary class="issue-summary">
     <span class="severity-cell"><span class="severity-badge severity-{escape(severity)}">{escape(_label(severity, _SEVERITY_LABELS))}</span></span>
     <span class="row-meta"><code class="record-id">{escape(issue.record_id)}</code><span class="rule-sub">{escape(analyzer)} · {escape(rule_label)}</span></span>

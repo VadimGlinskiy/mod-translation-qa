@@ -25,7 +25,13 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
    For full standalone audit reports (JSON/HTML), use:
 
    ```powershell
-   modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --report json --output ".\qa_workspace\MyMod.report.json" --quiet
+   modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --bdd "D:\Projects\oblivion-mod-translator\data\bdd.sqlite" --report json --output ".\qa_workspace\MyMod.report.json" --quiet
+   ```
+
+   To let the user review findings in a browser with live **Применить исправление** / **Откатить** / **Отклонить (ложное)** buttons (saved automatically to `.qa_decisions.json` next to the XML), launch `modqa serve` and share the local URL:
+
+   ```powershell
+   modqa serve "D:\Mods\MyMod.ru.xml" --report-json ".\qa_workspace\MyMod.report.json"
    ```
 
    Always inspect `coverage.complete_check`, `coverage.limitations`, and `analyzers.status`. Never claim a clean full pass when `complete_check` is `false`.
