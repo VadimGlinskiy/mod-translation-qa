@@ -94,6 +94,15 @@ impl WorkerProcess {
     }
 
     pub fn kill(&mut self) {
+        let pid = self.child.id();
+        #[cfg(target_os = "windows")]
+        {
+            // Terminate the whole process tree so LanguageTool's java.exe never orphans.
+            let _ = Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
