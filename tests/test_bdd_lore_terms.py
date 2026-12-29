@@ -96,6 +96,16 @@ def test_bdd_lore_term_accepts_inflected_russian_form() -> None:
     assert not [i for i in issues if i.rule_id == "bdd_lore_term_mismatch"]
 
 
+def test_bdd_lore_term_accepts_inflected_rare_toponym() -> None:
+    ctx = _ctx([_bdd("LCTN", "FULL", "Eastmarch", "Истмарк")])
+    analyzer = TerminologyAnalyzer()
+    issues = list(analyzer.analyze(_rec(
+        "The sulfur pools of Eastmarch are lovely!",
+        "Серные бассейны Истмарка прекрасны!",
+    ), ctx))
+    assert not [i for i in issues if i.rule_id == "bdd_lore_term_mismatch"]
+
+
 def test_bdd_lore_term_longest_match_and_no_exact_duplicate() -> None:
     ctx = _ctx([
         _bdd("FACT", "FULL", "Brotherhood of Steel", "Братство Стали"),

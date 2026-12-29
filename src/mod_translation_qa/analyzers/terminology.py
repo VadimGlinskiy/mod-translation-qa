@@ -31,11 +31,13 @@ def _surface_words(text: str) -> list[str]:
     return re.findall(r"[A-Za-zА-Яа-яЁё0-9]+", text.casefold().replace("ё", "е"))
 
 
-_DERIVATIONAL_SUFFIX_RE = re.compile(r"^(?:ск|ов|ев|ин|енн|н)[а-яё]{0,3}$")
+_DERIVATIONAL_SUFFIX_RE = re.compile(
+    r"^(?:[аяуоеиыю]|ом|ем|ой|ей|ым|им|ов|ев|ам|ям|ах|ях|ами|ями|(?:ск|ов|ев|ин|енн|н)[а-яё]{0,3})$"
+)
 
 
 def _matches_single_word_stem(translation_words: list[str], target_word: str) -> bool:
-    """Match exact lemma/surface OR Russian derivational adjective (e.g. двемер -> двемерский)."""
+    """Match exact lemma/surface, Russian case endings on rare proper nouns (Истмарк -> Истмарка), or derivational adjectives."""
     if target_word in translation_words:
         return True
     if len(target_word) < 4:
