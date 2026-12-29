@@ -216,7 +216,16 @@ pub fn build_update_script(
          Start-Sleep -Milliseconds 300\n\
          if (Test-Path -LiteralPath '{bak}') {{ Remove-Item -LiteralPath '{bak}' -Recurse -Force }}\n\
          New-Item -ItemType Directory -Path '{bak}' -Force | Out-Null\n\
-         Copy-Item -Path (Join-Path '{app}' 'ModQA.exe') -Destination '{bak}' -Force -ErrorAction SilentlyContinue\n\
+         # Full-bundle backup (ModQA.exe + engine/) for atomic rollback (AUD2-09)\n\
+         if (Test-Path -LiteralPath (Join-Path '{app}' 'ModQA.exe')) {{ Copy-Item -LiteralPath (Join-Path '{app}' 'ModQA.exe') -Destination (Join-Path '{bak}' 'ModQA.exe') -Force }}\n\
+         if (Test-Path -LiteralPath '{eng}') {{ Copy-Item -LiteralPath '{eng}' -Destination (Join-Path '{bak}' 'engine') -Recurse -Force }}\n\
+         function Restore-FullBackup {{\n\
+           if (Test-Path -LiteralPath (Join-Path '{bak}' 'ModQA.exe')) {{ Copy-Item -LiteralPath (Join-Path '{bak}' 'ModQA.exe') -Destination (Join-Path '{app}' 'ModQA.exe') -Force -ErrorAction SilentlyContinue }}\n\
+           if (Test-Path -LiteralPath (Join-Path '{bak}' 'engine')) {{\n\
+             if (Test-Path -LiteralPath '{eng}') {{ Remove-Item -LiteralPath '{eng}' -Recurse -Force -ErrorAction SilentlyContinue }}\n\
+             Copy-Item -LiteralPath (Join-Path '{bak}' 'engine') -Destination '{eng}' -Recurse -Force -ErrorAction SilentlyContinue\n\
+           }}\n\
+         }}\n\
          $copied = $false\n\
          for ($i = 0; $i -lt 5; $i++) {{\n\
            try {{\n\
@@ -228,15 +237,23 @@ pub fn build_update_script(
            }}\n\
          }}\n\
          if (-not $copied) {{\n\
-           Copy-Item -Path (Join-Path '{bak}' 'ModQA.exe') -Destination '{app}' -Force -ErrorAction SilentlyContinue\n\
+           Restore-FullBackup\n\
            throw 'Не удалось скопировать файлы обновления (папка приложения занята)'\n\
+         }}\n\
+         # Post-install worker handshake check before declaring update successful (AUD2-09)\n\
+         $newEngine = Join-Path '{app}' 'engine\\modqa.exe'\n\
+         $probe = '{{\"request_id\":\"upd1\",\"method\":\"engine.info\",\"params\":{{\"protocol_version\":\"1.0\"}}}}' | & $newEngine worker --stdio\n\
+         if ($LASTEXITCODE -ne 0 -or -not ($probe -match '\"ok\"\\s*:\\s*true')) {{\n\
+           Restore-FullBackup\n\
+           throw 'Новый движок не прошёл handshake — выполнен полный откат комплекта'\n\
          }}\n\
          try {{\n\
            Start-Process -FilePath '{exe}'\n\
          }} catch {{\n\
-           Copy-Item -Path (Join-Path '{bak}' 'ModQA.exe') -Destination '{app}' -Force -ErrorAction SilentlyContinue\n\
+           Restore-FullBackup\n\
            throw\n\
-         }}\n",
+         }}\n\
+         Remove-Item -LiteralPath '{bak}' -Recurse -Force -ErrorAction SilentlyContinue\n",
         sums_url = sums_url.replace('\'', "''"),
         sums = sums_path.replace('\'', "''"),
         url = download_url.replace('\'', "''"),
@@ -316,6 +333,8 @@ mod tests {
         assert!(s.contains("ZipFile"));
         assert!(s.contains("SHA256SUMS.txt"));
         assert!(s.contains("Get-FileHash"));
+        assert!(s.contains("Restore-FullBackup"));
+        assert!(s.contains("engine.info"));
         assert!(is_allowed_download_url(
             "https://github.com/VadimGlinskiy/mod-translation-qa/releases/download/v0.2.0/ModQA-Desktop-light-win-x64.zip"
         ));
