@@ -60,6 +60,14 @@ def _live_injection(token: str, xml_path: Path) -> str:
 .modqa-reject-btn:hover {{ background: #334155; }}
 .modqa-reject-scope {{ margin-left: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 12px; }}
 .modqa-live-msg {{ display: inline-block; margin-left: 8px; font-size: 12px; color: #334155; }}
+.modqa-toggle-done {{
+  padding: 4px 10px; border: 1px solid #475569; border-radius: 6px;
+  background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 12px;
+}}
+.modqa-toggle-done:hover {{ background: #334155; }}
+details.issue-row.modqa-done {{ display: none; }}
+body.modqa-show-done details.issue-row.modqa-done {{ display: block; opacity: 0.6; }}
+body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px solid #15803d; }}
 </style>
 <script>
 (() => {{
@@ -71,14 +79,52 @@ def _live_injection(token: str, xml_path: Path) -> str:
   bar.className = "modqa-live-bar";
   bar.innerHTML = '<span><strong>modqa serve</strong> (локальный режим)</span>' +
     '<code>' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
+    '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Показать обработанные (0)</button>' +
     '<span class="modqa-live-status" id="modqaLiveCount">Применено: 0 · Отклонено: 0</span>';
   document.body.prepend(bar);
 
   let appliedCount = 0;
   let rejectedCount = 0;
+  let showDone = false;
   const setCount = () => {{
     const el = document.getElementById("modqaLiveCount");
     if (el) el.textContent = "Применено: " + appliedCount + " · Отклонено: " + rejectedCount;
+    const tgl = document.getElementById("modqaToggleDone");
+    const doneTotal = document.querySelectorAll("details.issue-row.modqa-done").length;
+    if (tgl) tgl.textContent = (showDone ? "Скрыть обработанные (" : "Показать обработанные (") + doneTotal + ")";
+  }};
+  const toggleBtn = document.getElementById("modqaToggleDone");
+  if (toggleBtn) {{
+    toggleBtn.addEventListener("click", () => {{
+      showDone = !showDone;
+      document.body.classList.toggle("modqa-show-done", showDone);
+      setCount();
+    }});
+  }}
+  const adjustSectionCount = (row, delta) => {{
+    const sec = row.closest("section.issue-section");
+    if (!sec) return;
+    const badge = sec.querySelector(".section-count");
+    if (!badge) return;
+    const n = parseInt(badge.textContent || "0", 10);
+    if (!Number.isNaN(n)) badge.textContent = String(Math.max(0, n + delta));
+  }};
+  const markDone = (row, reviewState) => {{
+    if (row.classList.contains("modqa-done")) return;
+    row.open = false;
+    row.classList.add("modqa-done");
+    row.dataset.review = reviewState;
+    const sel = row.querySelector(".review-select");
+    if (sel) sel.value = reviewState;
+    adjustSectionCount(row, -1);
+  }};
+  const markUndone = (row) => {{
+    if (!row.classList.contains("modqa-done")) return;
+    row.classList.remove("modqa-done");
+    row.dataset.review = "open";
+    const sel = row.querySelector(".review-select");
+    if (sel) sel.value = "open";
+    adjustSectionCount(row, 1);
   }};
 
   async function loadRecordText(recordId, textarea, msgEl) {{
@@ -156,9 +202,7 @@ def _live_injection(token: str, xml_path: Path) -> str:
         rollbackBtn.dataset.backup = data.backup_path || "";
         rollbackBtn.style.display = data.backup_path ? "inline-block" : "none";
         msg.textContent = "Применено ✓";
-        const sel = row.querySelector(".review-select");
-        if (sel) sel.value = "resolved";
-        row.dataset.review = "resolved";
+        markDone(row, "resolved");
         appliedCount += 1;
         setCount();
         applyBtn.disabled = false;
@@ -187,6 +231,7 @@ def _live_injection(token: str, xml_path: Path) -> str:
         }}
         msg.textContent = "Откат выполнен";
         rollbackBtn.style.display = "none";
+        markUndone(row);
         ta.dataset.loaded = "0";
         await loadRecordText(recordId, ta, msg);
         appliedCount = Math.max(0, appliedCount - 1);
@@ -220,10 +265,13 @@ def _live_injection(token: str, xml_path: Path) -> str:
           rejectBtn.disabled = false;
           return;
         }}
-        msg.textContent = scopeSel.value === "project" ? "Исключено для всего мода ✓" : "Исключено для этой записи ✓";
-        const sel = row.querySelector(".review-select");
-        if (sel) sel.value = "false_positive";
-        row.dataset.review = "false_positive";
+        if (scopeSel.value === "project") {{
+          msg.textContent = "Исключено для всего мода ✓";
+          document.querySelectorAll('details.issue-row[data-rule="' + CSS.escape(ruleId) + '"]').forEach((r) => markDone(r, "false_positive"));
+        }} else {{
+          msg.textContent = "Исключено для этой записи ✓";
+          markDone(row, "false_positive");
+        }}
         rejectedCount += 1;
         setCount();
       }} catch (e) {{
