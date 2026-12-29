@@ -32,41 +32,54 @@ def _live_injection(token: str, xml_path: Path) -> str:
 <style>
 .modqa-live-bar {{
   position: sticky; top: 0; z-index: 999;
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 8px 16px; background: #0f172a; color: #f8fafc;
   font-size: 13px; border-bottom: 1px solid #334155;
 }}
-.modqa-live-bar code {{ color: #93c5fd; background: #1e293b; padding: 2px 6px; border-radius: 4px; }}
-.modqa-live-bar .modqa-live-status {{ margin-left: auto; color: #86efac; }}
+.modqa-live-bar code {{ color: #93c5fd; background: #1e293b; padding: 2px 6px; border-radius: 4px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.modqa-live-bar .modqa-live-status {{ margin-left: auto; color: #86efac; font-variant-numeric: tabular-nums; }}
+.modqa-progress-track {{ width: 100%; height: 3px; background: #1e293b; position: sticky; top: 44px; z-index: 998; }}
+.modqa-progress-fill {{ height: 100%; width: 0%; background: #22c55e; transition: width 0.2s ease; }}
 .modqa-live-panel {{
   margin: 10px 0; padding: 10px 12px;
   background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
 }}
 .modqa-live-panel textarea {{
-  width: 100%; min-height: 62px; padding: 6px 8px; margin: 6px 0;
-  font-family: inherit; font-size: 13px; border: 1px solid #94a3b8; border-radius: 6px;
-  box-sizing: border-box;
+  width: 100%; min-height: 68px; padding: 7px 9px; margin: 6px 0;
+  font-family: inherit; font-size: 13px; line-height: 1.45;
+  border: 1px solid #94a3b8; border-radius: 6px; box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }}
-.modqa-apply-btn, .modqa-rollback-btn, .modqa-reject-btn {{
+.modqa-live-panel textarea.modqa-dirty {{ border-color: #2563eb; background: #eff6ff; }}
+.modqa-live-actions {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }}
+.modqa-apply-btn, .modqa-rollback-btn, .modqa-reject-btn, .modqa-use-sug-btn, .modqa-reset-btn {{
   padding: 5px 12px; border: 0; border-radius: 6px; cursor: pointer;
   font-size: 12px; font-weight: 600;
 }}
 .modqa-apply-btn {{ background: #15803d; color: #fff; }}
 .modqa-apply-btn:hover {{ background: #166534; }}
 .modqa-apply-btn:disabled {{ background: #94a3b8; cursor: default; }}
-.modqa-rollback-btn {{ background: #b91c1c; color: #fff; margin-left: 6px; }}
+.modqa-use-sug-btn {{ background: #0369a1; color: #fff; }}
+.modqa-use-sug-btn:hover {{ background: #075985; }}
+.modqa-reset-btn {{ background: #e2e8f0; color: #1e293b; }}
+.modqa-reset-btn:hover {{ background: #cbd5e1; }}
+.modqa-rollback-btn {{ background: #b91c1c; color: #fff; }}
 .modqa-rollback-btn:hover {{ background: #991b1b; }}
-.modqa-reject-btn {{ background: #475569; color: #fff; margin-left: 6px; }}
+.modqa-reject-btn {{ background: #475569; color: #fff; }}
 .modqa-reject-btn:hover {{ background: #334155; }}
-.modqa-reject-scope {{ margin-left: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 12px; }}
-.modqa-live-msg {{ display: inline-block; margin-left: 8px; font-size: 12px; color: #334155; }}
+.modqa-reject-scope, .modqa-rule-jump {{ padding: 4px 7px; border-radius: 6px; border: 1px solid #64748b; font-size: 12px; }}
+.modqa-rule-jump {{ background: #1e293b; color: #e2e8f0; max-width: 240px; }}
+.modqa-live-msg {{ font-size: 12px; color: #334155; margin-left: 4px; }}
 .modqa-toggle-done {{
   padding: 4px 10px; border: 1px solid #475569; border-radius: 6px;
   background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 12px;
 }}
 .modqa-toggle-done:hover {{ background: #334155; }}
+.modqa-auto-next {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #cbd5e1; cursor: pointer; }}
 details.issue-row.modqa-done {{ display: none; }}
+details.issue-row.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done {{ display: block; opacity: 0.6; }}
+body.modqa-show-done details.issue-row.modqa-done.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px solid #15803d; }}
 </style>
 <script>
@@ -77,21 +90,64 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
 
   const bar = document.createElement("div");
   bar.className = "modqa-live-bar";
-  bar.innerHTML = '<span><strong>modqa serve</strong> (локальный режим)</span>' +
-    '<code>' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
-    '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Показать обработанные (0)</button>' +
-    '<span class="modqa-live-status" id="modqaLiveCount">Применено: 0 · Отклонено: 0</span>';
+  const allRows = Array.from(document.querySelectorAll("details.issue-row"));
+  const ruleCounts = new Map();
+  allRows.forEach((r) => {{
+    const rule = r.dataset.rule || "other";
+    ruleCounts.set(rule, (ruleCounts.get(rule) || 0) + 1);
+  }});
+  const ruleOptions = Array.from(ruleCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([rule, cnt]) => '<option value="' + rule.replace(/"/g, "&quot;") + '">' + rule.replace(/</g, "&lt;") + ' (' + cnt + ')</option>')
+    .join("");
+
+  bar.innerHTML = '<span><strong>modqa serve</strong></span>' +
+    '<code title="' + XML_PATH.replace(/"/g, "&quot;") + '">' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
+    '<select class="modqa-rule-jump" id="modqaRuleFilter"><option value="">Все правила (' + allRows.length + ')</option>' + ruleOptions + '</select>' +
+    '<label class="modqa-auto-next"><input type="checkbox" id="modqaAutoNext" checked> Автопереход</label>' +
+    '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Обработанные (0)</button>' +
+    '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + allRows.length + ' · Применено: 0 · Отклонено: 0</span>';
+  const progressTrack = document.createElement("div");
+  progressTrack.className = "modqa-progress-track";
+  progressTrack.innerHTML = '<div class="modqa-progress-fill" id="modqaProgressFill"></div>';
+  document.body.prepend(progressTrack);
   document.body.prepend(bar);
 
   let appliedCount = 0;
   let rejectedCount = 0;
   let showDone = false;
+  let autoNext = true;
   const setCount = () => {{
-    const el = document.getElementById("modqaLiveCount");
-    if (el) el.textContent = "Применено: " + appliedCount + " · Отклонено: " + rejectedCount;
-    const tgl = document.getElementById("modqaToggleDone");
     const doneTotal = document.querySelectorAll("details.issue-row.modqa-done").length;
-    if (tgl) tgl.textContent = (showDone ? "Скрыть обработанные (" : "Показать обработанные (") + doneTotal + ")";
+    const left = Math.max(0, allRows.length - doneTotal);
+    const el = document.getElementById("modqaLiveCount");
+    if (el) el.textContent = "Осталось: " + left + " · Применено: " + appliedCount + " · Отклонено: " + rejectedCount;
+    const tgl = document.getElementById("modqaToggleDone");
+    if (tgl) tgl.textContent = (showDone ? "Скрыть обработанные (" : "Обработанные (") + doneTotal + ")";
+    const fill = document.getElementById("modqaProgressFill");
+    if (fill && allRows.length > 0) fill.style.width = ((doneTotal / allRows.length) * 100).toFixed(1) + "%";
+  }};
+  const ruleFilter = document.getElementById("modqaRuleFilter");
+  if (ruleFilter) {{
+    ruleFilter.addEventListener("change", () => {{
+      const wanted = ruleFilter.value;
+      allRows.forEach((r) => {{
+        r.classList.toggle("modqa-rule-hidden", Boolean(wanted) && r.dataset.rule !== wanted);
+      }});
+    }});
+  }}
+  const autoNextCb = document.getElementById("modqaAutoNext");
+  if (autoNextCb) {{
+    autoNextCb.addEventListener("change", () => {{ autoNext = autoNextCb.checked; }});
+  }}
+  const openNextVisible = (fromRow) => {{
+    if (!autoNext) return;
+    const idx = allRows.indexOf(fromRow);
+    const next = allRows.slice(idx + 1).find((r) => !r.classList.contains("modqa-done") && !r.classList.contains("modqa-rule-hidden"));
+    if (next) {{
+      next.open = true;
+      next.scrollIntoView({{ behavior: "smooth", block: "center" }});
+    }}
   }};
   const toggleBtn = document.getElementById("modqaToggleDone");
   if (toggleBtn) {{
@@ -154,10 +210,38 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     title.innerHTML = "<strong>Живое исправление в XML</strong>" + (suggestion ? " · предложение: <code>" + suggestion.replace(/</g, "&lt;") + "</code>" : "");
     const ta = document.createElement("textarea");
     ta.placeholder = "Загрузка текущего перевода...";
+    ta.addEventListener("input", () => {{
+      ta.classList.toggle("modqa-dirty", ta.dataset.loaded === "1" && ta.value !== (ta.dataset.expected || ""));
+    }});
+    const actions = document.createElement("div");
+    actions.className = "modqa-live-actions";
     const applyBtn = document.createElement("button");
     applyBtn.type = "button";
     applyBtn.className = "modqa-apply-btn";
     applyBtn.textContent = "Применить исправление";
+    const useSugBtn = suggestion ? document.createElement("button") : null;
+    if (useSugBtn) {{
+      useSugBtn.type = "button";
+      useSugBtn.className = "modqa-use-sug-btn";
+      useSugBtn.textContent = "Вставить предложение";
+      useSugBtn.addEventListener("click", async () => {{
+        if (ta.dataset.loaded !== "1") await loadRecordText(recordId, ta, msg);
+        ta.value = suggestion;
+        ta.classList.toggle("modqa-dirty", ta.value !== (ta.dataset.expected || ""));
+        msg.textContent = "Предложение подставлено — проверьте и нажмите «Применить»";
+      }});
+    }}
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "modqa-reset-btn";
+    resetBtn.textContent = "Сбросить";
+    resetBtn.addEventListener("click", () => {{
+      if (ta.dataset.loaded === "1") {{
+        ta.value = ta.dataset.expected || "";
+        ta.classList.remove("modqa-dirty");
+        msg.textContent = "";
+      }}
+    }});
     const rollbackBtn = document.createElement("button");
     rollbackBtn.type = "button";
     rollbackBtn.className = "modqa-rollback-btn";
@@ -199,6 +283,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
           return;
         }}
         ta.dataset.expected = ta.value;
+        ta.classList.remove("modqa-dirty");
         rollbackBtn.dataset.backup = data.backup_path || "";
         rollbackBtn.style.display = data.backup_path ? "inline-block" : "none";
         msg.textContent = "Применено ✓";
@@ -206,6 +291,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         appliedCount += 1;
         setCount();
         applyBtn.disabled = false;
+        openNextVisible(row);
       }} catch (e) {{
         msg.textContent = "Ошибка сети: " + e;
         applyBtn.disabled = false;
@@ -274,6 +360,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         }}
         rejectedCount += 1;
         setCount();
+        openNextVisible(row);
       }} catch (e) {{
         msg.textContent = "Ошибка сети: " + e;
         rejectBtn.disabled = false;
@@ -282,11 +369,14 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
 
     box.appendChild(title);
     box.appendChild(ta);
-    box.appendChild(applyBtn);
-    box.appendChild(rollbackBtn);
-    box.appendChild(scopeSel);
-    box.appendChild(rejectBtn);
-    box.appendChild(msg);
+    actions.appendChild(applyBtn);
+    if (useSugBtn) actions.appendChild(useSugBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(rollbackBtn);
+    actions.appendChild(scopeSel);
+    actions.appendChild(rejectBtn);
+    actions.appendChild(msg);
+    box.appendChild(actions);
     panel.prepend(box);
   }}
 
