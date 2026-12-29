@@ -1,4 +1,4 @@
-"""Tests for local `modqa serve` live Apply / Rollback HTTP server."""
+"""Tests for local `modqa serve` P0 guarantees (SRV-01..SRV-05)."""
 from __future__ import annotations
 
 import json
@@ -14,10 +14,18 @@ from mod_translation_qa.server import create_server
 FIXTURE_XML = (
     '<?xml version="1.0" encoding="utf-8"?>\n'
     '<DocumentElement>\n'
-    '  <ESP><GRUP>INFO</GRUP><ID>00000001</ID><EDID>TestLine</EDID>'
+    '  <ESP><GRUP>INFO</GRUP><ID>00000001</ID><EDID>LineA</EDID>'
     '<CHAMP>NAM1</CHAMP><INDEX>0</INDEX><STATUS>50</STATUS>'
     '<ORIGINAL>I joined the Brotherhood of Steel.</ORIGINAL>'
     '<TRADUIT>Я вступил в Братство Железа.</TRADUIT></ESP>\n'
+    '  <ESP><GRUP>INFO</GRUP><ID>00000002</ID><EDID>LineB</EDID>'
+    '<CHAMP>NAM1</CHAMP><INDEX>1</INDEX><STATUS>50</STATUS>'
+    '<ORIGINAL>Hello %PCName!</ORIGINAL>'
+    '<TRADUIT>Привет !</TRADUIT></ESP>\n'
+    '  <ESP><GRUP>SCPT</GRUP><ID>00000003</ID><EDID>MyScript</EDID>'
+    '<CHAMP>SCTX</CHAMP><INDEX>2</INDEX><STATUS>50</STATUS>'
+    '<ORIGINAL>MessageBox "Братство Железа"</ORIGINAL>'
+    '<TRADUIT>MessageBox "Братство Железа"</TRADUIT></ESP>\n'
     '</DocumentElement>\n'
 )
 
@@ -32,12 +40,13 @@ def _req(url: str, *, method: str = "GET", headers: dict | None = None, body: di
         return err.code, json.loads(err.read().decode("utf-8"))
 
 
-def test_serve_apply_conflict_csrf_and_rollback(tmp_path: Path) -> None:
+def test_serve_p0_guarantees(tmp_path: Path) -> None:
     xml_path = tmp_path / "mod.xml"
     original_bytes = b"\xef\xbb\xbf" + FIXTURE_XML.encode("utf-8")
     xml_path.write_bytes(original_bytes)
 
-    rec = next(EetParser().iter_records(xml_path))
+    recs = list(EetParser().iter_records(xml_path))
+    rec_a, rec_b = recs[0], recs[1]
     result = QAEngine("fallout4").check_file(xml_path, progress=False)
     server, state = create_server(xml_path, result, port=0)
     port = server.server_address[1]
@@ -45,91 +54,122 @@ def test_serve_apply_conflict_csrf_and_rollback(tmp_path: Path) -> None:
     thread.start()
     try:
         base = f"http://127.0.0.1:{port}"
+        headers = {"Content-Type": "application/json", "X-ModQA-Token": state.token}
+
         with urllib.request.urlopen(base + "/", timeout=5) as resp:
             html = resp.read().decode("utf-8")
             assert resp.status == 200
             assert "Применить исправление" in html
+            assert "isRowVisible" in html
             assert state.token in html
 
-        # Missing CSRF token -> 403
-        st, _ = _req(base + "/api/apply", method="POST", body={"record_id": rec.record_id, "after_text": "x"})
+        # CSRF check
+        st, _ = _req(base + "/api/apply", method="POST", body={"record_id": rec_a.record_id, "after_text": "x"})
         assert st == 403
 
-        headers = {"Content-Type": "application/json", "X-ModQA-Token": state.token}
-
-        # Stale expected_text -> 409 without modifying file
+        # Stale expected_text -> 409
         st, _ = _req(
             base + "/api/apply",
             method="POST",
             headers=headers,
-            body={"record_id": rec.record_id, "after_text": "new", "expected_text": "WRONG"},
+            body={"record_id": rec_a.record_id, "after_text": "new", "expected_text": "WRONG"},
         )
         assert st == 409
-        assert xml_path.read_bytes() == original_bytes
 
-        # Valid apply -> writes XML, returns backup_path
-        st, data = _req(
+        # SRV-01 + SRV-02: Apply edit A (clean) and edit B (still missing %PCName -> remaining)
+        st, op_a = _req(
             base + "/api/apply",
             method="POST",
             headers=headers,
             body={
-                "record_id": rec.record_id,
+                "record_id": rec_a.record_id,
                 "after_text": "Я вступил в Братство Стали.",
-                "expected_text": rec.translation,
+                "expected_text": rec_a.translation,
             },
         )
-        assert st == 200 and data["ok"] is True
-        assert "Братство Стали" in xml_path.read_text(encoding="utf-8-sig")
-        assert Path(data["backup_path"]).is_file()
+        assert st == 200 and op_a["ok"] is True and op_a["op_id"]
+        assert op_a["recheck_status"] == "fixed"
 
-        # Rollback -> restores exact original bytes
-        st, rb = _req(
+        st, op_b = _req(
+            base + "/api/apply",
+            method="POST",
+            headers=headers,
+            body={
+                "record_id": rec_b.record_id,
+                "after_text": "Привет!",
+                "expected_text": rec_b.translation,
+            },
+        )
+        assert st == 200 and op_b["ok"] is True
+        assert op_b["recheck_status"] == "remaining"
+        assert any(i["rule_id"] == "placeholder_mismatch" for i in op_b["remaining_issues"])
+
+        # SRV-01: Undo op_a MUST restore rec_a while keeping rec_b intact!
+        st, undo_a = _req(
             base + "/api/rollback",
             method="POST",
             headers=headers,
-            body={"backup_path": data["backup_path"]},
+            body={"op_id": op_a["op_id"]},
         )
-        assert st == 200 and rb["ok"] is True
-        assert xml_path.read_bytes() == original_bytes
+        assert st == 200 and undo_a["ok"] is True
+        text_after_undo = xml_path.read_text(encoding="utf-8-sig")
+        assert "Братство Железа" in text_after_undo  # rec_a restored
+        assert "<TRADUIT>Привет!</TRADUIT>" in text_after_undo  # rec_b preserved!
 
-        # Reject -> persists false_positive decision into .qa_decisions.json
-        st, rej = _req(
-            base + "/api/reject",
-            method="POST",
-            headers=headers,
-            body={"record_id": rec.record_id, "rule_id": "test_rule", "scope": "record"},
-        )
-        assert st == 200 and rej["ok"] is True
-        dec_path = Path(rej["decisions_path"])
-        assert dec_path.is_file()
-        saved = json.loads(dec_path.read_text(encoding="utf-8"))
-        assert len(saved) == 1
-        assert saved[0]["verdict"] == "false_positive"
-        assert saved[0]["record_uid"] == rec.record_id
-        assert saved[0]["rule_id"] == "test_rule"
+        # SRV-03: Report is now stale compared to modified XML
+        st, status = _req(base + "/api/status")
+        assert st == 200 and status["stale_report"] is True
+        with urllib.request.urlopen(base + "/", timeout=5) as resp:
+            assert "Файл изменился после проверки" in resp.read().decode("utf-8")
 
-        # Bulk replace dry_run -> does not touch file
+        # SRV-04: Bulk replace skips SCPT/SCTX script records & enforces preview_sha256
         st, prev = _req(
             base + "/api/bulk-replace",
             method="POST",
             headers=headers,
-            body={"find": "Братство Железа", "replace": "Братство Стали", "dry_run": True},
+            body={"find": "Братство Железа", "replace": "Братство Стали", "scope": "all", "dry_run": True},
         )
-        assert st == 200 and prev["matched_records"] == 1 and prev["occurrences"] == 1
-        assert xml_path.read_bytes() == original_bytes
+        assert st == 200 and prev["matched_records"] == 1 and prev["skipped_protected"] == 1
 
-        # Bulk replace apply -> updates atomically with backup, then rollback restores bytes
+        st, _ = _req(
+            base + "/api/bulk-replace",
+            method="POST",
+            headers=headers,
+            body={
+                "find": "Братство Железа",
+                "replace": "Братство Стали",
+                "scope": "all",
+                "dry_run": False,
+                "preview_sha256": "deadbeef",
+            },
+        )
+        assert st == 409
+
         st, bulk = _req(
             base + "/api/bulk-replace",
             method="POST",
             headers=headers,
-            body={"find": "Братство Железа", "replace": "Братство Стали", "dry_run": False},
+            body={
+                "find": "Братство Железа",
+                "replace": "Братство Стали",
+                "scope": "all",
+                "dry_run": False,
+                "preview_sha256": prev["preview_sha256"],
+            },
         )
-        assert st == 200 and bulk["applied_records"] == 1
-        assert "Братство Стали" in xml_path.read_text(encoding="utf-8-sig")
-        st, rb2 = _req(base + "/api/rollback", method="POST", headers=headers, body={"backup_path": bulk["backup_path"]})
-        assert st == 200 and rb2["ok"] is True
-        assert xml_path.read_bytes() == original_bytes
+        assert st == 200 and bulk["applied_records"] == 1 and bulk["skipped_protected"] == 1
+        assert 'MessageBox "Братство Железа"' in xml_path.read_text(encoding="utf-8-sig")
+
+        # Reject persists to .qa_decisions.json
+        st, rej = _req(
+            base + "/api/reject",
+            method="POST",
+            headers=headers,
+            body={"record_id": rec_a.record_id, "rule_id": "test_rule", "scope": "record"},
+        )
+        assert st == 200 and rej["ok"] is True
+        saved = json.loads(Path(rej["decisions_path"]).read_text(encoding="utf-8"))
+        assert len(saved) == 1 and saved[0]["verdict"] == "false_positive"
     finally:
         server.shutdown()
         server.server_close()

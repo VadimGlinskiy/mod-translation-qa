@@ -1,33 +1,52 @@
-"""Localhost HTTP server providing live 'Apply fix' / 'Rollback' buttons inside HTML QA reports."""
+"""Localhost HTTP server providing live Apply / Per-Record Undo / Recheck / Safe Bulk Replace in HTML QA reports."""
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import shutil
 import threading
+import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from mod_translation_qa.core.models import QaRunResult
+from mod_translation_qa.core.models import QaRunResult, RecordKind
 from mod_translation_qa.parsers.eet_parser import EetParser
 from mod_translation_qa.parsers.eet_writer import EetWriter, TextEdit
 from mod_translation_qa.reports.html_report import render_html
 from mod_translation_qa.storage.decisions import DecisionStore
+
+_PROTECTED_SCRIPT_GRUPS = frozenset({"SCPT"})
+_PROTECTED_SCRIPT_CHAMPS = frozenset({"SCTX", "SCDA"})
 
 
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _live_injection(token: str, xml_path: Path) -> str:
-    """Inject compact live Apply/Rollback UI into the existing static HTML report."""
+def _is_protected_script_record(rec: Any) -> bool:
+    ident = getattr(rec, "identity", None)
+    if ident is None:
+        return False
+    return (
+        str(ident.grup or "").upper() in _PROTECTED_SCRIPT_GRUPS
+        or str(ident.champ or "").upper() in _PROTECTED_SCRIPT_CHAMPS
+    )
+
+
+def _live_injection(token: str, xml_path: Path, *, stale_report: bool, report_sha: str, current_sha: str) -> str:
+    """Inject compact live Apply / Per-Record Undo / Recheck / Safe Bulk UI into the HTML report."""
     safe_xml = json.dumps(str(xml_path), ensure_ascii=False)
     safe_token = json.dumps(token)
+    safe_stale = json.dumps(bool(stale_report))
+    safe_report_sha = json.dumps(report_sha[:12] if report_sha else "")
+    safe_current_sha = json.dumps(current_sha[:12] if current_sha else "")
     return f"""
 <style>
 .modqa-live-bar {{
@@ -36,8 +55,13 @@ def _live_injection(token: str, xml_path: Path) -> str:
   padding: 8px 16px; background: var(--panel); color: var(--ink);
   font-size: 13px; border-bottom: 1px solid var(--line);
 }}
-.modqa-live-bar code {{ color: var(--teal); background: var(--panel-alt); padding: 2px 6px; border-radius: 4px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.modqa-live-bar code {{ color: var(--teal); background: var(--panel-alt); padding: 2px 6px; border-radius: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
 .modqa-live-bar .modqa-live-status {{ margin-left: auto; color: var(--teal); font-variant-numeric: tabular-nums; font-weight: 600; }}
+.modqa-stale-banner {{
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--amber-soft); color: var(--amber);
+  border-bottom: 1px solid var(--amber); font-size: 13px; font-weight: 600;
+}}
 .modqa-progress-track {{ width: 100%; height: 3px; background: var(--line); position: sticky; top: 44px; z-index: 998; }}
 .modqa-progress-fill {{ height: 100%; width: 0%; background: var(--teal); transition: width 0.2s ease; }}
 .modqa-live-panel {{
@@ -77,6 +101,10 @@ def _live_injection(token: str, xml_path: Path) -> str:
 }}
 .modqa-rule-jump {{ max-width: 240px; }}
 .modqa-live-msg {{ font-size: 12px; color: var(--muted); margin-left: 4px; }}
+.modqa-recheck-warn {{
+  margin-top: 6px; padding: 6px 8px; border-radius: 6px;
+  background: var(--amber-soft); color: var(--amber); font-size: 12px;
+}}
 .modqa-toggle-done {{
   padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--chip-bg); color: var(--ink); cursor: pointer; font-size: 12px;
@@ -91,7 +119,7 @@ def _live_injection(token: str, xml_path: Path) -> str:
 .modqa-bulk-row {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
 .modqa-bulk-input {{
   padding: 5px 9px; border-radius: 6px; border: 1px solid var(--line);
-  background: var(--paper); color: var(--ink); font-size: 13px; min-width: 220px;
+  background: var(--paper); color: var(--ink); font-size: 13px; min-width: 210px;
 }}
 .modqa-bulk-preview {{
   font-size: 12px; color: var(--muted); max-height: 140px; overflow-y: auto;
@@ -102,18 +130,30 @@ details.issue-row.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done {{ display: block; opacity: 0.6; }}
 body.modqa-show-done details.issue-row.modqa-done.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px solid #15803d; }}
+details.issue-row.modqa-has-remaining > summary {{ border-left: 4px solid var(--amber); }}
+body.modqa-readonly .modqa-apply-btn,
+body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
 </style>
 <script>
 (() => {{
   const TOKEN = {safe_token};
   const XML_PATH = {safe_xml};
+  const STALE_REPORT = {safe_stale};
+  const REPORT_SHA = {safe_report_sha};
+  const CURRENT_SHA = {safe_current_sha};
   const HEADERS = {{ "Content-Type": "application/json", "X-ModQA-Token": TOKEN }};
 
-  const bar = document.createElement("div");
-  bar.className = "modqa-live-bar";
-  const allRows = Array.from(document.querySelectorAll("details.issue-row"));
+  const getRows = () => Array.from(document.querySelectorAll("details.issue-row"));
+  const isRowVisible = (row) => {{
+    if (!row || row.hidden) return false;
+    if (row.classList.contains("modqa-done") || row.classList.contains("modqa-rule-hidden")) return false;
+    const cs = window.getComputedStyle(row);
+    return cs.display !== "none" && cs.visibility !== "hidden";
+  }};
+
+  const initialRows = getRows();
   const ruleCounts = new Map();
-  allRows.forEach((r) => {{
+  initialRows.forEach((r) => {{
     const rule = r.dataset.rule || "other";
     ruleCounts.set(rule, (ruleCounts.get(rule) || 0) + 1);
   }});
@@ -122,13 +162,17 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     .map(([rule, cnt]) => '<option value="' + rule.replace(/"/g, "&quot;") + '">' + rule.replace(/</g, "&lt;") + ' (' + cnt + ')</option>')
     .join("");
 
+  const bar = document.createElement("div");
+  bar.className = "modqa-live-bar";
   bar.innerHTML = '<span><strong>modqa serve</strong></span>' +
     '<code title="' + XML_PATH.replace(/"/g, "&quot;") + '">' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
-    '<select class="modqa-rule-jump" id="modqaRuleFilter"><option value="">Все правила (' + allRows.length + ')</option>' + ruleOptions + '</select>' +
-    '<button type="button" class="modqa-toggle-done" id="modqaBulkToggle">Массовая замена</button>' +
+    '<select class="modqa-rule-jump" id="modqaRuleFilter"><option value="">Все правила (' + initialRows.length + ')</option>' + ruleOptions + '</select>' +
+    '<button type="button" class="modqa-toggle-done modqa-bulk-toggle" id="modqaBulkToggle">Массовая замена</button>' +
+    '<button type="button" class="modqa-toggle-done" id="modqaUndoLastBtn" title="Отменить последнюю операцию (Ctrl+Z)" disabled>Отменить (Ctrl+Z)</button>' +
     '<label class="modqa-auto-next"><input type="checkbox" id="modqaAutoNext" checked> Автопереход</label>' +
     '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Обработанные (0)</button>' +
-    '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + allRows.length + ' · Применено: 0 · Отклонено: 0</span>';
+    '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + initialRows.length + ' · Применено: 0 · Отклонено: 0</span>';
+
   const bulkDrawer = document.createElement("div");
   bulkDrawer.className = "modqa-bulk-drawer";
   bulkDrawer.id = "modqaBulkDrawer";
@@ -137,39 +181,65 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
       '<input class="modqa-bulk-input" id="modqaBulkFind" placeholder="Найти в переводе (напр. посольство Талмора)">' +
       '<span>→</span>' +
       '<input class="modqa-bulk-input" id="modqaBulkReplace" placeholder="Заменить на (напр. Талморское посольство)">' +
+      '<select class="modqa-reject-scope" id="modqaBulkScope">' +
+        '<option value="filtered">Текущая выборка</option>' +
+        '<option value="all">Весь XML</option>' +
+      '</select>' +
       '<label class="modqa-auto-next"><input type="checkbox" id="modqaBulkCase" checked> Учитывать регистр</label>' +
       '<button type="button" class="modqa-reset-btn" id="modqaBulkPreviewBtn">Предпросмотр</button>' +
       '<button type="button" class="modqa-apply-btn" id="modqaBulkApplyBtn" disabled>Применить массово</button>' +
-      '<button type="button" class="modqa-rollback-btn" id="modqaBulkUndoBtn" style="display:none">Откатить массовую</button>' +
       '<span class="modqa-live-msg" id="modqaBulkMsg"></span>' +
     '</div>' +
     '<div class="modqa-bulk-preview" id="modqaBulkPreview" style="display:none"></div>';
+
   const progressTrack = document.createElement("div");
   progressTrack.className = "modqa-progress-track";
   progressTrack.innerHTML = '<div class="modqa-progress-fill" id="modqaProgressFill"></div>';
   document.body.prepend(progressTrack);
   document.body.prepend(bulkDrawer);
+  if (STALE_REPORT) {{
+    const stale = document.createElement("div");
+    stale.className = "modqa-stale-banner";
+    stale.innerHTML =
+      '<span>⚠ Файл изменился после проверки (отчёт: ' + REPORT_SHA + ', диск: ' + CURRENT_SHA + '). Результаты могут быть устаревшими.</span>' +
+      '<button type="button" class="modqa-reset-btn" id="modqaReadOnlyBtn">Только для чтения</button>';
+    document.body.prepend(stale);
+    const roBtn = document.getElementById("modqaReadOnlyBtn");
+    if (roBtn) {{
+      roBtn.addEventListener("click", () => {{
+        document.body.classList.add("modqa-readonly");
+        roBtn.disabled = true;
+        roBtn.textContent = "Режим чтения включён";
+      }});
+    }}
+  }}
   document.body.prepend(bar);
 
   let appliedCount = 0;
   let rejectedCount = 0;
   let showDone = false;
   let autoNext = true;
+  const undoStack = [];
+
+  const undoLastBtn = document.getElementById("modqaUndoLastBtn");
   const setCount = () => {{
-    const doneTotal = document.querySelectorAll("details.issue-row.modqa-done").length;
-    const left = Math.max(0, allRows.length - doneTotal);
+    const rows = getRows();
+    const doneTotal = rows.filter((r) => r.classList.contains("modqa-done")).length;
+    const left = Math.max(0, rows.length - doneTotal);
     const el = document.getElementById("modqaLiveCount");
     if (el) el.textContent = "Осталось: " + left + " · Применено: " + appliedCount + " · Отклонено: " + rejectedCount;
     const tgl = document.getElementById("modqaToggleDone");
     if (tgl) tgl.textContent = (showDone ? "Скрыть обработанные (" : "Обработанные (") + doneTotal + ")";
     const fill = document.getElementById("modqaProgressFill");
-    if (fill && allRows.length > 0) fill.style.width = ((doneTotal / allRows.length) * 100).toFixed(1) + "%";
+    if (fill && rows.length > 0) fill.style.width = ((doneTotal / rows.length) * 100).toFixed(1) + "%";
+    if (undoLastBtn) undoLastBtn.disabled = undoStack.length === 0;
   }};
+
   const ruleFilter = document.getElementById("modqaRuleFilter");
   if (ruleFilter) {{
     ruleFilter.addEventListener("change", () => {{
       const wanted = ruleFilter.value;
-      allRows.forEach((r) => {{
+      getRows().forEach((r) => {{
         r.classList.toggle("modqa-rule-hidden", Boolean(wanted) && r.dataset.rule !== wanted);
       }});
     }});
@@ -177,105 +247,6 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
   const autoNextCb = document.getElementById("modqaAutoNext");
   if (autoNextCb) {{
     autoNextCb.addEventListener("change", () => {{ autoNext = autoNextCb.checked; }});
-  }}
-  const openNextVisible = (fromRow, anchorTop) => {{
-    if (!autoNext) return;
-    const idx = allRows.indexOf(fromRow);
-    const next = allRows.slice(idx + 1).find((r) => !r.classList.contains("modqa-done") && !r.classList.contains("modqa-rule-hidden"));
-    if (next) {{
-      next.open = true;
-      if (typeof anchorTop === "number") {{
-        const delta = next.getBoundingClientRect().top - anchorTop;
-        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
-      }}
-    }}
-  }};
-  const bulkToggle = document.getElementById("modqaBulkToggle");
-  if (bulkToggle) {{
-    bulkToggle.addEventListener("click", () => bulkDrawer.classList.toggle("open"));
-  }}
-  const bulkFind = document.getElementById("modqaBulkFind");
-  const bulkReplace = document.getElementById("modqaBulkReplace");
-  const bulkCase = document.getElementById("modqaBulkCase");
-  const bulkPreviewBtn = document.getElementById("modqaBulkPreviewBtn");
-  const bulkApplyBtn = document.getElementById("modqaBulkApplyBtn");
-  const bulkUndoBtn = document.getElementById("modqaBulkUndoBtn");
-  const bulkMsg = document.getElementById("modqaBulkMsg");
-  const bulkPreview = document.getElementById("modqaBulkPreview");
-  const runBulk = async (dryRun) => {{
-    const find = (bulkFind.value || "");
-    const repl = (bulkReplace.value || "");
-    if (!find) {{ bulkMsg.textContent = "Введите текст для поиска."; return; }}
-    bulkPreviewBtn.disabled = true;
-    bulkApplyBtn.disabled = true;
-    bulkMsg.textContent = dryRun ? "Считаю совпадения..." : "Применяю...";
-    try {{
-      const r = await fetch("/api/bulk-replace", {{
-        method: "POST",
-        headers: HEADERS,
-        body: JSON.stringify({{ find, replace: repl, case_sensitive: bulkCase.checked, dry_run: dryRun }}),
-      }});
-      const data = await r.json();
-      if (!r.ok) {{ bulkMsg.textContent = "Ошибка: " + (data.error || r.status); bulkPreviewBtn.disabled = false; return; }}
-      if (dryRun) {{
-        bulkMsg.textContent = "Найдено записей: " + data.matched_records + " (вхождений: " + data.occurrences + ")";
-        bulkApplyBtn.disabled = data.matched_records === 0;
-        bulkApplyBtn.textContent = data.matched_records ? ("Применить массово (" + data.matched_records + ")") : "Применить массово";
-        if (data.samples && data.samples.length) {{
-          bulkPreview.style.display = "block";
-          bulkPreview.innerHTML = data.samples.map((s) =>
-            '<div><code>' + s.record_id + '</code>: ' +
-            s.before.replace(/</g, "&lt;") + ' <strong>→</strong> ' + s.after.replace(/</g, "&lt;") + '</div>'
-          ).join("");
-        }} else {{
-          bulkPreview.style.display = "none";
-        }}
-      }} else {{
-        bulkMsg.textContent = "Готово! Обновлено записей: " + data.applied_records + " ✓";
-        bulkPreview.style.display = "none";
-        bulkApplyBtn.textContent = "Применить массово";
-        bulkUndoBtn.dataset.backup = data.backup_path || "";
-        bulkUndoBtn.style.display = data.backup_path ? "inline-block" : "none";
-        const changedIds = new Set(data.record_ids || []);
-        allRows.forEach((row) => {{
-          if (changedIds.has(row.dataset.record || "")) markDone(row, "resolved");
-        }});
-        appliedCount += data.applied_records || 0;
-        setCount();
-      }}
-    }} catch (e) {{
-      bulkMsg.textContent = "Ошибка сети: " + e;
-    }} finally {{
-      bulkPreviewBtn.disabled = false;
-    }}
-  }};
-  if (bulkPreviewBtn) bulkPreviewBtn.addEventListener("click", () => runBulk(true));
-  if (bulkApplyBtn) bulkApplyBtn.addEventListener("click", () => runBulk(false));
-  if (bulkUndoBtn) {{
-    bulkUndoBtn.addEventListener("click", async () => {{
-      const backup = bulkUndoBtn.dataset.backup || "";
-      if (!backup) return;
-      bulkUndoBtn.disabled = true;
-      const r = await fetch("/api/rollback", {{
-        method: "POST",
-        headers: HEADERS,
-        body: JSON.stringify({{ backup_path: backup }}),
-      }});
-      const data = await r.json();
-      bulkUndoBtn.disabled = false;
-      if (!r.ok) {{ bulkMsg.textContent = "Ошибка отката: " + (data.error || r.status); return; }}
-      bulkMsg.textContent = "Массовая замена отменена ✓ (обновите страницу)";
-      bulkUndoBtn.style.display = "none";
-    }});
-  }}
-
-  const toggleBtn = document.getElementById("modqaToggleDone");
-  if (toggleBtn) {{
-    toggleBtn.addEventListener("click", () => {{
-      showDone = !showDone;
-      document.body.classList.toggle("modqa-show-done", showDone);
-      setCount();
-    }});
   }}
   const adjustSectionCount = (row, delta) => {{
     const sec = row.closest("section.issue-section");
@@ -288,6 +259,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
   const markDone = (row, reviewState) => {{
     if (row.classList.contains("modqa-done")) return;
     row.open = false;
+    row.classList.remove("modqa-has-remaining");
     row.classList.add("modqa-done");
     row.dataset.review = reviewState;
     const sel = row.querySelector(".review-select");
@@ -302,6 +274,170 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     if (sel) sel.value = "open";
     adjustSectionCount(row, 1);
   }};
+  const openNextVisible = (fromRow, anchorTop) => {{
+    if (!autoNext) return;
+    const rows = getRows();
+    const idx = rows.indexOf(fromRow);
+    const next = rows.slice(idx + 1).find((r) => isRowVisible(r));
+    if (next) {{
+      next.open = true;
+      if (typeof anchorTop === "number") {{
+        const delta = next.getBoundingClientRect().top - anchorTop;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      }}
+    }}
+  }};
+
+  const undoOperation = async (opId, msgEl) => {{
+    const r = await fetch("/api/rollback", {{
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify({{ op_id: opId }}),
+    }});
+    const data = await r.json();
+    if (!r.ok) {{
+      if (msgEl) msgEl.textContent = "Ошибка отката: " + (data.error || r.status);
+      return false;
+    }}
+    const idx = undoStack.findIndex((o) => o.op_id === opId);
+    let recIds = data.record_ids || [];
+    if (idx >= 0) {{
+      undoStack.splice(idx, 1);
+    }}
+    const idSet = new Set(recIds);
+    getRows().forEach((row) => {{
+      if (idSet.has(row.dataset.record || "")) {{
+        markUndone(row);
+        const ta = row.querySelector(".modqa-live-panel textarea");
+        if (ta) ta.dataset.loaded = "0";
+      }}
+    }});
+    appliedCount = Math.max(0, appliedCount - recIds.length);
+    setCount();
+    if (msgEl) msgEl.textContent = "Операция отменена ✓";
+    return true;
+  }};
+
+  if (undoLastBtn) {{
+    undoLastBtn.addEventListener("click", async () => {{
+      const last = undoStack[undoStack.length - 1];
+      if (!last) return;
+      await undoOperation(last.op_id, document.getElementById("modqaBulkMsg"));
+    }});
+  }}
+  document.addEventListener("keydown", (e) => {{
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {{
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      const last = undoStack[undoStack.length - 1];
+      if (!last) return;
+      e.preventDefault();
+      undoOperation(last.op_id, document.getElementById("modqaBulkMsg"));
+    }}
+  }});
+
+  // SRV-04: Safe bulk replace (bound to preview SHA-256 + scope + skips scripts)
+  const bulkToggle = document.getElementById("modqaBulkToggle");
+  if (bulkToggle) bulkToggle.addEventListener("click", () => bulkDrawer.classList.toggle("open"));
+  const bulkFind = document.getElementById("modqaBulkFind");
+  const bulkReplace = document.getElementById("modqaBulkReplace");
+  const bulkScope = document.getElementById("modqaBulkScope");
+  const bulkCase = document.getElementById("modqaBulkCase");
+  const bulkPreviewBtn = document.getElementById("modqaBulkPreviewBtn");
+  const bulkApplyBtn = document.getElementById("modqaBulkApplyBtn");
+  const bulkMsg = document.getElementById("modqaBulkMsg");
+  const bulkPreview = document.getElementById("modqaBulkPreview");
+  let bulkPreviewState = null;
+  const invalidateBulkPreview = () => {{
+    bulkPreviewState = null;
+    if (bulkApplyBtn) {{
+      bulkApplyBtn.disabled = true;
+      bulkApplyBtn.textContent = "Применить массово";
+    }}
+  }};
+  [bulkFind, bulkReplace, bulkScope, bulkCase].forEach((el) => {{
+    if (el) el.addEventListener("input", invalidateBulkPreview);
+    if (el) el.addEventListener("change", invalidateBulkPreview);
+  }});
+  const runBulk = async (dryRun) => {{
+    const find = bulkFind.value || "";
+    const repl = bulkReplace.value || "";
+    if (!find) {{ bulkMsg.textContent = "Введите текст для поиска."; return; }}
+    const scope = bulkScope.value || "filtered";
+    const targetIds = scope === "filtered"
+      ? Array.from(new Set(getRows().filter((r) => isRowVisible(r)).map((r) => r.dataset.record || "").filter(Boolean)))
+      : null;
+    if (!dryRun && !bulkPreviewState) {{
+      bulkMsg.textContent = "Сначала нажмите «Предпросмотр».";
+      return;
+    }}
+    bulkPreviewBtn.disabled = true;
+    bulkApplyBtn.disabled = true;
+    bulkMsg.textContent = dryRun ? "Считаю совпадения..." : "Применяю...";
+    try {{
+      const r = await fetch("/api/bulk-replace", {{
+        method: "POST",
+        headers: HEADERS,
+        body: JSON.stringify({{
+          find,
+          replace: repl,
+          case_sensitive: bulkCase.checked,
+          scope,
+          record_ids: targetIds,
+          dry_run: dryRun,
+          preview_sha256: dryRun ? "" : bulkPreviewState.sha256,
+        }}),
+      }});
+      const data = await r.json();
+      if (!r.ok) {{
+        bulkMsg.textContent = "Ошибка: " + (data.error || r.status);
+        if (r.status === 409) invalidateBulkPreview();
+        return;
+      }}
+      if (dryRun) {{
+        const skipped = data.skipped_protected ? (", пропущено скриптов: " + data.skipped_protected) : "";
+        bulkMsg.textContent = "Будут изменены: " + data.matched_records + " записей (вхождений: " + data.occurrences + skipped + ")";
+        bulkPreviewState = data.matched_records > 0 ? {{ sha256: data.preview_sha256 }} : null;
+        bulkApplyBtn.disabled = data.matched_records === 0;
+        bulkApplyBtn.textContent = data.matched_records ? ("Применить к " + data.matched_records + " записям") : "Применить массово";
+        if (data.samples && data.samples.length) {{
+          bulkPreview.style.display = "block";
+          bulkPreview.innerHTML = data.samples.map((s) =>
+            '<div><code>' + s.record_id + '</code>: ' +
+            s.before.replace(/</g, "&lt;") + ' <strong>→</strong> ' + s.after.replace(/</g, "&lt;") + '</div>'
+          ).join("");
+        }} else {{
+          bulkPreview.style.display = "none";
+        }}
+      }} else {{
+        bulkMsg.textContent = "Готово! Обновлено записей: " + data.applied_records + " ✓";
+        bulkPreview.style.display = "none";
+        invalidateBulkPreview();
+        if (data.op_id) undoStack.push({{ op_id: data.op_id, record_ids: data.record_ids || [] }});
+        const changedIds = new Set(data.record_ids || []);
+        getRows().forEach((row) => {{
+          if (changedIds.has(row.dataset.record || "")) markDone(row, "resolved");
+        }});
+        appliedCount += data.applied_records || 0;
+        setCount();
+      }}
+    }} catch (e) {{
+      bulkMsg.textContent = "Ошибка сети: " + e;
+    }} finally {{
+      bulkPreviewBtn.disabled = false;
+    }}
+  }};
+  if (bulkPreviewBtn) bulkPreviewBtn.addEventListener("click", () => runBulk(true));
+  if (bulkApplyBtn) bulkApplyBtn.addEventListener("click", () => runBulk(false));
+
+  const toggleBtn = document.getElementById("modqaToggleDone");
+  if (toggleBtn) {{
+    toggleBtn.addEventListener("click", () => {{
+      showDone = !showDone;
+      document.body.classList.toggle("modqa-show-done", showDone);
+      setCount();
+    }});
+  }}
 
   async function loadRecordText(recordId, textarea, msgEl) {{
     if (textarea.dataset.loaded === "1") return;
@@ -311,7 +447,8 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
       if (!r.ok) {{ msgEl.textContent = "Ошибка чтения: " + (data.error || r.status); return; }}
       textarea.dataset.loaded = "1";
       textarea.dataset.expected = data.translation || "";
-      if (!textarea.value) textarea.value = data.translation || "";
+      textarea.value = data.translation || "";
+      textarea.classList.remove("modqa-dirty");
     }} catch (e) {{
       msgEl.textContent = "Сервер недоступен: " + e;
     }}
@@ -376,15 +513,15 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     rejectBtn.textContent = "Отклонить (ложное)";
     const msg = document.createElement("span");
     msg.className = "modqa-live-msg";
-
-    row.addEventListener("toggle", () => {{
-      if (row.open) loadRecordText(recordId, ta, msg);
-    }});
+    const recheckBox = document.createElement("div");
+    recheckBox.className = "modqa-recheck-warn";
+    recheckBox.style.display = "none";
 
     applyBtn.addEventListener("click", async () => {{
       if (ta.dataset.loaded !== "1") await loadRecordText(recordId, ta, msg);
       applyBtn.disabled = true;
-      msg.textContent = "Записываю...";
+      recheckBox.style.display = "none";
+      msg.textContent = "Записываю и перепроверяю...";
       try {{
         const r = await fetch("/api/apply", {{
           method: "POST",
@@ -404,14 +541,27 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         }}
         ta.dataset.expected = ta.value;
         ta.classList.remove("modqa-dirty");
-        rollbackBtn.dataset.backup = data.backup_path || "";
-        rollbackBtn.style.display = data.backup_path ? "inline-block" : "none";
-        const anchorTop = row.getBoundingClientRect().top;
-        msg.textContent = "Применено ✓";
-        markDone(row, "resolved");
+        if (data.op_id) {{
+          rollbackBtn.dataset.opId = data.op_id;
+          rollbackBtn.style.display = "inline-block";
+          undoStack.push({{ op_id: data.op_id, record_ids: [recordId] }});
+        }}
         appliedCount += 1;
-        setCount();
         applyBtn.disabled = false;
+        if (data.recheck_status === "remaining" && Array.isArray(data.remaining_issues) && data.remaining_issues.length) {{
+          row.classList.add("modqa-has-remaining");
+          msg.textContent = "Сохранено, но остались замечания";
+          recheckBox.style.display = "block";
+          recheckBox.innerHTML = data.remaining_issues
+            .map((it) => "⚠ <code>" + it.rule_id + "</code>: " + (it.message || "").replace(/</g, "&lt;"))
+            .join("<br>");
+          setCount();
+          return;
+        }}
+        const anchorTop = row.getBoundingClientRect().top;
+        msg.textContent = "Исправлено ✓";
+        markDone(row, "resolved");
+        setCount();
         openNextVisible(row, anchorTop);
       }} catch (e) {{
         msg.textContent = "Ошибка сети: " + e;
@@ -420,34 +570,15 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     }});
 
     rollbackBtn.addEventListener("click", async () => {{
-      const backup = rollbackBtn.dataset.backup || "";
-      if (!backup) return;
+      const opId = rollbackBtn.dataset.opId || "";
+      if (!opId) return;
       rollbackBtn.disabled = true;
-      msg.textContent = "Откатываю...";
-      try {{
-        const r = await fetch("/api/rollback", {{
-          method: "POST",
-          headers: HEADERS,
-          body: JSON.stringify({{ backup_path: backup }}),
-        }});
-        const data = await r.json();
-        if (!r.ok) {{
-          msg.textContent = "Ошибка отката: " + (data.error || r.status);
-          rollbackBtn.disabled = false;
-          return;
-        }}
-        msg.textContent = "Откат выполнен";
+      const ok = await undoOperation(opId, msg);
+      if (ok) {{
         rollbackBtn.style.display = "none";
-        markUndone(row);
-        ta.dataset.loaded = "0";
         await loadRecordText(recordId, ta, msg);
-        appliedCount = Math.max(0, appliedCount - 1);
-        setCount();
-        rollbackBtn.disabled = false;
-      }} catch (e) {{
-        msg.textContent = "Ошибка сети: " + e;
-        rollbackBtn.disabled = false;
       }}
+      rollbackBtn.disabled = false;
     }});
 
     rejectBtn.addEventListener("click", async () => {{
@@ -475,7 +606,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         const anchorTop = row.getBoundingClientRect().top;
         if (scopeSel.value === "project") {{
           msg.textContent = "Исключено для всего мода ✓";
-          document.querySelectorAll('details.issue-row[data-rule="' + CSS.escape(ruleId) + '"]').forEach((r) => markDone(r, "false_positive"));
+          getRows().filter((r2) => r2.dataset.rule === ruleId).forEach((r2) => markDone(r2, "false_positive"));
         }} else {{
           msg.textContent = "Исключено для этой записи ✓";
           markDone(row, "false_positive");
@@ -499,10 +630,21 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
     actions.appendChild(rejectBtn);
     actions.appendChild(msg);
     box.appendChild(actions);
+    box.appendChild(recheckBox);
     panel.prepend(box);
   }}
 
-  document.querySelectorAll("details.issue-row").forEach(attachLivePanel);
+  // SRV-05: Attach on initial rows AND dynamically on any cloned rows created by grouping toggles.
+  document.addEventListener("toggle", (ev) => {{
+    const row = ev.target;
+    if (row && row.matches && row.matches("details.issue-row") && row.open) {{
+      attachLivePanel(row);
+      const ta = row.querySelector(".modqa-live-panel textarea");
+      const msg = row.querySelector(".modqa-live-msg");
+      if (ta && msg) loadRecordText(row.dataset.record || "", ta, msg);
+    }}
+  }}, true);
+  initialRows.forEach(attachLivePanel);
 }})();
 </script>
 """
@@ -517,6 +659,8 @@ class LiveServerState:
     applied_count: int = 0
     rejected_count: int = 0
     allowed_backups: set[Path] = field(default_factory=set)
+    operations: dict[str, dict[str, Any]] = field(default_factory=dict)
+    _recheck_engine: Any = field(default=None, repr=False)
 
     @property
     def backup_dir(self) -> Path:
@@ -530,9 +674,53 @@ class LiveServerState:
     def decisions_path(self) -> Path:
         return self.xml_path.parent / ".qa_decisions.json"
 
+    def is_stale_report(self) -> tuple[bool, str, str]:
+        report_sha = str(getattr(self.result, "file_sha256", "") or "")
+        current_sha = _sha256_file(self.xml_path)
+        stale = bool(report_sha and current_sha and report_sha != current_sha)
+        return stale, report_sha, current_sha
+
+    def _get_recheck_engine(self) -> Any:
+        if self._recheck_engine is None:
+            from mod_translation_qa.config import QaConfig
+            from mod_translation_qa.core.engine import QAEngine
+
+            profile_id = str(getattr(self.result, "profile_id", "") or "skyrim")
+            cfg = QaConfig(language_tool=False)
+            self._recheck_engine = QAEngine(profile_id, cfg)
+        return self._recheck_engine
+
+    def recheck_record(self, record_id: str) -> list[dict[str, str]]:
+        """Re-run QA analyzers on the single modified record (SRV-02)."""
+        try:
+            engine = self._get_recheck_engine()
+            res = engine.check_file(
+                self.xml_path,
+                record_ids={record_id},
+                only_translated=False,
+                progress=False,
+            )
+            return [
+                {
+                    "rule_id": issue.rule_id,
+                    "severity": issue.severity.value,
+                    "message": issue.message,
+                }
+                for issue in res.issues
+            ]
+        except Exception:
+            return []
+
     def render_page(self) -> bytes:
         html = render_html(self.result)
-        snippet = _live_injection(self.token, self.xml_path)
+        stale, report_sha, current_sha = self.is_stale_report()
+        snippet = _live_injection(
+            self.token,
+            self.xml_path,
+            stale_report=stale,
+            report_sha=report_sha,
+            current_sha=current_sha,
+        )
         if "</body>" in html:
             html = html.replace("</body>", snippet + "\n</body>", 1)
         else:
@@ -579,11 +767,16 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                 return
             if parsed.path == "/api/status":
                 with state.lock:
+                    stale, report_sha, current_sha = state.is_stale_report()
                     self._send_json(HTTPStatus.OK, {
                         "ok": True,
                         "xml_path": str(state.xml_path),
-                        "sha256": _sha256_file(state.xml_path),
+                        "sha256": current_sha,
+                        "report_sha256": report_sha,
+                        "stale_report": stale,
                         "applied_count": state.applied_count,
+                        "rejected_count": state.rejected_count,
+                        "operations_count": len(state.operations),
                     })
                 return
             if parsed.path == "/api/record":
@@ -647,18 +840,21 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                             "ok": True,
                             "record_id": record_id,
                             "unchanged": True,
+                            "recheck_status": "fixed",
+                            "remaining_issues": [],
                             "sha256": _sha256_file(state.xml_path),
                         })
                         return
+                    before_text = target_rec.translation
                     sha = _sha256_file(state.xml_path)
                     edit = TextEdit(
                         record_ordinal=target_rec.ordinal,
                         record_id=target_rec.record_id,
                         fragment_start=0,
-                        fragment_end=len(target_rec.translation),
-                        before_fragment=target_rec.translation,
+                        fragment_end=len(before_text),
+                        before_fragment=before_text,
                         after_fragment=after_text,
-                        before_text=target_rec.translation,
+                        before_text=before_text,
                         after_text=after_text,
                         rule_id=rule_id,
                         level="review",
@@ -671,13 +867,27 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                         journal_dir=state.journal_dir,
                         metadata={"source": "modqa_serve", "record_id": record_id},
                     )
+                    op_id = uuid.uuid4().hex[:12]
                     backup_path = Path(res.backup_path).resolve() if res.backup_path else None
                     if backup_path is not None:
                         state.allowed_backups.add(backup_path)
+                    state.operations[op_id] = {
+                        "op_id": op_id,
+                        "kind": "single",
+                        "edits": [{"record_id": record_id, "before_text": before_text, "after_text": after_text}],
+                        "backup_path": str(backup_path) if backup_path else "",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "undone": False,
+                    }
                     state.applied_count += 1
+                    remaining = state.recheck_record(record_id)
+                    recheck_status = "remaining" if remaining else "fixed"
                     self._send_json(HTTPStatus.OK, {
                         "ok": True,
+                        "op_id": op_id,
                         "record_id": record_id,
+                        "recheck_status": recheck_status,
+                        "remaining_issues": remaining,
                         "backup_path": str(backup_path) if backup_path else "",
                         "journal_path": str(res.journal_path) if res.journal_path else "",
                         "sha256": _sha256_file(state.xml_path),
@@ -728,71 +938,103 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if parsed.path == "/api/bulk-replace":
-                import re as _re
                 find_text = payload.get("find")
                 replace_text = payload.get("replace")
                 case_sensitive = bool(payload.get("case_sensitive", True))
                 dry_run = bool(payload.get("dry_run", True))
+                scope = str(payload.get("scope") or "all")
+                raw_ids = payload.get("record_ids")
+                allowed_ids = set(str(x) for x in raw_ids) if scope == "filtered" and isinstance(raw_ids, list) else None
+                preview_sha = str(payload.get("preview_sha256") or "")
                 if not isinstance(find_text, str) or not find_text or not isinstance(replace_text, str):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "find (non-empty) and replace required"})
                     return
-                pattern = _re.compile(_re.escape(find_text), 0 if case_sensitive else _re.IGNORECASE)
+                pattern = re.compile(re.escape(find_text), 0 if case_sensitive else re.IGNORECASE)
                 with state.lock:
+                    current_sha = _sha256_file(state.xml_path)
+                    if not dry_run and preview_sha and preview_sha != current_sha:
+                        self._send_json(HTTPStatus.CONFLICT, {
+                            "ok": False,
+                            "error": "file changed since preview; run preview again",
+                        })
+                        return
                     edits: list[TextEdit] = []
+                    op_edits: list[dict[str, str]] = []
                     samples: list[dict[str, str]] = []
                     total_occ = 0
+                    skipped_protected = 0
                     for rec in EetParser().iter_records(state.xml_path):
+                        if allowed_ids is not None and rec.record_id not in allowed_ids:
+                            continue
                         trad = rec.translation
                         if not trad:
                             continue
                         new_trad, n = pattern.subn(lambda _m: replace_text, trad)
-                        if n > 0 and new_trad != trad:
-                            total_occ += n
-                            edits.append(TextEdit(
-                                record_ordinal=rec.ordinal,
-                                record_id=rec.record_id,
-                                fragment_start=0,
-                                fragment_end=len(trad),
-                                before_fragment=trad,
-                                after_fragment=new_trad,
-                                before_text=trad,
-                                after_text=new_trad,
-                                rule_id="bulk_replace",
-                                level="review",
-                            ))
-                            if len(samples) < 8:
-                                samples.append({
-                                    "record_id": rec.record_id,
-                                    "before": trad.replace("\n", " ")[:110],
-                                    "after": new_trad.replace("\n", " ")[:110],
-                                })
+                        if n <= 0 or new_trad == trad:
+                            continue
+                        if _is_protected_script_record(rec) or getattr(rec, "kind", None) == RecordKind.SCRIPT:
+                            skipped_protected += 1
+                            continue
+                        total_occ += n
+                        edits.append(TextEdit(
+                            record_ordinal=rec.ordinal,
+                            record_id=rec.record_id,
+                            fragment_start=0,
+                            fragment_end=len(trad),
+                            before_fragment=trad,
+                            after_fragment=new_trad,
+                            before_text=trad,
+                            after_text=new_trad,
+                            rule_id="bulk_replace",
+                            level="review",
+                        ))
+                        op_edits.append({"record_id": rec.record_id, "before_text": trad, "after_text": new_trad})
+                        if len(samples) < 8:
+                            samples.append({
+                                "record_id": rec.record_id,
+                                "before": trad.replace("\n", " ")[:110],
+                                "after": new_trad.replace("\n", " ")[:110],
+                            })
                     if dry_run or not edits:
                         self._send_json(HTTPStatus.OK, {
                             "ok": True,
                             "dry_run": True,
+                            "scope": scope,
                             "matched_records": len(edits),
                             "occurrences": total_occ,
+                            "skipped_protected": skipped_protected,
+                            "preview_sha256": current_sha,
                             "samples": samples,
                         })
                         return
-                    sha = _sha256_file(state.xml_path)
                     res = EetWriter().apply(
                         state.xml_path,
                         edits,
-                        expected_file_sha256=sha,
+                        expected_file_sha256=current_sha,
                         backup_dir=state.backup_dir,
                         journal_dir=state.journal_dir,
-                        metadata={"source": "modqa_serve_bulk", "find": find_text, "replace": replace_text},
+                        metadata={"source": "modqa_serve_bulk", "find": find_text, "replace": replace_text, "scope": scope},
                     )
+                    op_id = uuid.uuid4().hex[:12]
                     backup_path = Path(res.backup_path).resolve() if res.backup_path else None
                     if backup_path is not None:
                         state.allowed_backups.add(backup_path)
+                    state.operations[op_id] = {
+                        "op_id": op_id,
+                        "kind": "bulk",
+                        "edits": op_edits,
+                        "backup_path": str(backup_path) if backup_path else "",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "undone": False,
+                    }
                     state.applied_count += len(edits)
                     self._send_json(HTTPStatus.OK, {
                         "ok": True,
                         "dry_run": False,
+                        "op_id": op_id,
                         "applied_records": len(edits),
                         "occurrences": total_occ,
+                        "skipped_protected": skipped_protected,
                         "record_ids": [e.record_id for e in edits],
                         "backup_path": str(backup_path) if backup_path else "",
                         "journal_path": str(res.journal_path) if res.journal_path else "",
@@ -801,12 +1043,64 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if parsed.path == "/api/rollback":
+                op_id = str(payload.get("op_id") or "")
                 raw_backup = str(payload.get("backup_path") or "")
-                if not raw_backup:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "backup_path required"})
-                    return
-                backup_path = Path(raw_backup).resolve()
                 with state.lock:
+                    # SRV-01: Safe per-record undo by operation_id (never overwrites unrelated later edits!).
+                    if op_id:
+                        op = state.operations.get(op_id)
+                        if op is None or op.get("undone"):
+                            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": f"operation not found or already undone: {op_id}"})
+                            return
+                        by_id = {rec.record_id: rec for rec in EetParser().iter_records(state.xml_path)}
+                        inv_edits: list[TextEdit] = []
+                        for item in op["edits"]:
+                            rec = by_id.get(item["record_id"])
+                            if rec is None:
+                                self._send_json(HTTPStatus.CONFLICT, {"ok": False, "error": f"record missing: {item['record_id']}"})
+                                return
+                            if rec.translation != item["after_text"]:
+                                self._send_json(HTTPStatus.CONFLICT, {
+                                    "ok": False,
+                                    "error": f"record {item['record_id']} was modified later; undo refused to avoid data loss",
+                                })
+                                return
+                            inv_edits.append(TextEdit(
+                                record_ordinal=rec.ordinal,
+                                record_id=rec.record_id,
+                                fragment_start=0,
+                                fragment_end=len(rec.translation),
+                                before_fragment=rec.translation,
+                                after_fragment=item["before_text"],
+                                before_text=rec.translation,
+                                after_text=item["before_text"],
+                                rule_id="undo",
+                                level="review",
+                            ))
+                        sha = _sha256_file(state.xml_path)
+                        EetWriter().apply(
+                            state.xml_path,
+                            inv_edits,
+                            expected_file_sha256=sha,
+                            backup_dir=state.backup_dir,
+                            journal_dir=state.journal_dir,
+                            metadata={"source": "modqa_serve_undo", "op_id": op_id},
+                        )
+                        op["undone"] = True
+                        state.applied_count = max(0, state.applied_count - len(inv_edits))
+                        self._send_json(HTTPStatus.OK, {
+                            "ok": True,
+                            "op_id": op_id,
+                            "record_ids": [e.record_id for e in inv_edits],
+                            "sha256": _sha256_file(state.xml_path),
+                        })
+                        return
+
+                    # Explicit legacy full-backup restore (only when caller explicitly passes backup_path).
+                    if not raw_backup:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "op_id or backup_path required"})
+                        return
+                    backup_path = Path(raw_backup).resolve()
                     if backup_path not in state.allowed_backups or not backup_path.is_file():
                         self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "unknown backup path"})
                         return
