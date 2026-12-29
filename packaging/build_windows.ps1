@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$JavaHome,
     [string]$LanguageToolHome = (Join-Path $env:USERPROFILE ".cache\language_tool_python"),
-    [string]$HunspellAff
+    [string]$HunspellAff,
+    [switch]$Clean
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,7 +50,6 @@ New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 $arguments = @(
     "-m", "PyInstaller",
     "--noconfirm",
-    "--clean",
     "--onedir",
     "--console",
     "--name", "modqa",
@@ -65,6 +65,9 @@ $arguments = @(
     "--specpath", $workRoot,
     (Join-Path $PSScriptRoot "launcher.py")
 )
+if ($Clean) {
+    $arguments = @("-m", "PyInstaller", "--noconfirm", "--clean") + $arguments[3..($arguments.Length - 1)]
+}
 
 & $pythonPath @arguments
 if ($LASTEXITCODE -ne 0) {
@@ -74,16 +77,36 @@ if ($LASTEXITCODE -ne 0) {
 $runtimeRoot = Join-Path $bundleRoot "runtime"
 $javaRuntime = Join-Path $runtimeRoot "java"
 New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
-& $jlinkPath `
-    --add-modules ALL-MODULE-PATH `
-    --strip-debug `
-    --no-header-files `
-    --no-man-pages `
-    --compress=2 `
-    --output $javaRuntime
-if ($LASTEXITCODE -ne 0) {
-    throw "jlink failed with exit code $LASTEXITCODE"
+
+# Cache jlink output keyed by JavaHome path so repeated builds skip jlink completely.
+$runtimeCacheRoot = Join-Path $repoRoot "build\runtime-cache"
+$cachedJava = Join-Path $runtimeCacheRoot "java"
+$cacheMarker = Join-Path $runtimeCacheRoot "java.source"
+$sourceKey = $javaHomePath.Trim().ToLowerInvariant()
+$useCache = (Test-Path -LiteralPath (Join-Path $cachedJava "bin\java.exe") -PathType Leaf) `
+    -and (Test-Path -LiteralPath $cacheMarker -PathType Leaf) `
+    -and ((Get-Content -LiteralPath $cacheMarker -Raw).Trim() -eq $sourceKey)
+
+if (-not $useCache) {
+    if (Test-Path -LiteralPath $cachedJava) {
+        Remove-Item -LiteralPath $cachedJava -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $runtimeCacheRoot -Force | Out-Null
+    & $jlinkPath `
+        --add-modules ALL-MODULE-PATH `
+        --strip-debug `
+        --no-header-files `
+        --no-man-pages `
+        --compress=2 `
+        --output $cachedJava
+    if ($LASTEXITCODE -ne 0) {
+        throw "jlink failed with exit code $LASTEXITCODE"
+    }
+    Set-Content -LiteralPath $cacheMarker -Value $sourceKey -Encoding UTF8
+} else {
+    Write-Output "Reusing cached jlink runtime: $cachedJava"
 }
+Copy-Item -LiteralPath $cachedJava -Destination $javaRuntime -Recurse
 
 $languageToolParent = Join-Path $runtimeRoot "languagetool"
 New-Item -ItemType Directory -Path $languageToolParent -Force | Out-Null

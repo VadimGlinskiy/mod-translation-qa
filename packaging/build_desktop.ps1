@@ -102,7 +102,39 @@ if ($forbidden) {
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force
 }
-Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
+
+$sevenZip = (Get-Command "7z.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+if (-not $sevenZip -and (Test-Path -LiteralPath "C:\Program Files\7-Zip\7z.exe" -PathType Leaf)) {
+    $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+}
+$tarExe = (Get-Command "tar.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+
+if ($sevenZip) {
+    Write-Output "Compressing with 7z (multi-threaded)..."
+    Push-Location $stageDir
+    try {
+        & $sevenZip a -tzip -mx=5 -mmt=on $zipPath "*" | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "7z compression failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+} elseif ($tarExe) {
+    Write-Output "Compressing with tar.exe (libarchive)..."
+    Push-Location $stageDir
+    try {
+        & $tarExe -a -cf $zipPath *
+        if ($LASTEXITCODE -ne 0) {
+            throw "tar.exe compression failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+} else {
+    Write-Output "Compressing with Compress-Archive (fallback)..."
+    Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
+}
 
 $exeHash = (Get-FileHash -LiteralPath (Join-Path $stageDir "ModQA.exe") -Algorithm SHA256).Hash
 $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash

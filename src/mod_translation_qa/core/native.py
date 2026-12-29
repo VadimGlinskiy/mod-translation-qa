@@ -17,13 +17,23 @@ except ImportError:  # pragma: no cover - fallback when .pyd is not compiled
 
 
 def fast_search_count(haystack: str, needle: str, case_sensitive: bool = True) -> int:
-    if _nc is not None:
-        return int(_nc.fast_search_count(haystack, needle, case_sensitive))
     if not needle:
         return 0
+    if case_sensitive and _nc is not None:
+        return int(_nc.fast_search_count(haystack, needle, True))
     if case_sensitive:
         return haystack.count(needle)
+    # CPython's C str.lower().count() beats Rust's per-call UTF-8 to_lowercase() allocation.
     return haystack.lower().count(needle.lower())
+
+
+def fast_search_count_lowered(haystack_lower: str, needle_lower: str) -> int:
+    """Count matches against a pre-lowercased haystack without reallocating."""
+    if not needle_lower:
+        return 0
+    if _nc is not None:
+        return int(_nc.fast_search_count(haystack_lower, needle_lower, True))
+    return haystack_lower.count(needle_lower)
 
 
 def norm_whitespace(text: str) -> str:
