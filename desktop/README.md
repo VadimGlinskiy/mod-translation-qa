@@ -26,7 +26,10 @@
 - **Каждое сохранение** создаёт резервную копию в `.qa_backups/` и запись в `.qa_journal/`.
 - Кнопка **«Отменить»** / **«Отменить пакет»** выполняет пооперационный откат по `op_id` и отказывается перезаписывать более поздние правки.
 - **Hot-reload и внешние изменения:** при возврате фокуса (и каждые 3 с) программа автоматически точечно перепроверяет записи, изменённые агентом или другим редактором (`project.sync_external`), убирает исправленные ошибки и не трогает несохранённые черновики.
-- **Обновления:** кнопка **«Обновления»** в шапке проверяет GitHub Releases (`VadimGlinskiy/mod-translation-qa`) и при наличии нового архива `ModQA-Desktop-light-win-x64.zip` скачивает и устанавливает его без потери `%LOCALAPPDATA%\ModQA\` и `.qa_decisions.json`.
+- **Обновления:** кнопка **«Обновления»** в шапке проверяет GitHub Releases (`VadimGlinskiy/mod-translation-qa`) через `releases.atom` (без лимитов REST API), **сверяет SHA-256** архива с `SHA256SUMS.txt` до распаковки, проверяет отсутствие path-traversal, останавливает только собственный `engine\modqa.exe`, сохраняет резервную копию и откатывает `ModQA.exe` при сбое.
+- **База канона `bdd.sqlite`:** хранится отдельно для каждого профиля игры, показывает статус (`BDD: N пар` или предупреждение схемы) и кнопку **«Подставить из BDD»** прямо в карточке замечания. Для конвертации `.xml`/`.tsv`/`.csv` используйте `modqa bdd-import <src> <bdd.sqlite>`.
+- **Надёжность:** неизменённые сохранения не закрывают замечание (`unchanged`), черновики и история хранятся в SQLite, массовая замена привязана к одноразовому `preview_id`, `Ctrl+R`/`F5` и браузерное меню перезагрузки отключены.
+- **Производительность:** потоковая выдача `issues.added`, по-записный кэш SQLite, многопоточные `analyzer_workers`, мультиплексор команд в Rust `EngineClient`, батчинг `LanguageToolService.check_batch` и опциональный нативный ускоритель `native/modqa-core` (Rust/PyO3).
 
 ## Сборка (разработчик)
 
@@ -35,9 +38,9 @@
 cd desktop\src-tauri
 cargo build --release
 
-# 2. Собрать portable-архив (предварительно соберите движок через packaging\build_windows.ps1)
+# 2. Собрать portable-архив (предварительно соберите движок через packaging\build_windows.ps1; jlink кэшируется, упаковка идёт через 7z / tar.exe)
 cd ..\..
-.\packaging\build_desktop.ps1 -Mode light -SkipCargoBuild
+.\packaging\build_desktop.ps1 -Mode light -BuildProfile release -SkipCargoBuild
 
 # Полностью офлайн-архив с Fixed Runtime:
 .\packaging\build_desktop.ps1 -Mode offline -FixedRuntimePath "C:\path\to\Microsoft.WebView2.FixedVersionRuntime" -SkipCargoBuild
