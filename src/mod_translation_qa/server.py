@@ -147,13 +147,16 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
   if (autoNextCb) {{
     autoNextCb.addEventListener("change", () => {{ autoNext = autoNextCb.checked; }});
   }}
-  const openNextVisible = (fromRow) => {{
+  const openNextVisible = (fromRow, anchorTop) => {{
     if (!autoNext) return;
     const idx = allRows.indexOf(fromRow);
     const next = allRows.slice(idx + 1).find((r) => !r.classList.contains("modqa-done") && !r.classList.contains("modqa-rule-hidden"));
     if (next) {{
       next.open = true;
-      next.scrollIntoView({{ behavior: "smooth", block: "center" }});
+      if (typeof anchorTop === "number") {{
+        const delta = next.getBoundingClientRect().top - anchorTop;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      }}
     }}
   }};
   const toggleBtn = document.getElementById("modqaToggleDone");
@@ -293,12 +296,13 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         ta.classList.remove("modqa-dirty");
         rollbackBtn.dataset.backup = data.backup_path || "";
         rollbackBtn.style.display = data.backup_path ? "inline-block" : "none";
+        const anchorTop = row.getBoundingClientRect().top;
         msg.textContent = "Применено ✓";
         markDone(row, "resolved");
         appliedCount += 1;
         setCount();
         applyBtn.disabled = false;
-        openNextVisible(row);
+        openNextVisible(row, anchorTop);
       }} catch (e) {{
         msg.textContent = "Ошибка сети: " + e;
         applyBtn.disabled = false;
@@ -358,6 +362,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
           rejectBtn.disabled = false;
           return;
         }}
+        const anchorTop = row.getBoundingClientRect().top;
         if (scopeSel.value === "project") {{
           msg.textContent = "Исключено для всего мода ✓";
           document.querySelectorAll('details.issue-row[data-rule="' + CSS.escape(ruleId) + '"]').forEach((r) => markDone(r, "false_positive"));
@@ -367,7 +372,7 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
         }}
         rejectedCount += 1;
         setCount();
-        openNextVisible(row);
+        openNextVisible(row, anchorTop);
       }} catch (e) {{
         msg.textContent = "Ошибка сети: " + e;
         rejectBtn.disabled = false;
