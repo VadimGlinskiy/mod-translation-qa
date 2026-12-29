@@ -23,6 +23,8 @@ pub struct DesktopSettings {
     pub default_profile: String,
     pub last_bdd_path: String,
     #[serde(default)]
+    pub bdd_paths_by_profile: std::collections::HashMap<String, String>,
+    #[serde(default)]
     pub recent_projects: Vec<RecentProject>,
 }
 
@@ -32,6 +34,7 @@ impl Default for DesktopSettings {
             theme: "dark".to_string(),
             default_profile: "skyrim".to_string(),
             last_bdd_path: String::new(),
+            bdd_paths_by_profile: std::collections::HashMap::new(),
             recent_projects: Vec::new(),
         }
     }

@@ -529,7 +529,15 @@ class WorkerServer:
         self.last_run_id = run_id
 
         self._emit({"event": "check.progress", "run_id": run_id, "data": {"phase": "loading", "processed": 0, "total": None}})
-        cfg = QaConfig(language_tool=language_tool)
+        import os
+
+        db_path_opt = Path(proj.db_path) if getattr(proj, "db_path", None) else None
+        workers = min(4, max(1, (os.cpu_count() or 1) // 2 or 1))
+        cfg = QaConfig(
+            language_tool=language_tool,
+            db_path=db_path_opt,
+            analyzer_workers=workers,
+        )
         engine = QAEngine(proj.profile_id, cfg)
         extra_kwargs: dict[str, Any] = {}
         if bdd_obj is not None:

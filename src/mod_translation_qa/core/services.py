@@ -144,6 +144,74 @@ class LanguageToolService:
         self._cache.set(key, result)
         return result
 
+    def check_batch(
+        self,
+        texts: list[str],
+        *,
+        batch_size: int = 50,
+        separator: str = "\n\n\u2063\u2063\u2063\n\n",
+    ) -> list[list[LtMatch]]:
+        """Check many texts in batched HTTP requests to avoid per-record round-trips."""
+        if not texts:
+            return []
+        tool = self._ensure()
+        if tool is None:
+            return [[] for _ in texts]
+
+        results: list[list[LtMatch]] = [[] for _ in texts]
+        pending: list[tuple[int, str, str]] = []
+        for idx, text in enumerate(texts):
+            if not text or not text.strip():
+                continue
+            key = hashlib.sha1(text.encode("utf-8")).hexdigest()
+            cached = self._cache.get(key)
+            if cached is not None:
+                results[idx] = cached
+            else:
+                pending.append((idx, key, text))
+
+        step = max(1, int(batch_size))
+        for start_i in range(0, len(pending), step):
+            group = pending[start_i : start_i + step]
+            spans: list[tuple[int, int, int, str]] = []
+            parts: list[str] = []
+            cursor = 0
+            for idx, key, text in group:
+                if parts:
+                    parts.append(separator)
+                    cursor += len(separator)
+                parts.append(text)
+                spans.append((idx, cursor, cursor + len(text), key))
+                cursor += len(text)
+            joined = "".join(parts)
+            per_item: dict[int, list[LtMatch]] = {idx: [] for idx, _, _, _ in spans}
+            try:
+                raw_matches = tool.check(joined)
+            except Exception as exc:  # noqa: BLE001
+                self.status = "unavailable"
+                self.error = f"{type(exc).__name__}: {exc}"
+                old = self._tool
+                self._tool = None
+                if old is not None:
+                    try:
+                        old.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                break
+            for raw in raw_matches:
+                m_off = int(getattr(raw, "offset", 0) or 0)
+                m_len = int(getattr(raw, "error_length", getattr(raw, "errorLength", 0)) or 0)
+                m_end = m_off + m_len
+                for idx, s_start, s_end, _key in spans:
+                    if m_off >= s_start and m_end <= s_end:
+                        per_item[idx].append(self._to_match(raw, -s_start))
+                        break
+            for idx, _s, _e, key in spans:
+                matches = per_item[idx]
+                results[idx] = matches
+                self._cache.set(key, matches)
+        return results
+
     def close(self) -> None:
         if self._tool is not None:
             try:

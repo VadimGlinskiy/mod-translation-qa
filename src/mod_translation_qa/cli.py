@@ -773,6 +773,22 @@ def worker_command(
     raise typer.Exit(code=server.serve_forever())
 
 
+@app.command("bdd-import")
+def bdd_import_command(
+    source: Path = typer.Argument(..., help="Source file (.xml, .tsv, or .csv) with translation pairs"),
+    output: Path = typer.Argument(..., help="Target bdd.sqlite path to create or append to"),
+) -> None:
+    """Convert EET XML, TSV, or CSV pairs into a ModQA-compatible bdd.sqlite database."""
+    from mod_translation_qa.services.bdd_import import import_to_bdd
+
+    try:
+        count = import_to_bdd(source, output)
+    except (FileNotFoundError, ValueError) as exc:
+        typer.echo(f"Ошибка: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Импортировано пар в {output}: {count}")
+
+
 @app.command("doctor")
 def doctor_command(
     profile: str | None = typer.Option(None, "--profile", "-p", help="Game profile id to inspect"),

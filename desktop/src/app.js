@@ -8,6 +8,7 @@
   const modeSel = document.getElementById("modeSel");
   const pickXmlBtn = document.getElementById("pickXmlBtn");
   const pickBddBtn = document.getElementById("pickBddBtn");
+  const bddStatus = document.getElementById("bddStatus");
   const runBtn = document.getElementById("runBtn");
   const stopCheckBtn = document.getElementById("stopCheckBtn");
   const restartEngineBtn = document.getElementById("restartEngineBtn");
@@ -156,6 +157,20 @@
     window.scrollTo({ top: prev.scrollY, behavior: "smooth" });
   });
 
+  // Disable browser reload menu & Ctrl+R/F5 in desktop shell (allow copy/paste in text fields).
+  document.addEventListener("contextmenu", (ev) => {
+    const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
+    if (tag !== "INPUT" && tag !== "TEXTAREA") {
+      ev.preventDefault();
+    }
+  });
+  window.addEventListener("keydown", (ev) => {
+    const key = (ev.key || "").toLowerCase();
+    if (key === "f5" || ((ev.ctrlKey || ev.metaKey) && key === "r")) {
+      ev.preventDefault();
+    }
+  });
+
   window.addEventListener("beforeunload", (ev) => {
     if (dirtyIds.size > 0) {
       ev.preventDefault();
@@ -194,10 +209,26 @@
     syncModulesWarning();
   }
 
-  async function loadAnalyzersCatalog() {
+  let catalogBound = false;
+  let catalogRetryTimer = null;
+
+  async function loadAnalyzersCatalog(attempt = 0) {
     if (!modulesList || !presetSel) return;
-    const r = await workerCall("analyzers.list");
-    if (!r?.ok) return;
+    clearTimeout(catalogRetryTimer);
+    let r = null;
+    try {
+      r = await workerCall("analyzers.list");
+    } catch {
+      r = null;
+    }
+    if (!r?.ok || !r.result?.presets) {
+      presetSel.innerHTML = `<option value="">Ожидание движка…</option>`;
+      if (presetBadge) presetBadge.textContent = "Ожидание движка…";
+      if (attempt < 5) {
+        catalogRetryTimer = setTimeout(() => loadAnalyzersCatalog(attempt + 1), 1500);
+      }
+      return;
+    }
     catalogItems = r.result?.catalog || [];
     presetsMap = r.result?.presets || {};
 
@@ -231,9 +262,12 @@
       modulesList.appendChild(lbl);
     }
 
-    presetSel.addEventListener("change", () => {
-      if (presetSel.value !== "custom") applyPreset(presetSel.value);
-    });
+    if (!catalogBound) {
+      catalogBound = true;
+      presetSel.addEventListener("change", () => {
+        if (presetSel.value !== "custom") applyPreset(presetSel.value);
+      });
+    }
     if (presetsMap.recommended) {
       presetSel.value = "recommended";
       applyPreset("recommended");
@@ -345,6 +379,49 @@
       `<div class="bench-note" style="margin-top:6px">${esc(info.profile_reason)}</div>`;
   }
 
+  let bddByProfile = {};
+
+  function setBddBadge(text, cls = "") {
+    if (!bddStatus) return;
+    if (!text) {
+      bddStatus.hidden = true;
+      return;
+    }
+    bddStatus.hidden = false;
+    bddStatus.className = cls ? `chip ${cls}` : "chip";
+    bddStatus.textContent = text;
+  }
+
+  async function probeBddStatus() {
+    const bp = bddInput.value.trim();
+    if (!bp) {
+      setBddBadge("");
+      return;
+    }
+    if (!currentXmlTarget) {
+      setBddBadge("BDD: выбрано", "info");
+      return;
+    }
+    try {
+      const r = await workerCall("context.discover", { bdd_path: bp });
+      if (!r?.ok) {
+        setBddBadge(`BDD: ${r?.error?.message || "ошибка"}`, "err");
+        return;
+      }
+      const n = Number(r.result?.reference_pairs_count || 0);
+      const warns = r.result?.warnings || [];
+      if (n > 0) {
+        setBddBadge(`BDD: ${n} пар`, "ok");
+      } else if (warns.length) {
+        setBddBadge(`BDD: ${warns[0]}`, "warn");
+      } else {
+        setBddBadge("BDD: 0 пар", "warn");
+      }
+    } catch {
+      setBddBadge("BDD: ошибка чтения", "err");
+    }
+  }
+
   async function loadUserSettings() {
     try {
       const s = await invoke("load_settings");
@@ -352,27 +429,43 @@
         document.documentElement.setAttribute("data-theme", s.theme);
       }
       if (s?.default_profile) profileSel.value = s.default_profile;
-      if (s?.last_bdd_path) bddInput.value = s.last_bdd_path;
+      bddByProfile = (s?.bdd_paths_by_profile && typeof s.bdd_paths_by_profile === "object")
+        ? { ...s.bdd_paths_by_profile }
+        : {};
+      const profBdd = bddByProfile[profileSel.value] || s?.last_bdd_path || "";
+      if (profBdd) bddInput.value = profBdd;
       renderRecent(s?.recent_projects || []);
+      probeBddStatus();
     } catch {}
   }
 
   async function persistSettings() {
     try {
+      const bp = bddInput.value.trim();
+      bddByProfile[profileSel.value] = bp;
       const cur = await invoke("load_settings");
       await invoke("save_settings", {
         newSettings: {
           theme: document.documentElement.getAttribute("data-theme") || "dark",
           default_profile: profileSel.value,
-          last_bdd_path: bddInput.value.trim(),
+          last_bdd_path: bp,
+          bdd_paths_by_profile: bddByProfile,
           recent_projects: cur?.recent_projects || [],
         },
       });
     } catch {}
   }
 
-  profileSel.addEventListener("change", persistSettings);
-  bddInput.addEventListener("change", persistSettings);
+  profileSel.addEventListener("change", () => {
+    bddInput.value = bddByProfile[profileSel.value] || "";
+    persistSettings();
+    probeBddStatus();
+  });
+  bddInput.addEventListener("change", () => {
+    bddByProfile[profileSel.value] = bddInput.value.trim();
+    persistSettings();
+    probeBddStatus();
+  });
   document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
     setTimeout(persistSettings, 0);
   });
@@ -489,7 +582,9 @@
     const p = await invoke("pick_bdd");
     if (p) {
       bddInput.value = p;
+      bddByProfile[profileSel.value] = p;
       persistSettings();
+      probeBddStatus();
     }
   });
 
@@ -523,9 +618,11 @@
       `<div style="margin-top:2px">${esc(issue.message)}</div>` +
       (meta?.consequence ? `<div style="margin-top:3px;color:var(--muted);font-size:12px">Последствие: ${esc(meta.consequence)}</div>` : "") +
       (meta?.recommendation ? `<div style="margin-top:2px;color:var(--teal);font-size:12px">Совет: ${esc(meta.recommendation)}</div>` : "") +
+      (issue.bdd_canon ? `<div style="margin-top:4px;color:var(--green);font-size:12px">Канон BDD: «${esc(issue.bdd_canon)}»</div>` : "") +
       (issue.suggestion ? `<div style="margin-top:4px;color:var(--teal);font-size:12px">Вариант: ${esc(issue.suggestion)}</div>` : "") +
       `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">` +
         `<button type="button" class="edit-btn">Исправить</button>` +
+        (issue.bdd_canon ? `<button type="button" class="use-bdd-btn">Подставить из BDD</button>` : "") +
         (issue.suggestion ? `<button type="button" class="use-sug-btn">Подставить предложение</button>` : "") +
         `<button type="button" class="defer-btn">${deferredIds.has(issue.record_id) ? "Вернуть в работу" : "Отложить"}</button>` +
         `<select class="reject-scope" title="Область исключения" style="font-size:12px;padding:4px 6px">` +
@@ -637,6 +734,7 @@
       }
     });
     const editBtn = div.querySelector(".edit-btn");
+    const useBddBtn = div.querySelector(".use-bdd-btn");
     const useSugBtn = div.querySelector(".use-sug-btn");
     const deferBtn = div.querySelector(".defer-btn");
     const rejectScopeSel = div.querySelector(".reject-scope");
@@ -716,6 +814,13 @@
     editBtn.addEventListener("click", async () => {
       box.hidden = !box.hidden;
       if (!box.hidden) await ensureLoaded();
+    });
+
+    useBddBtn?.addEventListener("click", async () => {
+      box.hidden = false;
+      await ensureLoaded();
+      ta.value = issue.bdd_canon || "";
+      ta.dispatchEvent(new Event("input"));
     });
 
     useSugBtn?.addEventListener("click", async () => {
@@ -1376,6 +1481,8 @@
     forceNextRun = false;
     if (resumePrompt) resumePrompt.hidden = true;
     runBtn.disabled = true;
+    if (bddInput) bddInput.disabled = true;
+    if (pickBddBtn) pickBddBtn.disabled = true;
     if (restartEngineBtn) restartEngineBtn.disabled = true;
     if (stopCheckBtn) { stopCheckBtn.hidden = false; stopCheckBtn.disabled = false; }
     statusEl.textContent = "Открытие проекта…";
@@ -1457,8 +1564,11 @@
       statusEl.textContent = "Ошибка: " + err;
     } finally {
       runBtn.disabled = false;
+      if (bddInput) bddInput.disabled = false;
+      if (pickBddBtn) pickBddBtn.disabled = false;
       if (restartEngineBtn) restartEngineBtn.disabled = false;
       if (stopCheckBtn) stopCheckBtn.hidden = true;
+      probeBddStatus();
     }
   });
 

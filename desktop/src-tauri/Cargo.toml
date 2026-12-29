@@ -1,6 +1,6 @@
 [package]
 name = "modqa-desktop"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "ModQA native desktop shell (Rust + Tauri 2, vanilla HTML/CSS/JS)"
 

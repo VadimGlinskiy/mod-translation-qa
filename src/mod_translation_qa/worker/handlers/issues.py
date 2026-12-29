@@ -7,6 +7,18 @@ from mod_translation_qa.services import ServiceError
 
 
 def serialize_issue(issue: Any, index: int) -> dict[str, Any]:
+    ctx = getattr(issue, "context", None) or {}
+    bdd_canon = ""
+    if isinstance(ctx, dict):
+        for key in ("bdd_translation", "canon_translation", "canonical", "expected_translation"):
+            val = ctx.get(key)
+            if isinstance(val, str) and val.strip():
+                bdd_canon = val.strip()
+                break
+        if not bdd_canon and str(getattr(issue, "source", "") or "") == "bdd":
+            sug = getattr(issue, "suggestion", None)
+            if isinstance(sug, str) and sug.strip():
+                bdd_canon = sug.strip()
     return {
         "index": index,
         "record_id": issue.record_id,
@@ -16,6 +28,7 @@ def serialize_issue(issue: Any, index: int) -> dict[str, Any]:
         "message": issue.message,
         "original_fragment": issue.original_fragment,
         "suggestion": issue.suggestion,
+        "bdd_canon": bdd_canon,
     }
 
 
