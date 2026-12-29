@@ -36,6 +36,27 @@ _DERIVATIONAL_SUFFIX_RE = re.compile(
 )
 
 
+def _words_roughly_match(actual: str, target: str) -> bool:
+    """Match exact word or Russian inflectional variant (e.g. Воронья/Воронью, Скала/Скалу)."""
+    if actual == target:
+        return True
+    if len(target) < 4 or len(actual) < 4:
+        return False
+    # Allow up to 3 trailing inflection characters to differ (covers -ья/-ью/-ьей, -ая/-ую/-ой, -а/-у/-ом/-е).
+    stem_len = len(target) - 2 if len(target) >= 6 else len(target) - 1
+    stem = target[:stem_len]
+    return actual.startswith(stem) and abs(len(actual) - len(target)) <= 3
+
+
+def _contains_fuzzy_sequence(haystack: list[str], needle: list[str]) -> bool:
+    if not needle or len(needle) > len(haystack):
+        return False
+    for index in range(len(haystack) - len(needle) + 1):
+        if all(_words_roughly_match(haystack[index + j], needle[j]) for j in range(len(needle))):
+            return True
+    return False
+
+
 def _matches_single_word_stem(translation_words: list[str], target_word: str) -> bool:
     """Match exact lemma/surface, Russian case endings on rare proper nouns (Истмарк -> Истмарка), or derivational adjectives."""
     if target_word in translation_words:
@@ -217,6 +238,8 @@ class TerminologyAnalyzer(BaseAnalyzer):
             if _contains_sequence(translation_lemmas, target_lemmas) or _contains_sequence(
                 translation_surfaces, target_surfaces
             ):
+                continue
+            if len(target_surfaces) >= 2 and _contains_fuzzy_sequence(translation_surfaces, target_surfaces):
                 continue
             if len(target_surfaces) == 1:
                 stem = target_surfaces[0]
