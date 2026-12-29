@@ -83,6 +83,20 @@ def _live_injection(token: str, xml_path: Path) -> str:
 }}
 .modqa-toggle-done:hover {{ border-color: var(--teal); }}
 .modqa-auto-next {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; }}
+.modqa-bulk-drawer {{
+  display: none; padding: 10px 16px; background: var(--panel-alt);
+  border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px;
+}}
+.modqa-bulk-drawer.open {{ display: flex; flex-direction: column; gap: 8px; }}
+.modqa-bulk-row {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+.modqa-bulk-input {{
+  padding: 5px 9px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); font-size: 13px; min-width: 220px;
+}}
+.modqa-bulk-preview {{
+  font-size: 12px; color: var(--muted); max-height: 140px; overflow-y: auto;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+}}
 details.issue-row.modqa-done {{ display: none; }}
 details.issue-row.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done {{ display: block; opacity: 0.6; }}
@@ -111,13 +125,30 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
   bar.innerHTML = '<span><strong>modqa serve</strong></span>' +
     '<code title="' + XML_PATH.replace(/"/g, "&quot;") + '">' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
     '<select class="modqa-rule-jump" id="modqaRuleFilter"><option value="">Все правила (' + allRows.length + ')</option>' + ruleOptions + '</select>' +
+    '<button type="button" class="modqa-toggle-done" id="modqaBulkToggle">Массовая замена</button>' +
     '<label class="modqa-auto-next"><input type="checkbox" id="modqaAutoNext" checked> Автопереход</label>' +
     '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Обработанные (0)</button>' +
     '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + allRows.length + ' · Применено: 0 · Отклонено: 0</span>';
+  const bulkDrawer = document.createElement("div");
+  bulkDrawer.className = "modqa-bulk-drawer";
+  bulkDrawer.id = "modqaBulkDrawer";
+  bulkDrawer.innerHTML =
+    '<div class="modqa-bulk-row">' +
+      '<input class="modqa-bulk-input" id="modqaBulkFind" placeholder="Найти в переводе (напр. посольство Талмора)">' +
+      '<span>→</span>' +
+      '<input class="modqa-bulk-input" id="modqaBulkReplace" placeholder="Заменить на (напр. Талморское посольство)">' +
+      '<label class="modqa-auto-next"><input type="checkbox" id="modqaBulkCase" checked> Учитывать регистр</label>' +
+      '<button type="button" class="modqa-reset-btn" id="modqaBulkPreviewBtn">Предпросмотр</button>' +
+      '<button type="button" class="modqa-apply-btn" id="modqaBulkApplyBtn" disabled>Применить массово</button>' +
+      '<button type="button" class="modqa-rollback-btn" id="modqaBulkUndoBtn" style="display:none">Откатить массовую</button>' +
+      '<span class="modqa-live-msg" id="modqaBulkMsg"></span>' +
+    '</div>' +
+    '<div class="modqa-bulk-preview" id="modqaBulkPreview" style="display:none"></div>';
   const progressTrack = document.createElement("div");
   progressTrack.className = "modqa-progress-track";
   progressTrack.innerHTML = '<div class="modqa-progress-fill" id="modqaProgressFill"></div>';
   document.body.prepend(progressTrack);
+  document.body.prepend(bulkDrawer);
   document.body.prepend(bar);
 
   let appliedCount = 0;
@@ -159,6 +190,85 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
       }}
     }}
   }};
+  const bulkToggle = document.getElementById("modqaBulkToggle");
+  if (bulkToggle) {{
+    bulkToggle.addEventListener("click", () => bulkDrawer.classList.toggle("open"));
+  }}
+  const bulkFind = document.getElementById("modqaBulkFind");
+  const bulkReplace = document.getElementById("modqaBulkReplace");
+  const bulkCase = document.getElementById("modqaBulkCase");
+  const bulkPreviewBtn = document.getElementById("modqaBulkPreviewBtn");
+  const bulkApplyBtn = document.getElementById("modqaBulkApplyBtn");
+  const bulkUndoBtn = document.getElementById("modqaBulkUndoBtn");
+  const bulkMsg = document.getElementById("modqaBulkMsg");
+  const bulkPreview = document.getElementById("modqaBulkPreview");
+  const runBulk = async (dryRun) => {{
+    const find = (bulkFind.value || "");
+    const repl = (bulkReplace.value || "");
+    if (!find) {{ bulkMsg.textContent = "Введите текст для поиска."; return; }}
+    bulkPreviewBtn.disabled = true;
+    bulkApplyBtn.disabled = true;
+    bulkMsg.textContent = dryRun ? "Считаю совпадения..." : "Применяю...";
+    try {{
+      const r = await fetch("/api/bulk-replace", {{
+        method: "POST",
+        headers: HEADERS,
+        body: JSON.stringify({{ find, replace: repl, case_sensitive: bulkCase.checked, dry_run: dryRun }}),
+      }});
+      const data = await r.json();
+      if (!r.ok) {{ bulkMsg.textContent = "Ошибка: " + (data.error || r.status); bulkPreviewBtn.disabled = false; return; }}
+      if (dryRun) {{
+        bulkMsg.textContent = "Найдено записей: " + data.matched_records + " (вхождений: " + data.occurrences + ")";
+        bulkApplyBtn.disabled = data.matched_records === 0;
+        bulkApplyBtn.textContent = data.matched_records ? ("Применить массово (" + data.matched_records + ")") : "Применить массово";
+        if (data.samples && data.samples.length) {{
+          bulkPreview.style.display = "block";
+          bulkPreview.innerHTML = data.samples.map((s) =>
+            '<div><code>' + s.record_id + '</code>: ' +
+            s.before.replace(/</g, "&lt;") + ' <strong>→</strong> ' + s.after.replace(/</g, "&lt;") + '</div>'
+          ).join("");
+        }} else {{
+          bulkPreview.style.display = "none";
+        }}
+      }} else {{
+        bulkMsg.textContent = "Готово! Обновлено записей: " + data.applied_records + " ✓";
+        bulkPreview.style.display = "none";
+        bulkApplyBtn.textContent = "Применить массово";
+        bulkUndoBtn.dataset.backup = data.backup_path || "";
+        bulkUndoBtn.style.display = data.backup_path ? "inline-block" : "none";
+        const changedIds = new Set(data.record_ids || []);
+        allRows.forEach((row) => {{
+          if (changedIds.has(row.dataset.record || "")) markDone(row, "resolved");
+        }});
+        appliedCount += data.applied_records || 0;
+        setCount();
+      }}
+    }} catch (e) {{
+      bulkMsg.textContent = "Ошибка сети: " + e;
+    }} finally {{
+      bulkPreviewBtn.disabled = false;
+    }}
+  }};
+  if (bulkPreviewBtn) bulkPreviewBtn.addEventListener("click", () => runBulk(true));
+  if (bulkApplyBtn) bulkApplyBtn.addEventListener("click", () => runBulk(false));
+  if (bulkUndoBtn) {{
+    bulkUndoBtn.addEventListener("click", async () => {{
+      const backup = bulkUndoBtn.dataset.backup || "";
+      if (!backup) return;
+      bulkUndoBtn.disabled = true;
+      const r = await fetch("/api/rollback", {{
+        method: "POST",
+        headers: HEADERS,
+        body: JSON.stringify({{ backup_path: backup }}),
+      }});
+      const data = await r.json();
+      bulkUndoBtn.disabled = false;
+      if (!r.ok) {{ bulkMsg.textContent = "Ошибка отката: " + (data.error || r.status); return; }}
+      bulkMsg.textContent = "Массовая замена отменена ✓ (обновите страницу)";
+      bulkUndoBtn.style.display = "none";
+    }});
+  }}
+
   const toggleBtn = document.getElementById("modqaToggleDone");
   if (toggleBtn) {{
     toggleBtn.addEventListener("click", () => {{
@@ -614,6 +724,79 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                         "scope": decision.scope,
                         "record_id": record_id,
                         "rule_id": rule_id,
+                    })
+                return
+
+            if parsed.path == "/api/bulk-replace":
+                import re as _re
+                find_text = payload.get("find")
+                replace_text = payload.get("replace")
+                case_sensitive = bool(payload.get("case_sensitive", True))
+                dry_run = bool(payload.get("dry_run", True))
+                if not isinstance(find_text, str) or not find_text or not isinstance(replace_text, str):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "find (non-empty) and replace required"})
+                    return
+                pattern = _re.compile(_re.escape(find_text), 0 if case_sensitive else _re.IGNORECASE)
+                with state.lock:
+                    edits: list[TextEdit] = []
+                    samples: list[dict[str, str]] = []
+                    total_occ = 0
+                    for rec in EetParser().iter_records(state.xml_path):
+                        trad = rec.translation
+                        if not trad:
+                            continue
+                        new_trad, n = pattern.subn(lambda _m: replace_text, trad)
+                        if n > 0 and new_trad != trad:
+                            total_occ += n
+                            edits.append(TextEdit(
+                                record_ordinal=rec.ordinal,
+                                record_id=rec.record_id,
+                                fragment_start=0,
+                                fragment_end=len(trad),
+                                before_fragment=trad,
+                                after_fragment=new_trad,
+                                before_text=trad,
+                                after_text=new_trad,
+                                rule_id="bulk_replace",
+                                level="review",
+                            ))
+                            if len(samples) < 8:
+                                samples.append({
+                                    "record_id": rec.record_id,
+                                    "before": trad.replace("\n", " ")[:110],
+                                    "after": new_trad.replace("\n", " ")[:110],
+                                })
+                    if dry_run or not edits:
+                        self._send_json(HTTPStatus.OK, {
+                            "ok": True,
+                            "dry_run": True,
+                            "matched_records": len(edits),
+                            "occurrences": total_occ,
+                            "samples": samples,
+                        })
+                        return
+                    sha = _sha256_file(state.xml_path)
+                    res = EetWriter().apply(
+                        state.xml_path,
+                        edits,
+                        expected_file_sha256=sha,
+                        backup_dir=state.backup_dir,
+                        journal_dir=state.journal_dir,
+                        metadata={"source": "modqa_serve_bulk", "find": find_text, "replace": replace_text},
+                    )
+                    backup_path = Path(res.backup_path).resolve() if res.backup_path else None
+                    if backup_path is not None:
+                        state.allowed_backups.add(backup_path)
+                    state.applied_count += len(edits)
+                    self._send_json(HTTPStatus.OK, {
+                        "ok": True,
+                        "dry_run": False,
+                        "applied_records": len(edits),
+                        "occurrences": total_occ,
+                        "record_ids": [e.record_id for e in edits],
+                        "backup_path": str(backup_path) if backup_path else "",
+                        "journal_path": str(res.journal_path) if res.journal_path else "",
+                        "sha256": _sha256_file(state.xml_path),
                     })
                 return
 

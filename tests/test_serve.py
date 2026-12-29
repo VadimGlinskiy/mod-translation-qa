@@ -107,6 +107,29 @@ def test_serve_apply_conflict_csrf_and_rollback(tmp_path: Path) -> None:
         assert saved[0]["verdict"] == "false_positive"
         assert saved[0]["record_uid"] == rec.record_id
         assert saved[0]["rule_id"] == "test_rule"
+
+        # Bulk replace dry_run -> does not touch file
+        st, prev = _req(
+            base + "/api/bulk-replace",
+            method="POST",
+            headers=headers,
+            body={"find": "Братство Железа", "replace": "Братство Стали", "dry_run": True},
+        )
+        assert st == 200 and prev["matched_records"] == 1 and prev["occurrences"] == 1
+        assert xml_path.read_bytes() == original_bytes
+
+        # Bulk replace apply -> updates atomically with backup, then rollback restores bytes
+        st, bulk = _req(
+            base + "/api/bulk-replace",
+            method="POST",
+            headers=headers,
+            body={"find": "Братство Железа", "replace": "Братство Стали", "dry_run": False},
+        )
+        assert st == 200 and bulk["applied_records"] == 1
+        assert "Братство Стали" in xml_path.read_text(encoding="utf-8-sig")
+        st, rb2 = _req(base + "/api/rollback", method="POST", headers=headers, body={"backup_path": bulk["backup_path"]})
+        assert st == 200 and rb2["ok"] is True
+        assert xml_path.read_bytes() == original_bytes
     finally:
         server.shutdown()
         server.server_close()
