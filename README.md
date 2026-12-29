@@ -1,4 +1,4 @@
-# Mod Translation QA
+﻿# Mod Translation QA
 
 **Проверка и вычитка русских переводов модов Bethesda.**
 
@@ -308,11 +308,12 @@ uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --all-reco
 <summary>JSON, повторная проверка и просмотр исправлений</summary>
 
 ```powershell
-uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --all-records --report json --output ".\qa_workspace\MyMod.report.json" --save --quiet
-uv run --locked modqa fix "D:\Mods\MyMod_ru.xml" --profile oblivion --safe --dry-run
+uv run --locked modqa check "D:\Mods\MyMod_ru.xml" --profile oblivion --bdd "D:\Projects\oblivion-mod-translator\data\bdd.sqlite" --all-records --report json --output ".\qa_workspace\MyMod.report.json" --save --quiet
+uv run --locked modqa serve "D:\Mods\MyMod_ru.xml" --report-json ".\qa_workspace\MyMod.report.json"
+uv run --locked modqa fix "D:\Mods\MyMod_ru.xml" --profile oblivion --mode safe --dry-run
 ```
 
-`--save` сохраняет результат в SQLite. `--dry-run` показывает предлагаемые изменения. Без него `fix --safe` может изменить XML. Храните отчёты отдельно от файлов переводчика.
+`--save` сохраняет результат в SQLite. `--dry-run` показывает предлагаемые изменения. Без него `fix --mode safe` может изменить XML. Храните отчёты отдельно от файлов переводчика.
 
 </details>
 
