@@ -33,49 +33,56 @@ def _live_injection(token: str, xml_path: Path) -> str:
 .modqa-live-bar {{
   position: sticky; top: 0; z-index: 999;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 8px 16px; background: #0f172a; color: #f8fafc;
-  font-size: 13px; border-bottom: 1px solid #334155;
+  padding: 8px 16px; background: var(--panel); color: var(--ink);
+  font-size: 13px; border-bottom: 1px solid var(--line);
 }}
-.modqa-live-bar code {{ color: #93c5fd; background: #1e293b; padding: 2px 6px; border-radius: 4px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
-.modqa-live-bar .modqa-live-status {{ margin-left: auto; color: #86efac; font-variant-numeric: tabular-nums; }}
-.modqa-progress-track {{ width: 100%; height: 3px; background: #1e293b; position: sticky; top: 44px; z-index: 998; }}
-.modqa-progress-fill {{ height: 100%; width: 0%; background: #22c55e; transition: width 0.2s ease; }}
+.modqa-live-bar code {{ color: var(--teal); background: var(--panel-alt); padding: 2px 6px; border-radius: 4px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.modqa-live-bar .modqa-live-status {{ margin-left: auto; color: var(--teal); font-variant-numeric: tabular-nums; font-weight: 600; }}
+.modqa-progress-track {{ width: 100%; height: 3px; background: var(--line); position: sticky; top: 44px; z-index: 998; }}
+.modqa-progress-fill {{ height: 100%; width: 0%; background: var(--teal); transition: width 0.2s ease; }}
 .modqa-live-panel {{
   margin: 10px 0; padding: 10px 12px;
-  background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+  background: var(--panel-alt); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 6px;
 }}
+.modqa-live-panel code {{ color: var(--teal); background: var(--chip-bg); padding: 1px 5px; border-radius: 4px; }}
 .modqa-live-panel textarea {{
-  width: 100%; min-height: 68px; padding: 7px 9px; margin: 6px 0;
+  width: 100%; min-height: 72px; padding: 8px 10px; margin: 8px 0;
   font-family: inherit; font-size: 13px; line-height: 1.45;
-  border: 1px solid #94a3b8; border-radius: 6px; box-sizing: border-box;
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }}
-.modqa-live-panel textarea.modqa-dirty {{ border-color: #2563eb; background: #eff6ff; }}
+.modqa-live-panel textarea:focus {{ outline: none; border-color: var(--teal); }}
+.modqa-live-panel textarea.modqa-dirty {{ border-color: var(--blue); background: var(--blue-soft); }}
 .modqa-live-actions {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }}
 .modqa-apply-btn, .modqa-rollback-btn, .modqa-reject-btn, .modqa-use-sug-btn, .modqa-reset-btn {{
-  padding: 5px 12px; border: 0; border-radius: 6px; cursor: pointer;
+  padding: 5px 12px; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
   font-size: 12px; font-weight: 600;
 }}
 .modqa-apply-btn {{ background: #15803d; color: #fff; }}
 .modqa-apply-btn:hover {{ background: #166534; }}
-.modqa-apply-btn:disabled {{ background: #94a3b8; cursor: default; }}
-.modqa-use-sug-btn {{ background: #0369a1; color: #fff; }}
-.modqa-use-sug-btn:hover {{ background: #075985; }}
-.modqa-reset-btn {{ background: #e2e8f0; color: #1e293b; }}
-.modqa-reset-btn:hover {{ background: #cbd5e1; }}
-.modqa-rollback-btn {{ background: #b91c1c; color: #fff; }}
-.modqa-rollback-btn:hover {{ background: #991b1b; }}
-.modqa-reject-btn {{ background: #475569; color: #fff; }}
-.modqa-reject-btn:hover {{ background: #334155; }}
-.modqa-reject-scope, .modqa-rule-jump {{ padding: 4px 7px; border-radius: 6px; border: 1px solid #64748b; font-size: 12px; }}
-.modqa-rule-jump {{ background: #1e293b; color: #e2e8f0; max-width: 240px; }}
-.modqa-live-msg {{ font-size: 12px; color: #334155; margin-left: 4px; }}
-.modqa-toggle-done {{
-  padding: 4px 10px; border: 1px solid #475569; border-radius: 6px;
-  background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 12px;
+.modqa-apply-btn:disabled {{ background: var(--line); color: var(--muted); cursor: default; }}
+.modqa-use-sug-btn {{ background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }}
+.modqa-use-sug-btn:hover {{ filter: brightness(1.08); }}
+.modqa-reset-btn {{ background: var(--chip-bg); color: var(--ink); border-color: var(--line); }}
+.modqa-reset-btn:hover {{ filter: brightness(1.1); }}
+.modqa-rollback-btn {{ background: var(--red-soft); color: var(--red); border-color: var(--red); }}
+.modqa-rollback-btn:hover {{ filter: brightness(1.1); }}
+.modqa-reject-btn {{ background: var(--chip-bg); color: var(--muted); border-color: var(--line); }}
+.modqa-reject-btn:hover {{ color: var(--ink); }}
+.modqa-reject-scope, .modqa-rule-jump {{
+  padding: 4px 7px; border-radius: 6px; font-size: 12px;
+  background: var(--chip-bg); color: var(--ink); border: 1px solid var(--line);
 }}
-.modqa-toggle-done:hover {{ background: #334155; }}
-.modqa-auto-next {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #cbd5e1; cursor: pointer; }}
+.modqa-rule-jump {{ max-width: 240px; }}
+.modqa-live-msg {{ font-size: 12px; color: var(--muted); margin-left: 4px; }}
+.modqa-toggle-done {{
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--chip-bg); color: var(--ink); cursor: pointer; font-size: 12px;
+}}
+.modqa-toggle-done:hover {{ border-color: var(--teal); }}
+.modqa-auto-next {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; }}
 details.issue-row.modqa-done {{ display: none; }}
 details.issue-row.modqa-rule-hidden {{ display: none; }}
 body.modqa-show-done details.issue-row.modqa-done {{ display: block; opacity: 0.6; }}
