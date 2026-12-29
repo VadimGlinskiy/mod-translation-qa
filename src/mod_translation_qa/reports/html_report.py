@@ -753,11 +753,15 @@ def _render_stats_panel(issues: list[Issue]) -> str:
 
 def _render_coverage_banner(result: QaRunResult) -> tuple[bool, str]:
     cov = result.coverage or {}
-    limitations = [str(x) for x in (cov.get("limitations") or []) if x]
     bad_analyzers = [
         (name, status)
         for name, status in sorted((result.analyzer_status or {}).items())
         if status not in ("ok", "fallback_no_hunspell")
+    ]
+    bad_names = {name for name, _ in bad_analyzers}
+    limitations = [
+        str(x) for x in (cov.get("limitations") or [])
+        if x and not (str(x).startswith("analyzer_unavailable:") and str(x).split(":", 1)[1] in bad_names)
     ]
     incomplete = (cov.get("complete_check") is False) or bool(limitations) or bool(bad_analyzers)
     if not incomplete:
@@ -828,11 +832,21 @@ def _render_issue(issue: Issue, game_id: str, idx: int) -> str:
     copy_frag = escape(issue.original_fragment or issue.original_text[:200] or "")
     search_attr = escape(_search_blob(issue, rule_label))
 
+    finding_msg = issue.message
+    if issue.rule_id == "placeholder_mismatch" and isinstance(issue.context, dict):
+        miss_keys = [str(x) for x in (issue.context.get("missing") or [])]
+        extra_keys = [str(x) for x in (issue.context.get("extra") or [])]
+        if miss_keys and extra_keys:
+            finding_msg = f"Ожидалось {', '.join(miss_keys)} → в переводе {', '.join(extra_keys)}"
+        elif miss_keys:
+            finding_msg = f"В переводе потеряна метка: {', '.join(miss_keys)}"
+        elif extra_keys:
+            finding_msg = f"В переводе лишняя метка: {', '.join(extra_keys)}"
     return f"""<details class="issue-row" data-key="{issue_key}" data-game="{escape(game_id)}" data-category="{escape(issue.category.value)}" data-severity="{escape(severity)}" data-analyzer="{escape(issue.analyzer)}" data-rule="{escape(issue.rule_id)}" data-rule-label="{escape(rule_label)}" data-record="{escape(issue.record_id)}" data-suggestion="{escape(issue.suggestion or '')}" data-chunk="{escape(issue.chunk)}" data-search="{search_attr}" data-review="open">
   <summary class="issue-summary">
     <span class="severity-cell"><span class="severity-badge severity-{escape(severity)}">{escape(_label(severity, _SEVERITY_LABELS))}</span></span>
     <span class="row-meta"><code class="record-id">{escape(issue.record_id)}</code><span class="rule-sub">{escape(analyzer)} · {escape(rule_label)}</span></span>
-    <span class="row-main"><div class="finding-msg">{escape(issue.message)}</div>{compare_html}</span>
+    <span class="row-main"><div class="finding-msg">{escape(finding_msg)}</div>{compare_html}</span>
     <span class="row-actions">
       <select class="review-select" data-review-for="{issue_key}" aria-label="Статус вычитки" onclick="event.stopPropagation()">
         <option value="open">Открыто</option>
@@ -1012,8 +1026,6 @@ def render_html(result: QaRunResult, *, comparison: dict | None = None) -> str:
       <div class="meta-chips">
         <span>Профиль: <strong>__PROFILE__</strong></span>
         <span>Записи: <strong>__CHECKED__ / __RECORDS__</strong></span>
-        <span>Подтверждённых / критичных: <strong>__SCORE_SUMMARY__</strong></span>
-        <span>Время: <strong>__DURATION__ с</strong></span>
         __COUNTS__
         __CTX_BADGE__
       </div>
