@@ -170,6 +170,18 @@ def test_serve_p0_guarantees(tmp_path: Path) -> None:
         assert st == 200 and rej["ok"] is True
         saved = json.loads(Path(rej["decisions_path"]).read_text(encoding="utf-8"))
         assert len(saved) == 1 and saved[0]["verdict"] == "false_positive"
+
+        # SRV-06/09/10/11: Review state persistence & P1 UI hooks
+        st, sv = _req(
+            base + "/api/state",
+            method="POST",
+            headers=headers,
+            body={"view_mode": "review", "rule_filter": "placeholder_mismatch", "auto_next": False},
+        )
+        assert st == 200 and sv["state"]["view_mode"] == "review"
+        st, got = _req(base + "/api/state", headers=headers)
+        assert st == 200 and got["state"]["rule_filter"] == "placeholder_mismatch"
+        assert "modqaViewModeBtn" in html and "modqaMoreBtn" in html and "Потеряна или изменена служебная метка" in html
     finally:
         server.shutdown()
         server.server_close()

@@ -772,13 +772,15 @@ def ai_review(
 def serve(
     file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, help="Target EET/XML file to inspect and patch live"),
     report_json: Optional[Path] = typer.Option(None, "--report-json", help="Reuse an existing QA JSON report instead of re-running check"),
-    profile: str = typer.Option("skyrim", "--profile", "-p"),
+    run_id: Optional[str] = typer.Option(None, "--run-id", help="Reuse a saved QA snapshot by run_id from SQLite"),
+    db: Optional[Path] = typer.Option(None, "--db", help="Optional QA SQLite database path for --run-id"),
+    profile: Optional[str] = typer.Option(None, "--profile", "-p", help="Game profile id (required when running a fresh check)"),
     bdd: Optional[Path] = typer.Option(None, "--bdd", help="Path to translator bdd.sqlite for lore-term checks"),
     port: int = typer.Option(8765, "--port", help="Localhost port (0 = auto)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open browser automatically"),
     language_tool: bool = typer.Option(False, "--language-tool/--no-language-tool"),
 ) -> None:
-    """Serve the interactive HTML QA report locally with live Apply / Rollback buttons."""
+    """Serve the interactive HTML QA report locally with live Apply / Rollback / Reject buttons."""
     import json
     import webbrowser
     from mod_translation_qa.core.models import QaRunResult
@@ -788,8 +790,20 @@ def serve(
         if not report_json.is_file():
             _fail(QaError(f"Report JSON not found: {report_json}"))
             return
-        result = QaRunResult.from_dict(json.loads(report_json.read_text(encoding="utf-8"))) if hasattr(QaRunResult, "from_dict") else QaRunResult(**json.loads(report_json.read_text(encoding="utf-8")))
+        payload = json.loads(report_json.read_text(encoding="utf-8"))
+        result = QaRunResult.from_dict(payload) if hasattr(QaRunResult, "from_dict") else QaRunResult(**payload)
+    elif run_id is not None:
+        from mod_translation_qa.storage.sqlite_store import load_run_snapshot
+        effective_db = db if db is not None else default_db_path(Path.cwd())
+        snap = load_run_snapshot(effective_db, run_id)
+        if snap is None:
+            _fail(QaError(f"Run snapshot not found: {run_id} in {effective_db}"))
+            return
+        result = snap
     else:
+        if not profile:
+            _fail(QaError("Pass --profile <game> (e.g. oblivion, morrowind, skyrim, fallout3, vegas, fallout4) or reuse --report-json / --run-id."))
+            return
         config = _config(language_tool=language_tool)
         engine = QAEngine(profile, config)
         extra_kwargs: dict = {}

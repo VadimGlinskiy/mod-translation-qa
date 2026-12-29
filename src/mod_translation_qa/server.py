@@ -40,13 +40,26 @@ def _is_protected_script_record(rec: Any) -> bool:
     )
 
 
+def _load_rules_catalog() -> dict[str, dict[str, str]]:
+    """Load human-friendly Russian rule descriptions (SRV-09)."""
+    path = Path(__file__).resolve().parent / "resources" / "rules" / "common.ru.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def _live_injection(token: str, xml_path: Path, *, stale_report: bool, report_sha: str, current_sha: str) -> str:
-    """Inject compact live Apply / Per-Record Undo / Recheck / Safe Bulk UI into the HTML report."""
+    """Inject compact live Apply / Per-Record Undo / Recheck / Safe Bulk / Review Mode UI."""
     safe_xml = json.dumps(str(xml_path), ensure_ascii=False)
     safe_token = json.dumps(token)
     safe_stale = json.dumps(bool(stale_report))
     safe_report_sha = json.dumps(report_sha[:12] if report_sha else "")
     safe_current_sha = json.dumps(current_sha[:12] if current_sha else "")
+    safe_rules = json.dumps(_load_rules_catalog(), ensure_ascii=False)
     return f"""
 <style>
 .modqa-live-bar {{
@@ -133,6 +146,42 @@ body.modqa-show-done details.issue-row.modqa-done > summary {{ border-left: 4px 
 details.issue-row.modqa-has-remaining > summary {{ border-left: 4px solid var(--amber); }}
 body.modqa-readonly .modqa-apply-btn,
 body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
+/* SRV-06: Collapse duplicate stats chrome in live mode */
+body.modqa-live .topbar .meta-grid,
+body.modqa-live .stats-panel {{ display: none; }}
+.modqa-menu-wrap {{ position: relative; }}
+.modqa-more-menu {{
+  display: none; position: absolute; right: 0; top: 34px; z-index: 1001;
+  min-width: 240px; padding: 8px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  flex-direction: column; gap: 6px;
+}}
+.modqa-more-menu.open {{ display: flex; }}
+.modqa-more-menu > button, .modqa-more-menu > label {{ width: 100%; text-align: left; justify-content: flex-start; }}
+/* SRV-08: Badge for grouped duplicate records */
+.modqa-dup-badge {{
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 10px;
+  font-size: 11px; background: var(--blue-soft); color: var(--blue); font-weight: 600;
+}}
+/* SRV-09: Human-friendly rule explanation inside card */
+.modqa-rule-help {{
+  margin: 4px 0 8px; padding: 6px 8px; border-radius: 6px;
+  background: var(--panel); border-left: 3px solid var(--teal);
+  font-size: 12px; color: var(--muted);
+}}
+/* SRV-11: Sequential review mode */
+body.modqa-review-mode section.issue-section > header,
+body.modqa-review-mode details.issue-row {{ display: none !important; }}
+body.modqa-review-mode details.issue-row.modqa-review-active {{
+  display: block !important; max-width: 1100px; margin: 16px auto;
+}}
+.modqa-review-nav {{
+  display: none; max-width: 1100px; margin: 12px auto 0;
+  padding: 8px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
+  align-items: center; justify-content: space-between; gap: 10px; font-size: 13px;
+}}
+body.modqa-review-mode .modqa-review-nav {{ display: flex; }}
 </style>
 <script>
 (() => {{
@@ -141,7 +190,9 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
   const STALE_REPORT = {safe_stale};
   const REPORT_SHA = {safe_report_sha};
   const CURRENT_SHA = {safe_current_sha};
+  const RULE_CATALOG = {safe_rules};
   const HEADERS = {{ "Content-Type": "application/json", "X-ModQA-Token": TOKEN }};
+  document.body.classList.add("modqa-live");
 
   const getRows = () => Array.from(document.querySelectorAll("details.issue-row"));
   const isRowVisible = (row) => {{
@@ -167,11 +218,28 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
   bar.innerHTML = '<span><strong>modqa serve</strong></span>' +
     '<code title="' + XML_PATH.replace(/"/g, "&quot;") + '">' + XML_PATH.replace(/</g, "&lt;") + '</code>' +
     '<select class="modqa-rule-jump" id="modqaRuleFilter"><option value="">Все правила (' + initialRows.length + ')</option>' + ruleOptions + '</select>' +
-    '<button type="button" class="modqa-toggle-done modqa-bulk-toggle" id="modqaBulkToggle">Массовая замена</button>' +
-    '<button type="button" class="modqa-toggle-done" id="modqaUndoLastBtn" title="Отменить последнюю операцию (Ctrl+Z)" disabled>Отменить (Ctrl+Z)</button>' +
-    '<label class="modqa-auto-next"><input type="checkbox" id="modqaAutoNext" checked> Автопереход</label>' +
-    '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Обработанные (0)</button>' +
-    '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + initialRows.length + ' · Применено: 0 · Отклонено: 0</span>';
+    '<button type="button" class="modqa-toggle-done" id="modqaViewModeBtn" title="Переключить Список / Вычитка">Вычитка</button>' +
+    '<span class="modqa-live-status" id="modqaLiveCount">Осталось: ' + initialRows.length + ' · Применено: 0 · Отклонено: 0</span>' +
+    '<div class="modqa-menu-wrap">' +
+      '<button type="button" class="modqa-toggle-done" id="modqaMoreBtn" title="Дополнительные инструменты">⋯</button>' +
+      '<div class="modqa-more-menu" id="modqaMoreMenu">' +
+        '<button type="button" class="modqa-toggle-done modqa-bulk-toggle" id="modqaBulkToggle">Массовая замена</button>' +
+        '<button type="button" class="modqa-toggle-done" id="modqaUndoLastBtn" title="Отменить последнюю операцию (Ctrl+Z)" disabled>Отменить (Ctrl+Z)</button>' +
+        '<button type="button" class="modqa-toggle-done" id="modqaToggleDone">Обработанные (0)</button>' +
+        '<label class="modqa-auto-next"><input type="checkbox" id="modqaAutoNext" checked> Автопереход к следующему</label>' +
+      '</div>' +
+    '</div>';
+
+  const reviewNav = document.createElement("div");
+  reviewNav.className = "modqa-review-nav";
+  reviewNav.id = "modqaReviewNav";
+  reviewNav.innerHTML =
+    '<button type="button" class="modqa-reset-btn" id="modqaRevPrev">← Назад</button>' +
+    '<span id="modqaRevPos">Замечание 1</span>' +
+    '<div style="display:flex;gap:6px">' +
+      '<button type="button" class="modqa-reset-btn" id="modqaRevSkip">Пропустить</button>' +
+      '<button type="button" class="modqa-use-sug-btn" id="modqaRevNext">Следующее →</button>' +
+    '</div>';
 
   const bulkDrawer = document.createElement("div");
   bulkDrawer.className = "modqa-bulk-drawer";
@@ -195,6 +263,7 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
   const progressTrack = document.createElement("div");
   progressTrack.className = "modqa-progress-track";
   progressTrack.innerHTML = '<div class="modqa-progress-fill" id="modqaProgressFill"></div>';
+  document.body.prepend(reviewNav);
   document.body.prepend(progressTrack);
   document.body.prepend(bulkDrawer);
   if (STALE_REPORT) {{
@@ -275,6 +344,11 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
     adjustSectionCount(row, 1);
   }};
   const openNextVisible = (fromRow, anchorTop) => {{
+    if (reviewMode) {{
+      const pending = getPendingRows();
+      showReviewRow(pending[0] || null);
+      return;
+    }}
     if (!autoNext) return;
     const rows = getRows();
     const idx = rows.indexOf(fromRow);
@@ -337,6 +411,117 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
   }});
 
   // SRV-04: Safe bulk replace (bound to preview SHA-256 + scope + skips scripts)
+  const moreBtn = document.getElementById("modqaMoreBtn");
+  const moreMenu = document.getElementById("modqaMoreMenu");
+  if (moreBtn && moreMenu) {{
+    moreBtn.addEventListener("click", (e) => {{ e.stopPropagation(); moreMenu.classList.toggle("open"); }});
+    document.addEventListener("click", (e) => {{
+      if (!moreMenu.contains(e.target) && e.target !== moreBtn) moreMenu.classList.remove("open");
+    }});
+  }}
+
+  // SRV-08: Annotate duplicate issues sharing the same record_id
+  const recCounts = new Map();
+  initialRows.forEach((r) => {{
+    const rid = r.dataset.record || "";
+    if (rid) recCounts.set(rid, (recCounts.get(rid) || 0) + 1);
+  }});
+  initialRows.forEach((r) => {{
+    const rid = r.dataset.record || "";
+    const cnt = recCounts.get(rid) || 0;
+    if (cnt > 1) {{
+      const meta = r.querySelector(".row-meta");
+      if (meta && !meta.querySelector(".modqa-dup-badge")) {{
+        const b = document.createElement("span");
+        b.className = "modqa-dup-badge";
+        b.textContent = cnt + " замечания";
+        meta.appendChild(b);
+      }}
+    }}
+  }});
+
+  // SRV-10: Persist review UI state on server (.qa_review_state.json)
+  let reviewMode = false;
+  let activeReviewRow = null;
+  const saveServerState = () => {{
+    fetch("/api/state", {{
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify({{
+        view_mode: reviewMode ? "review" : "list",
+        rule_filter: ruleFilter ? ruleFilter.value : "",
+        auto_next: autoNext,
+        last_record_id: activeReviewRow ? (activeReviewRow.dataset.record || "") : "",
+      }}),
+    }}).catch(() => {{}});
+  }};
+
+  // SRV-11: Sequential review mode ([Список] / [Вычитка])
+  const viewModeBtn = document.getElementById("modqaViewModeBtn");
+  const revPos = document.getElementById("modqaRevPos");
+  const getPendingRows = () => getRows().filter((r) => !r.classList.contains("modqa-done") && !r.classList.contains("modqa-rule-hidden"));
+  const showReviewRow = (row) => {{
+    getRows().forEach((r) => r.classList.remove("modqa-review-active"));
+    const pending = getPendingRows();
+    if (!pending.length) {{
+      if (revPos) revPos.textContent = "Все замечания разобраны ✓";
+      activeReviewRow = null;
+      return;
+    }}
+    const target = row && pending.includes(row) ? row : pending[0];
+    activeReviewRow = target;
+    target.classList.add("modqa-review-active");
+    target.open = true;
+    attachLivePanel(target);
+    const ta = target.querySelector(".modqa-live-panel textarea");
+    const msg = target.querySelector(".modqa-live-msg");
+    if (ta && msg) loadRecordText(target.dataset.record || "", ta, msg);
+    if (revPos) revPos.textContent = "Замечание " + (pending.indexOf(target) + 1) + " из " + pending.length;
+    saveServerState();
+  }};
+  const setReviewMode = (on) => {{
+    reviewMode = Boolean(on);
+    document.body.classList.toggle("modqa-review-mode", reviewMode);
+    if (viewModeBtn) viewModeBtn.textContent = reviewMode ? "Список" : "Вычитка";
+    if (reviewMode) showReviewRow(activeReviewRow);
+    saveServerState();
+  }};
+  if (viewModeBtn) viewModeBtn.addEventListener("click", () => setReviewMode(!reviewMode));
+  const revPrev = document.getElementById("modqaRevPrev");
+  const revNext = document.getElementById("modqaRevNext");
+  const revSkip = document.getElementById("modqaRevSkip");
+  const stepReview = (delta) => {{
+    const pending = getPendingRows();
+    if (!pending.length) return;
+    const cur = activeReviewRow ? pending.indexOf(activeReviewRow) : 0;
+    const nextIdx = (cur + delta + pending.length) % pending.length;
+    showReviewRow(pending[nextIdx]);
+  }};
+  if (revPrev) revPrev.addEventListener("click", () => stepReview(-1));
+  if (revNext) revNext.addEventListener("click", () => stepReview(1));
+  if (revSkip) revSkip.addEventListener("click", () => stepReview(1));
+
+  // Restore saved review state on load (SRV-10)
+  fetch("/api/state", {{ headers: {{ "X-ModQA-Token": TOKEN }} }})
+    .then((r) => (r.ok ? r.json() : null))
+    .then((st) => {{
+      if (!st || !st.state) return;
+      const s = st.state;
+      if (typeof s.auto_next === "boolean") {{
+        autoNext = s.auto_next;
+        if (autoNextCb) autoNextCb.checked = autoNext;
+      }}
+      if (s.rule_filter && ruleFilter) {{
+        ruleFilter.value = s.rule_filter;
+        ruleFilter.dispatchEvent(new Event("change"));
+      }}
+      if (s.last_record_id) {{
+        activeReviewRow = getRows().find((r) => r.dataset.record === s.last_record_id) || null;
+      }}
+      if (s.view_mode === "review") setReviewMode(true);
+    }})
+    .catch(() => {{}});
+
   const bulkToggle = document.getElementById("modqaBulkToggle");
   if (bulkToggle) bulkToggle.addEventListener("click", () => bulkDrawer.classList.toggle("open"));
   const bulkFind = document.getElementById("modqaBulkFind");
@@ -463,8 +648,16 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
 
     const box = document.createElement("div");
     box.className = "modqa-live-panel";
+    const info = RULE_CATALOG[ruleId] || null;
     const title = document.createElement("div");
-    title.innerHTML = "<strong>Живое исправление в XML</strong>" + (suggestion ? " · предложение: <code>" + suggestion.replace(/</g, "&lt;") + "</code>" : "");
+    title.innerHTML = "<strong>" + (info && info.title ? info.title.replace(/</g, "&lt;") : "Живое исправление в XML") + "</strong>" +
+      (suggestion ? " · предложение: <code>" + suggestion.replace(/</g, "&lt;") + "</code>" : "");
+    let helpEl = null;
+    if (info && (info.consequence || info.recommendation)) {{
+      helpEl = document.createElement("div");
+      helpEl.className = "modqa-rule-help";
+      helpEl.textContent = [info.consequence, info.recommendation].filter(Boolean).join(" ");
+    }}
     const ta = document.createElement("textarea");
     ta.placeholder = "Загрузка текущего перевода...";
     ta.addEventListener("input", () => {{
@@ -621,6 +814,7 @@ body.modqa-readonly .modqa-bulk-toggle {{ display: none; }}
     }});
 
     box.appendChild(title);
+    if (helpEl) box.appendChild(helpEl);
     box.appendChild(ta);
     actions.appendChild(applyBtn);
     if (useSugBtn) actions.appendChild(useSugBtn);
@@ -673,6 +867,30 @@ class LiveServerState:
     @property
     def decisions_path(self) -> Path:
         return self.xml_path.parent / ".qa_decisions.json"
+
+    @property
+    def review_state_path(self) -> Path:
+        return self.xml_path.parent / ".qa_review_state.json"
+
+    def load_review_state(self) -> dict[str, Any]:
+        if not self.review_state_path.is_file():
+            return {}
+        try:
+            data = json.loads(self.review_state_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def save_review_state(self, patch: dict[str, Any]) -> dict[str, Any]:
+        cur = self.load_review_state()
+        for k in ("view_mode", "rule_filter", "auto_next", "last_record_id"):
+            if k in patch:
+                cur[k] = patch[k]
+        cur["updated_at"] = datetime.now(timezone.utc).isoformat()
+        tmp = self.review_state_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self.review_state_path)
+        return cur
 
     def is_stale_report(self) -> tuple[bool, str, str]:
         report_sha = str(getattr(self.result, "file_sha256", "") or "")
@@ -779,6 +997,13 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                         "operations_count": len(state.operations),
                     })
                 return
+            if parsed.path == "/api/state":
+                if not self._authorized():
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "invalid token"})
+                    return
+                with state.lock:
+                    self._send_json(HTTPStatus.OK, {"ok": True, "state": state.load_review_state()})
+                return
             if parsed.path == "/api/record":
                 if not self._authorized():
                     self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "invalid token"})
@@ -812,6 +1037,11 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "invalid JSON"})
                 return
 
+            if parsed.path == "/api/state":
+                with state.lock:
+                    saved = state.save_review_state(payload)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "state": saved})
+                return
             if parsed.path == "/api/apply":
                 record_id = str(payload.get("record_id") or "")
                 after_text = payload.get("after_text")
