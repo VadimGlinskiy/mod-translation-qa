@@ -402,13 +402,73 @@ body.modqa-review-mode .modqa-review-nav {{ display: flex; }}
     }});
   }}
   document.addEventListener("keydown", (e) => {{
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    const inField = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {{
-      const tag = (document.activeElement && document.activeElement.tagName) || "";
-      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      if (inField) return;
       const last = undoStack[undoStack.length - 1];
       if (!last) return;
       e.preventDefault();
       undoOperation(last.op_id, document.getElementById("modqaBulkMsg"));
+      return;
+    }}
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && tag === "TEXTAREA") {{
+      const panel = document.activeElement.closest(".modqa-live-panel");
+      const btn = panel && panel.querySelector(".modqa-apply-btn");
+      if (btn && !btn.disabled) {{ e.preventDefault(); btn.click(); }}
+      return;
+    }}
+    if (e.key === "Escape") {{
+      if (moreMenu) moreMenu.classList.remove("open");
+      if (bulkDrawer) bulkDrawer.classList.remove("open");
+      const helpBox = document.getElementById("modqaHotkeysHelp");
+      if (helpBox) helpBox.remove();
+      if (inField) document.activeElement.blur();
+      return;
+    }}
+    if (inField || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "j") {{
+      e.preventDefault();
+      if (reviewMode) stepReview(1);
+      else {{
+        const cur = getRows().find((r) => r.open) || null;
+        openNextVisible(cur || {{}}, cur ? cur.getBoundingClientRect().top : undefined);
+      }}
+    }} else if (key === "k") {{
+      e.preventDefault();
+      if (reviewMode) stepReview(-1);
+      else {{
+        const rows = getRows().filter((r) => isRowVisible(r));
+        const curIdx = rows.findIndex((r) => r.open);
+        const prev = curIdx > 0 ? rows[curIdx - 1] : rows[0];
+        if (prev) {{ prev.open = true; prev.scrollIntoView({{ block: "center" }}); }}
+      }}
+    }} else if (key === "e") {{
+      const openRow = reviewMode ? activeReviewRow : getRows().find((r) => r.open && isRowVisible(r));
+      const ta = openRow && openRow.querySelector(".modqa-live-panel textarea");
+      if (ta) {{ e.preventDefault(); ta.focus(); }}
+    }} else if (key === "s") {{
+      if (reviewMode) {{ e.preventDefault(); stepReview(1); }}
+    }} else if (key === "/") {{
+      const search = document.querySelector('input[type="search"], #searchInput, .search-input');
+      if (search) {{ e.preventDefault(); search.focus(); }}
+    }} else if (e.key === "?") {{
+      e.preventDefault();
+      let hb = document.getElementById("modqaHotkeysHelp");
+      if (hb) {{ hb.remove(); return; }}
+      hb = document.createElement("div");
+      hb.id = "modqaHotkeysHelp";
+      hb.className = "modqa-more-menu open";
+      hb.style.cssText = "position:fixed;right:20px;bottom:20px;top:auto;z-index:1100;min-width:270px;font-size:12px;line-height:1.6";
+      hb.innerHTML = '<strong>Горячие клавиши</strong>' +
+        '<div><code>J</code> / <code>K</code> — след. / пред. замечание</div>' +
+        '<div><code>E</code> — редактировать перевод</div>' +
+        '<div><code>Ctrl+Enter</code> — сохранить исправление</div>' +
+        '<div><code>S</code> — пропустить (в «Вычитке»)</div>' +
+        '<div><code>Ctrl+Z</code> — отменить последнюю правку</div>' +
+        '<div><code>/</code> — поиск · <code>Esc</code> — закрыть · <code>?</code> — справка</div>';
+      document.body.appendChild(hb);
     }}
   }});
 
@@ -999,6 +1059,44 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                         "operations_count": len(state.operations),
                     })
                 return
+            if parsed.path == "/api/issues":
+                if not self._authorized():
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "invalid token"})
+                    return
+                qs = parse_qs(parsed.query)
+                try:
+                    offset = max(0, int((qs.get("offset") or ["0"])[0]))
+                    limit = min(500, max(1, int((qs.get("limit") or ["50"])[0])))
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "invalid offset/limit"})
+                    return
+                rule_filter = (qs.get("rule") or [""])[0]
+                sev_filter = (qs.get("severity") or [""])[0]
+                filtered = [
+                    i for i in state.result.issues
+                    if (not rule_filter or i.rule_id == rule_filter)
+                    and (not sev_filter or i.severity.value == sev_filter)
+                ]
+                page = filtered[offset : offset + limit]
+                self._send_json(HTTPStatus.OK, {
+                    "ok": True,
+                    "total": len(filtered),
+                    "offset": offset,
+                    "limit": limit,
+                    "has_more": offset + limit < len(filtered),
+                    "issues": [
+                        {
+                            "record_id": i.record_id,
+                            "rule_id": i.rule_id,
+                            "severity": i.severity.value,
+                            "message": i.message,
+                            "original_fragment": i.original_fragment,
+                            "suggestion": i.suggestion,
+                        }
+                        for i in page
+                    ],
+                })
+                return
             if parsed.path == "/api/state":
                 if not self._authorized():
                     self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "invalid token"})
@@ -1039,6 +1137,44 @@ def _make_handler(state: LiveServerState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "invalid JSON"})
                 return
 
+            if parsed.path == "/api/issues":
+                if not self._authorized():
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "invalid token"})
+                    return
+                qs = parse_qs(parsed.query)
+                try:
+                    offset = max(0, int((qs.get("offset") or ["0"])[0]))
+                    limit = min(500, max(1, int((qs.get("limit") or ["50"])[0])))
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "invalid offset/limit"})
+                    return
+                rule_filter = (qs.get("rule") or [""])[0]
+                sev_filter = (qs.get("severity") or [""])[0]
+                filtered = [
+                    i for i in state.result.issues
+                    if (not rule_filter or i.rule_id == rule_filter)
+                    and (not sev_filter or i.severity.value == sev_filter)
+                ]
+                page = filtered[offset : offset + limit]
+                self._send_json(HTTPStatus.OK, {
+                    "ok": True,
+                    "total": len(filtered),
+                    "offset": offset,
+                    "limit": limit,
+                    "has_more": offset + limit < len(filtered),
+                    "issues": [
+                        {
+                            "record_id": i.record_id,
+                            "rule_id": i.rule_id,
+                            "severity": i.severity.value,
+                            "message": i.message,
+                            "original_fragment": i.original_fragment,
+                            "suggestion": i.suggestion,
+                        }
+                        for i in page
+                    ],
+                })
+                return
             if parsed.path == "/api/state":
                 with state.lock:
                     saved = state.save_review_state(payload)

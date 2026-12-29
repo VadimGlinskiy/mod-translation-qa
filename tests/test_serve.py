@@ -182,6 +182,11 @@ def test_serve_p0_guarantees(tmp_path: Path) -> None:
         st, got = _req(base + "/api/state", headers=headers)
         assert st == 200 and got["state"]["rule_filter"] == "placeholder_mismatch"
         assert "modqaViewModeBtn" in html and "modqaMoreBtn" in html and "Потеряна или изменена служебная метка" in html
+        assert "modqaHotkeysHelp" in html
+
+        # SRV-14: Server-side paginated /api/issues endpoint
+        st, page = _req(base + "/api/issues?offset=0&limit=1", headers=headers)
+        assert st == 200 and page["ok"] is True and page["limit"] == 1 and len(page["issues"]) <= 1
     finally:
         server.shutdown()
         server.server_close()
