@@ -48,6 +48,63 @@ def _split_field(field: str) -> tuple[str, str]:
     return "", field.upper()
 
 
+_SCRIPT_LITERAL_RE = re.compile(r'"(?:\\.|[^"\\])*"')
+_SCRIPT_COMMENT_RE = re.compile(r";[^\n]*")
+
+
+def _script_code_skeleton(text: str) -> str:
+    """Mask string literals and comments, normalize whitespace/case for Bethesda script comparison."""
+    lines: list[str] = []
+    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = _SCRIPT_LITERAL_RE.sub('""', raw_line)
+        line = _SCRIPT_COMMENT_RE.sub("", line)
+        line = " ".join(line.split()).casefold()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _script_code_issues(record: EetRecord, text: str, analyzer_name: str) -> Iterable[Issue]:
+    if not record.original.strip() or not text.strip():
+        return
+    orig_skel = _script_code_skeleton(record.original)
+    trad_skel = _script_code_skeleton(text)
+    if orig_skel == trad_skel:
+        return
+    orig_lines = orig_skel.split("\n")
+    trad_lines = trad_skel.split("\n")
+    first_diff_line = 0
+    orig_sample = ""
+    trad_sample = ""
+    for i in range(max(len(orig_lines), len(trad_lines))):
+        ol = orig_lines[i] if i < len(orig_lines) else "<удалена>"
+        tl = trad_lines[i] if i < len(trad_lines) else "<отсутствует>"
+        if ol != tl:
+            first_diff_line = i + 1
+            orig_sample = ol[:140]
+            trad_sample = tl[:140]
+            break
+    yield make_issue(
+        record,
+        analyzer=analyzer_name,
+        rule_id="script_code_modified",
+        severity=Severity.ERROR,
+        category=IssueCategory.TECHNICAL,
+        message=(
+            f"Код скрипта изменён относительно оригинала (строка {first_diff_line}: "
+            f"было «{orig_sample}», стало «{trad_sample}»)"
+        ),
+        original_fragment=orig_sample,
+        context={
+            "first_diff_line": first_diff_line,
+            "orig_code_lines": len(orig_lines),
+            "trad_code_lines": len(trad_lines),
+            "orig_sample": orig_sample,
+            "trad_sample": trad_sample,
+        },
+    )
+
+
 def _is_unreliable_script_pair(record: EetRecord, field: str, missing: Counter[str], extra: Counter[str]) -> bool:
     """Detect likely shifted/unpaired ORIGINAL/TRADUIT rows in SCDA/SCTX script fields."""
     grup, champ = _split_field(field)
@@ -485,7 +542,9 @@ class TechnicalAnalyzer(BaseAnalyzer):
                 original_fragment=residual[0],
                 context={"markers": residual},
             )
-        if kind != RecordKind.SCRIPT:
+        if kind == RecordKind.SCRIPT:
+            yield from _script_code_issues(record, text, self.name)
+        else:
             yield from _text_corruption_issues(record, text, self.name)
             yield from _untranslated_issues(record, context)
 

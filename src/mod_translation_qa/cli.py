@@ -109,6 +109,7 @@ def check(
     limit: Optional[int] = typer.Option(None, "--limit", min=1),
     save: bool = typer.Option(False, "--save", help="Save the run to SQLite"),
     db: Optional[Path] = typer.Option(None, "--db"),
+    bdd: Optional[Path] = typer.Option(None, "--bdd", help="Path to translator bdd.sqlite for lore-term checks"),
     hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
     language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
     quiet: bool = typer.Option(False, "--quiet", "-q"),
@@ -131,14 +132,23 @@ def check(
         init_db(config.db_path)
     try:
         engine = QAEngine(profile, config)
-        check = engine.check_project if file.is_dir() else engine.check_file
-        result = check(
+        check_fn = engine.check_project if file.is_dir() else engine.check_file
+        extra_kwargs: dict = {}
+        if bdd is not None and not file.is_dir():
+            from mod_translation_qa.context.discovery import ContextDiscovery, _load_reference_pairs
+            if not bdd.is_file():
+                raise QaError(f"BDD database not found: {bdd}")
+            project_context = ContextDiscovery().discover(file)
+            project_context.reference_pairs.extend(_load_reference_pairs(bdd, "bdd_database", project_context))
+            extra_kwargs["context"] = project_context
+        result = check_fn(
             file,
             analyzers=_selected(analyzers),
             only_translated=only_translated,
             statuses=set(status) or None,
             limit=limit,
             progress=not quiet,
+            **extra_kwargs,
         )
     except (QaError, ValueError) as exc:
         _fail(exc)
@@ -198,6 +208,7 @@ def fix(
     ),
     yes: bool = typer.Option(False, "--yes", "-y"),
     db: Optional[Path] = typer.Option(None, "--db"),
+    bdd: Optional[Path] = typer.Option(None, "--bdd", help="Path to translator bdd.sqlite for lore-term checks"),
     hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
     language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
     quiet: bool = typer.Option(False, "--quiet", "-q"),

@@ -111,6 +111,7 @@ class DictionaryManager:
                 norm_text(pair.original).casefold(),
             )
             self._reference_pairs.setdefault(key, []).append(pair)
+        self._bdd_lore_index = self._build_bdd_lore_index(reference_pairs)
 
     @cached_property
     def _term_regex(self) -> re.Pattern[str] | None:
@@ -211,6 +212,100 @@ class DictionaryManager:
             if " ".join(term.source.casefold().split()) == normalized:
                 return term
         return None
+
+    _LORE_GROUPS = frozenset({
+        "NPC_", "FACT", "LCTN", "CELL", "WRLD", "REGN", "RACE", "CLAS", "BSGN",
+        "CREA", "WEAP", "ARMO", "ALCH", "ENCH", "SPEL", "SHOU", "PERK", "AMMO",
+        "BOOK", "INGR", "MGEF",
+    })
+    _PROPER_SINGLE_GROUPS = frozenset({"WRLD", "LCTN", "REGN", "BSGN"})
+    _LORE_WORD_RE = re.compile(r"[A-Za-z0-9]+")
+    _LORE_STOP_TERMS = frozenset({"player class", "default", "a note", "the note"})
+
+    def _build_bdd_lore_index(
+        self, reference_pairs: list
+    ) -> dict[str, list[tuple[tuple[str, ...], TerminologyEntry]]]:
+        """Build a fast first-word inverted index of unambiguous lore terms from bdd.sqlite."""
+        existing = {" ".join(t.source.casefold().split()) for t in self._terms}
+        by_source: dict[str, set[str]] = {}
+        meta: dict[str, tuple[str, str, str]] = {}
+        for pair in reference_pairs:
+            if getattr(pair, "source_kind", "") != "bdd" or not getattr(pair, "confirmed", False):
+                continue
+            grup = str(getattr(pair, "group", "") or "").upper()
+            champ = str(getattr(pair, "champ", "") or "").upper()
+            if champ not in {"FULL", "FNAM"} or grup not in self._LORE_GROUPS:
+                continue
+            orig = " ".join(str(getattr(pair, "original", "") or "").split())
+            trad = " ".join(str(getattr(pair, "translation", "") or "").split())
+            if not orig or not trad or not re.search(r"[А-Яа-яЁё]", trad):
+                continue
+            words = self._LORE_WORD_RE.findall(orig)
+            if not words:
+                continue
+            is_lore = (len(words) >= 2 and len(orig) >= 6) or (
+                len(words) == 1
+                and grup in self._PROPER_SINGLE_GROUPS
+                and len(orig) >= 6
+                and orig[0].isupper()
+                and orig.isalpha()
+            )
+            if not is_lore:
+                continue
+            key = orig.casefold()
+            if key in existing or key in self._LORE_STOP_TERMS:
+                continue
+            by_source.setdefault(key, set()).add(trad)
+            meta.setdefault(key, (grup, champ, orig))
+        index: dict[str, list[tuple[tuple[str, ...], TerminologyEntry]]] = {}
+        for key, translations in by_source.items():
+            if len(translations) != 1:
+                continue
+            grup, champ, orig = meta[key]
+            target = next(iter(translations))
+            tokens = tuple(w.casefold() for w in self._LORE_WORD_RE.findall(orig))
+            if not tokens:
+                continue
+            entry = TerminologyEntry(
+                source=orig,
+                target=target,
+                origin=f"bdd:{grup}.{champ}",
+                priority="bdd",
+                match_forms=True,
+            )
+            index.setdefault(tokens[0], []).append((tokens, entry))
+        for bucket in index.values():
+            bucket.sort(key=lambda item: (-len(item[0]), -len(item[1].source)))
+        return index
+
+    def bdd_lore_matches(self, text: str) -> list[TermMatch]:
+        """Match unambiguous BDD lore terms inside text (longest-first, non-overlapping)."""
+        if not self._bdd_lore_index or not text:
+            return []
+        matches = list(self._LORE_WORD_RE.finditer(text))
+        if not matches:
+            return []
+        lower_tokens = [m.group(0).casefold() for m in matches]
+        result: list[TermMatch] = []
+        used_until = -1
+        for i, tok in enumerate(lower_tokens):
+            if i < used_until:
+                continue
+            bucket = self._bdd_lore_index.get(tok)
+            if not bucket:
+                continue
+            for seq, entry in bucket:
+                n = len(seq)
+                if i + n > len(lower_tokens):
+                    continue
+                if tuple(lower_tokens[i : i + n]) != seq:
+                    continue
+                start = matches[i].start()
+                end = matches[i + n - 1].end()
+                result.append(TermMatch(entry=entry, start=start, end=end, text=text[start:end]))
+                used_until = i + n
+                break
+        return result
 
     def reference_pairs_for(self, original: str, grup: str, champ: str) -> list:
         key = (grup.casefold(), champ.casefold(), norm_text(original).casefold())

@@ -28,7 +28,7 @@ def _boundary(text: str) -> str:
 
 
 def _surface_words(text: str) -> list[str]:
-    return re.findall(r"[A-Za-zА-Яа-яЁё0-9]+", text.casefold())
+    return re.findall(r"[A-Za-zА-Яа-яЁё0-9]+", text.casefold().replace("ё", "е"))
 
 
 _DERIVATIONAL_SUFFIX_RE = re.compile(r"^(?:ск|ов|ев|ин|енн|н)[а-яё]{0,3}$")
@@ -73,7 +73,7 @@ class TerminologyAnalyzer(BaseAnalyzer):
         if not text.strip() or not record.original.strip():
             return
         min_source = int(self.option("min_source_length", 2))
-        translation_lemmas = context.morph.lemmas(text)
+        translation_lemmas = [w.replace("ё", "е") for w in context.morph.lemmas(text)]
         translation_surfaces = _surface_words(text)
         term_matches = context.dictionaries.terminology_matches(
             record.original, record.identity.grup, record.identity.champ
@@ -200,6 +200,53 @@ class TerminologyAnalyzer(BaseAnalyzer):
                         },
                     },
                 )
+        # Lore-term substring verification from bdd.sqlite (all 6 games).
+        covered_spans = [(m.start, m.end) for m in term_matches]
+        orig_norm = " ".join(record.original.split()).casefold()
+        seen_bdd: set[tuple[str, str]] = set()
+        for match in context.dictionaries.bdd_lore_matches(record.original):
+            entry = match.entry
+            if match.text.casefold() == orig_norm:
+                continue
+            if any(match.start < s_end and match.end > s_start for s_start, s_end in covered_spans):
+                continue
+            target_lemmas = [w.replace("ё", "е") for w in self._sequences(entry, entry.target, context)]
+            target_surfaces = _surface_words(entry.target)
+            if _contains_sequence(translation_lemmas, target_lemmas) or _contains_sequence(
+                translation_surfaces, target_surfaces
+            ):
+                continue
+            if len(target_surfaces) == 1:
+                stem = target_surfaces[0]
+                if _matches_single_word_stem(translation_lemmas, stem) or _matches_single_word_stem(
+                    translation_surfaces, stem
+                ):
+                    continue
+            dedup_key = (entry.source.casefold(), entry.target.casefold())
+            if dedup_key in seen_bdd:
+                continue
+            seen_bdd.add(dedup_key)
+            yield make_issue(
+                record,
+                analyzer=self.name,
+                rule_id="bdd_lore_term_mismatch",
+                severity=Severity.INFO,
+                category=IssueCategory.TERMINOLOGY,
+                message=(
+                    f"В оригинале есть лорный термин из базы 1С «{match.text}», "
+                    f"но в переводе нет канонического варианта «{entry.target}»"
+                ),
+                original_fragment=match.text,
+                suggestion=entry.target,
+                confidence=0.55,
+                source=entry.origin,
+                evidence=[entry.origin],
+                context={
+                    "source_term": entry.source,
+                    "approved": [entry.target],
+                    "original_span": [match.start, match.end],
+                },
+            )
         if context.project_context:
             for conflict in context.project_context.conflicts:
                 if re.search(rf"(?<![A-Za-zА-Яа-яЁё]){re.escape(conflict.source)}(?![A-Za-zА-Яа-яЁё])", record.original, re.IGNORECASE):

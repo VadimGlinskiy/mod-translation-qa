@@ -15,7 +15,7 @@
       "champ": "SCTX",
       "original": "MessageBox \"%s\"",
       "translation": "MessageBox",
-      "issues": ["placeholder_mismatch"]
+      "issues": ["placeholder_mismatch", "script_code_modified"]
     },
     {
       "name": "book line break and unsupported glyph are reported",

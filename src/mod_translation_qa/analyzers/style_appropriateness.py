@@ -163,7 +163,7 @@ def check_style_appropriateness(
         spans: list[tuple[int, int]] = []
         for match in re.finditer(entry.pattern, masked, flags=re.IGNORECASE):
             spans.append((match.start(), match.end()))
-        if not spans and morph is not None:
+        if not spans and morph is not None and len(entry.required_lemmas) >= 2:
             spans.extend(_lemma_span_matches(masked, entry.required_lemmas, morph))
 
         for start, end in spans:
