@@ -1138,9 +1138,11 @@ class WorkerServer:
                         record_id=record_id,
                         rule_id=raw.get("rule_id", "unknown"),
                         severity=Severity(raw.get("severity", "warning")),
-                        category=IssueCategory.TECHNICAL,
-                        analyzer="recheck",
+                        category=IssueCategory(raw.get("category", "technical")),
+                        analyzer=str(raw.get("analyzer") or "recheck"),
                         message=raw.get("message", ""),
+                        original_fragment=str(raw.get("original_fragment") or ""),
+                        suggestion=raw.get("suggestion"),
                     )
                 )
             self.last_result.issues = kept
@@ -1172,9 +1174,11 @@ class WorkerServer:
                                 record_id=record_id,
                                 rule_id=raw.get("rule_id", "unknown"),
                                 severity=Severity(raw.get("severity", "warning")),
-                                category=IssueCategory.TECHNICAL,
-                                analyzer="recheck",
+                                category=IssueCategory(raw.get("category", "technical")),
+                                analyzer=str(raw.get("analyzer") or "recheck"),
                                 message=raw.get("message", ""),
+                                original_fragment=str(raw.get("original_fragment") or ""),
+                                suggestion=raw.get("suggestion"),
                             )
                         )
                     self.last_result.issues = kept
@@ -1283,11 +1287,28 @@ class WorkerServer:
         out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return {"output_path": str(out_path), "count": len(items), "schema_version": "1.0"}
 
+    def _check_result_staleness(self) -> tuple[bool, str]:
+        """Single source of truth for snapshot staleness across export and release.preflight (AUD2-04)."""
+        if self.last_result is None or self.project is None:
+            return True, ""
+        from mod_translation_qa.services.safety import sha256_file
+
+        if not self.project.xml_path.is_file():
+            return True, ""
+        current_sha = sha256_file(self.project.xml_path)
+        result_sha = str(getattr(self.last_result, "file_sha256", "") or "")
+        if not result_sha:
+            return True, current_sha
+        is_stale = bool(self._result_stale) or (result_sha != current_sha)
+        return is_stale, current_sha
+
     def _report_export(self, params: dict[str, Any]) -> dict[str, Any]:
         if self.last_result is None:
             raise ServiceError("bad_request", "no check result to export; call check.start first")
+        stale, _current_sha = self._check_result_staleness()
+        self._result_stale = stale
         require_fresh = bool(params.get("require_fresh", False))
-        if require_fresh and self._result_stale:
+        if require_fresh and stale:
             raise ServiceError(
                 "conflict",
                 "Снимок результатов устарел после изменений XML. Перепроверьте файл перед экспортом актуального отчёта.",
@@ -1463,9 +1484,8 @@ class WorkerServer:
                 "message": "Проверка ещё не выполнялась.",
             }
 
-        current_sha = sha256_file(proj.xml_path)
-        result_sha = str(getattr(self.last_result, "file_sha256", "") or "")
-        stale = bool(self._result_stale) or (bool(result_sha) and result_sha != current_sha)
+        stale, current_sha = self._check_result_staleness()
+        self._result_stale = stale
 
         analyzer_status = dict(getattr(self.last_result, "analyzer_status", {}) or {})
         missing_mandatory = sorted(

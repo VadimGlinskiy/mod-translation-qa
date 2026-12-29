@@ -31,6 +31,12 @@ def morph(dictionaries):
     return MorphEngine(dictionaries)
 
 
+@pytest.fixture(autouse=True)
+def _isolate_localappdata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent tests from writing SQLite projects, drafts, or history into real %LOCALAPPDATA% (AUD2-03)."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
+
+
 @pytest.fixture
 def config(tmp_path):
     return QaConfig(

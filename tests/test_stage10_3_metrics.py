@@ -62,11 +62,12 @@ def test_matrix_zero_denominator_returns_no_data_and_respects_applicability() ->
     assert dc["precision"]["value"] == 0.0
     assert dc["ci_method_recall_fpr"] == "wilson_95_stratified_kish_neff"
 
-    # lt_opredelenia: TP=0, FP=0 (1 recommendation) -> Precision & Recall = 'нет данных'
+    # lt_opredelenia (analyzer=grammar): per QA02, objective_structural_check MUST NOT count as TN for grammar rules.
     opr = by_rule["lt_opredelenia"]
     assert opr["precision"]["value"] == "нет данных"
     assert opr["recall"]["value"] == "нет данных"
-    assert opr["counts"]["TN_raw"] == 2  # BOOK.DESC + INFO.NAM1, excluding SCTX
+    assert opr["counts"]["TN_raw"] == 0
+    assert opr["counts"]["unreviewed_unflagged_raw"] == 2  # BOOK.DESC + INFO.NAM1, excluding SCTX
 
 
 def test_group_rule_units_are_predefined() -> None:

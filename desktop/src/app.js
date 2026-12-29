@@ -74,6 +74,7 @@
   const exportHtmlBtn = document.getElementById("exportHtmlBtn");
   const exportJsonBtn = document.getElementById("exportJsonBtn");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
+  const preflightReleaseBtn = document.getElementById("preflightReleaseBtn");
   const compareToggleBtn = document.getElementById("compareToggleBtn");
   const comparePanel = document.getElementById("comparePanel");
   const cmpOldSel = document.getElementById("cmpOldSel");
@@ -92,7 +93,7 @@
 
   let lastOpId = "";
   let draftRev = 0;
-  let draftTimer = null;
+  const draftTimers = new Map(); // per-record debounce timers (AUD2-07)
   let presetsMap = {};
   let catalogItems = [];
   let rulesCatalog = {};
@@ -522,8 +523,22 @@
   });
 
   if (listen) {
+    let liveStreamCount = 0;
     listen("worker-event", (ev) => {
       const payload = ev?.payload;
+      if (payload?.event === "issues.added") {
+        const items = payload.data?.items || [];
+        if (payload.data?.offset === 0) liveStreamCount = 0;
+        liveStreamCount += items.length;
+        if (issuesEl && items.length && issuesEl.children.length < 25) {
+          for (const it of items.slice(0, 25 - issuesEl.children.length)) {
+            const card = renderIssueCard(it);
+            card.dataset.livePreview = "1";
+            issuesEl.appendChild(card);
+          }
+        }
+        return;
+      }
       if (payload?.event === "check.progress") {
         const d = payload.data || {};
         if (liveBar && liveBarFill && liveBarText) {
@@ -887,9 +902,10 @@
       refreshMissingMarkers();
       refreshDiff();
 
-      clearTimeout(draftTimer);
+      clearTimeout(draftTimers.get(issue.record_id));
       draftStatus.textContent = isDirty ? "Проверка черновика…" : "";
-      draftTimer = setTimeout(async () => {
+      const timerId = setTimeout(async () => {
+        draftTimers.delete(issue.record_id);
         if (isDirty) {
           workerCall("draft.save", {
             record_id: issue.record_id,
@@ -910,6 +926,7 @@
           draftStatus.textContent = n === 0 ? "Черновик чист (предв.)" : `Осталось замечаний: ${n} (предв.)`;
         }
       }, 350);
+      draftTimers.set(issue.record_id, timerId);
     });
 
     saveBtn.addEventListener("click", async () => {
@@ -1463,8 +1480,34 @@
   stopCheckBtn?.addEventListener("click", async () => {
     stopCheckBtn.disabled = true;
     statusEl.textContent = "Остановка проверки…";
-    await invoke("engine_stop_check");
-    setTimeout(() => refreshEngineBadge(false), 200);
+    let cancelled = false;
+    try {
+      const cancelPromise = workerCall("check.cancel", {});
+      const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 2500));
+      const res = await Promise.race([cancelPromise, timeoutPromise]);
+      cancelled = Boolean(res?.ok);
+    } catch {
+      cancelled = false;
+    }
+    if (!cancelled) {
+      await invoke("engine_stop_check");
+      setTimeout(() => refreshEngineBadge(false), 200);
+    }
+  });
+
+  preflightReleaseBtn?.addEventListener("click", async () => {
+    if (!currentXmlTarget) {
+      statusEl.textContent = "Сначала откройте и проверьте XML.";
+      return;
+    }
+    const r = await workerCall("release.preflight", {});
+    if (!r?.ok) {
+      statusEl.textContent = `Ошибка проверки перед релизом: ${r?.error?.message || "неизвестно"}`;
+      return;
+    }
+    const pf = r.result || {};
+    const icon = pf.ready ? "✓" : "⚠";
+    statusEl.textContent = `${icon} Релиз (${pf.status}): ${pf.message || ""} [ошибок: ${pf.blocking_errors ?? 0}, предупр.: ${pf.warnings ?? 0}, черновиков: ${pf.pending_drafts ?? 0}]`;
   });
 
   runBtn.addEventListener("click", async () => {
@@ -1505,6 +1548,7 @@
         statusEl.textContent = "Ошибка открытия: " + (openRes?.error?.message || "неизвестно");
         return;
       }
+      const runTok = appState.resetForProject(targetXml, profileSel.value);
       if (recentBox) recentBox.hidden = true;
       statusEl.textContent = "Проверка выполняется…";
       if (liveBar && liveBarFill && liveBarText) {
@@ -1534,6 +1578,7 @@
         bdd_path: bddInput.value.trim() || null,
         force: doForce,
       });
+      if (!appState.isCurrentProject(runTok)) return; // discard stale response from previous project (AUD2-13)
       if (!checkRes?.ok) {
         statusEl.textContent = "Ошибка проверки: " + (checkRes?.error?.message || "неизвестно");
         return;
@@ -1547,13 +1592,20 @@
       pageOffset = 0;
       activeSev = "";
       try {
+        const checkedN = Number(sum.records_checked || 0);
+        const totalRecsN = Number(sum.records_total || sum.records_seen || 0);
+        const realCov = (totalRecsN > 0 && checkedN >= 0)
+          ? Math.min(100, Math.round((checkedN / totalRecsN) * 100))
+          : null;
+        const bySev = sum.by_severity || {};
+        const hasBlocking = ((bySev.error || 0) + (bySev.critical || 0)) > 0;
         const updated = await invoke("add_recent_project", {
           xmlPath: targetXml,
           profileId: profileSel.value,
           issuesLeft: total,
-          recordCount: Number(sum.records_checked || 0) || null,
-          coveragePct: sum.records_checked ? 100 : null,
-          lastStatus: ((sum.by_severity || {}).error || 0) > 0 ? "blocked" : "ready",
+          recordCount: checkedN || null,
+          coveragePct: realCov,
+          lastStatus: hasBlocking ? "blocked" : (realCov === 100 ? "ready" : "partial"),
         });
         if (updated?.recent_projects) renderRecent(updated.recent_projects);
       } catch {}

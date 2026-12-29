@@ -152,7 +152,11 @@ class EditingService:
                 {
                     "rule_id": issue.rule_id,
                     "severity": issue.severity.value,
+                    "category": issue.category.value,
+                    "analyzer": issue.analyzer,
                     "message": issue.message,
+                    "original_fragment": issue.original_fragment,
+                    "suggestion": issue.suggestion,
                 }
                 for issue in res.issues
             ]

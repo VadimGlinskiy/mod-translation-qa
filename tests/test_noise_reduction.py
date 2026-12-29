@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from mod_translation_qa.analyzers.base import AnalyzerContext
+from mod_translation_qa.analyzers.base import AnalyzerContext, RunStats
 from mod_translation_qa.analyzers.grammar import GrammarAnalyzer
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
 from mod_translation_qa.analyzers.spelling import SpellingAnalyzer
@@ -47,32 +47,55 @@ class _FakeServices:
         self.hunspell = _FakeHunspell()
 
 
-def _make_record(text: str, orig: str = "Test line.") -> EetRecord:
+def _make_record(
+    text: str,
+    orig: str = "Test line.",
+    *,
+    grup: str = "INFO",
+    champ: str = "NAM1",
+    edid: str = "TestTopic",
+    form_id: str = "01000001",
+    index: str = "0",
+    kind: RecordKind = RecordKind.DIALOGUE,
+) -> EetRecord:
     return EetRecord(
+        ordinal=0,
         identity=RecordIdentity(
-            file_path="test.xml",
-            record_index=0,
-            grup="INFO",
-            champ="NAM1",
-            edid="TestTopic",
-            form_id="01000001",
-            index=0,
+            grup=grup,
+            form_id=form_id,
+            edid=edid,
+            champ=champ,
+            index=index,
         ),
         original=orig,
         translation=text,
-        status=50,
-        kind=RecordKind.DIALOGUE,
+        status="50",
+        comment="",
+        idstexte="",
+        icon="",
+        perso="",
+        fields={},
+        block_start=0,
+        block_end=0,
+        trad_tag_start=0,
+        trad_tag_end=0,
+        trad_content_start=0,
+        trad_content_end=0,
+        trad_self_closing=False,
+        kind=kind,
     )
 
 
 def _make_context(matches: list[_FakeLTMatch] | None = None) -> AnalyzerContext:
     profile = load_profile("oblivion")
+    dictionaries = DictionaryManager(profile)
     return AnalyzerContext(
         profile=profile,
-        dictionaries=DictionaryManager(profile),
-        morph=MorphEngine(),
+        dictionaries=dictionaries,
+        morph=MorphEngine(dictionaries),
         services=_FakeServices(matches or []),  # type: ignore[arg-type]
         config=QaConfig(language_tool=True),
+        stats=RunStats(),
     )
 
 
@@ -119,13 +142,7 @@ def test_morphology_respects_comma_barrier_sentence_offsets_and_kotoryi() -> Non
 def test_document_proper_names_harvested_for_spelling() -> None:
     profile = load_profile("oblivion")
     dictionaries = DictionaryManager(profile)
-    npc_rec = EetRecord(
-        identity=RecordIdentity("m.xml", 0, "NPC_", "FULL", "Cheetara", "01000001", 1),
-        original="Cheetara",
-        translation="Читара",
-        status=50,
-        kind=RecordKind.ENTITY,
-    )
+    npc_rec = _make_record("Читара", orig="Cheetara", grup="NPC_", champ="FULL", edid="Cheetara", form_id="01000001", index="1", kind=RecordKind.ENTITY)
     dictionaries.add_document_proper_names([npc_rec])
     ctx = AnalyzerContext(
         profile=profile,
@@ -135,6 +152,7 @@ def test_document_proper_names_harvested_for_spelling() -> None:
             _FakeLTMatch("TYPOS", "MORFOLOGIK_RULE_RU_RU", 6, 6, "Орфография", ["Гитары"]),
         ]),  # type: ignore[arg-type]
         config=QaConfig(language_tool=True),
+        stats=RunStats(),
     )
     issues = list(SpellingAnalyzer().analyze(_make_record("Посох Читары"), ctx))
     assert issues == []

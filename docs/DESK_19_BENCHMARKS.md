@@ -48,3 +48,34 @@
 | `Big Business_CEC8BC70_ru.xml` | `oblivion` | 0.09 MB | 185 | `17 ms` | `121 ms` | `7` | `7 / 0 / 0` |
 
 **Вывод:** совпадение итоговых сигналов с базовым прогоном `DESK-19` **100%** (97 453 / 629 / 7), регрессий по скорости после добавления `issue_callback`, `pause_event`/`cancel_event` и `_record_index` нет.
+
+
+## Оценка вклада Rust/PyO3 (AUD2-20, 2026-12-30)
+
+Набор: 200 проходов, ~18 КБ кириллического HTML на проход (`native/modqa-core`, `pyo3 v0.23.5`, `abi3-py310`, `src/mod_translation_qa/core/native.py`).
+
+| Операция | Python | Rust/PyO3 | Решение |
+|---|---:|---:|---|
+| `norm_whitespace` | `144.2 ms` | **`14.6 ms`** | **`9.86×` быстрее** — использовать Rust |
+| `extract_html_tags` | `22.7 ms` | **`12.8 ms`** | **`1.77×` быстрее** — использовать Rust |
+| `fast_search_count(case_sensitive=False)` | **`25.0 ms`** | `60.9 ms` | CPython `2.4×` быстрее (нет аллокации `to_lowercase()`) — роутинг на CPython |
+| `fast_search_count_lowered` (по индексу) | **`1.0 ms`** | `2.0 ms` | CPython быстрее на одиночный `count` (нет FFI-накладных расходов) |
+
+Fallback: при отсутствии `_native_core.pyd` модуль прозрачно переключается на чистый Python (`NATIVE_AVAILABLE = False`).
+
+
+## Разбор 97 269 `info`-сигналов LondonWorldSpace (AUD2-21, 2026-12-30)
+
+Файл: `D:\Projects\ESP\fallout4\LondonWorldSpace_AC4EA662.xml` (`fallout4`, `technical` + `game_rules`, `only_translated=False`, read-only, `52s`).
+
+**Всего сигналов:** `97 453` (`184` warning + `97 269` info).
+
+| Правило | Серьёзность | Количество |
+|---|---|---:|
+| `technical.untranslated_status_zero` | `info` | **`97 062`** (99.6%) |
+| `game_rules.status_80_needs_review` | `info` | `207` |
+| `technical.copied_original` | `warning` | `184` |
+
+**Топ `GRUP.CHAMP` среди `info`:** `INFO.NAM1` (`58 628`), `MISC.FULL` (`2 756`), `NPC_.FULL` (`2 666`), `OMOD.FULL` (`2 650`), `INNR.WNAM` (`2 365`), `OMOD.DESC` (`2 276`), `TERM.ITXT` (`2 038`), `QUST.NNAM` (`1 900`), `TERM.UNAM` (`1 651`), `RACE.TTGP` (`1 559`).
+
+**Вывод и рекомендация:** 99.6% шума — это честно непереведённые строки (`STATUS=0`), а не ложные ошибки. Категорию не подавлять; при вычитке готового перевода по умолчанию использовать `only_translated=True` (или группировку/фильтр по `untranslated_status_zero`).
