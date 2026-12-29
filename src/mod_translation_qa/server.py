@@ -309,7 +309,9 @@ body.modqa-review-mode .modqa-review-nav {{ display: flex; }}
     ruleFilter.addEventListener("change", () => {{
       const wanted = ruleFilter.value;
       getRows().forEach((r) => {{
-        r.classList.toggle("modqa-rule-hidden", Boolean(wanted) && r.dataset.rule !== wanted);
+        const matches = !wanted || r.dataset.rule === wanted;
+        r.classList.toggle("modqa-rule-hidden", !matches);
+        if (wanted && matches) r.hidden = false;
       }});
     }});
   }}
