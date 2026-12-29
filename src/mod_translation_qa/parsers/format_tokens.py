@@ -41,6 +41,7 @@ def normalized_tag(tag: str) -> str:
         return tag
     name = match.group(0).upper()
     attrs = re.sub(r"\s+", " ", inner[match.end() :].strip()).translate(_SMART_QUOTE_MAP)
+    attrs = re.sub(r"\s*=\s*", "=", attrs)
     return f"<{name}{(' ' + attrs) if attrs else ''}>"
 
 

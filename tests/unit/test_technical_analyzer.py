@@ -452,3 +452,23 @@ def test_complete_record_has_no_missing_field_issue(context, make_record) -> Non
     issues = [issue for issue in TechnicalAnalyzer().analyze(record, context) if issue.rule_id == "missing_record_fields"]
 
     assert issues == []
+
+
+def test_tag_mismatch_ignores_whitespace_around_equals(context, make_record) -> None:
+    from mod_translation_qa.parsers.format_tokens import normalized_tag
+
+    assert normalized_tag('<p align= "left">') == normalized_tag('<p align="left">')
+    assert normalized_tag('<p align="left">') != normalized_tag('<p align="right">')
+
+    ok_record = make_record('<p align= "left">Hello</p>', '<p align="left">Привет</p>', grup="BOOK", champ="TEXT")
+    assert [i for i in TechnicalAnalyzer().analyze(ok_record, context) if i.rule_id == "tag_mismatch"] == []
+
+    bad_record = make_record('<p align="left">Hello</p>', '<p align="right">Привет</p>', grup="BOOK", champ="TEXT")
+    assert len([i for i in TechnicalAnalyzer().analyze(bad_record, context) if i.rule_id == "tag_mismatch"]) == 1
+
+
+def test_qa_config_defaults_language_tool_false() -> None:
+    from mod_translation_qa.config import QaConfig
+
+    assert QaConfig().language_tool is False
+

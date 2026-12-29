@@ -59,6 +59,7 @@ class AutoFixEngine:
         yes: bool = False,
         progress: bool = True,
         issue_ids: set[str] | None = None,
+        analyzers: set[str] | None = None,
         export_patch_path: str | Path | None = None,
     ) -> FixResult:
         mode_max_level(mode)
@@ -67,7 +68,7 @@ class AutoFixEngine:
                 "review/ai fixes need interactive or explicit confirmation (yes); use dry_run for preview"
             )
         target = Path(path)
-        qa_result = self.qa.check_file(target, progress=progress)
+        qa_result = self.qa.check_file(target, analyzers=analyzers, progress=progress)
         conflicting_records = {
             issue.record_ordinal
             for issue in qa_result.issues

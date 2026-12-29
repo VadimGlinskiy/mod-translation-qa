@@ -11,7 +11,7 @@ DEFAULT_MAX_FIELD_CHARS = 5_000_000
 
 class QaConfig(BaseModel):
     hunspell_dict: Path | None = None
-    language_tool: bool = True
+    language_tool: bool = False
     language_tool_language: str = "ru-RU"
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
     max_field_chars: int = DEFAULT_MAX_FIELD_CHARS

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -74,7 +75,9 @@ def _config(
     config = QaConfig.from_env()
     if hunspell_dict is not None:
         config.hunspell_dict = hunspell_dict
-    if not language_tool:
+    if language_tool and os.environ.get("QA_DISABLE_LANGUAGE_TOOL") != "1":
+        config.language_tool = True
+    elif not language_tool:
         config.language_tool = False
     if db is not None:
         config.db_path = db
