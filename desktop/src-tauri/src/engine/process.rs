@@ -32,8 +32,8 @@ pub fn locate_modqa_bin() -> PathBuf {
 
 pub struct WorkerProcess {
     pub child: Child,
-    pub stdin: ChildStdin,
-    pub stdout: ChildStdout,
+    pub stdin: Option<ChildStdin>,
+    pub stdout: Option<ChildStdout>,
 }
 
 const MAX_LOG_BYTES: u64 = 1024 * 1024; // 1 MiB (+ 1 rotated backup <= 2 MiB)
@@ -88,8 +88,8 @@ impl WorkerProcess {
             .ok_or_else(|| "Не удалось открыть stdout движка".to_string())?;
         Ok(Self {
             child,
-            stdin,
-            stdout,
+            stdin: Some(stdin),
+            stdout: Some(stdout),
         })
     }
 

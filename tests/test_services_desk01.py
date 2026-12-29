@@ -111,6 +111,7 @@ def test_editing_service_apply_undo_bulk_and_script_guard(tmp_path: Path) -> Non
         dry_run=False,
         scope="all",
         preview_sha256=preview["preview_sha256"],
+        preview_id=preview["preview_id"],
     )
     assert applied["applied_records"] == 1
     after_bulk = {r.record_id: r.translation for r in EetParser().iter_records(xml)}

@@ -21,10 +21,23 @@ from mod_translation_qa.profiles.loader import list_profiles
 from mod_translation_qa.reports.html_report import write_html_report
 from mod_translation_qa.reports.json_report import write_json_report
 from mod_translation_qa.services import EditingService, ProjectService, ServiceError
-
-PROTOCOL_VERSION = "1.0"
-MAX_LINE_BYTES = 8 * 1024 * 1024  # 8 MiB
-_ISSUE_BATCH_SIZE = 100
+from mod_translation_qa.worker.handlers import (
+    analyzers_list as _h_analyzers_list,
+    engine_health as _h_engine_health,
+    engine_info as _h_engine_info,
+    profiles_list as _h_profiles_list,
+    project_inspect as _h_project_inspect,
+    rules_catalog as _h_rules_catalog,
+    runs_compare as _h_runs_compare,
+    runs_list as _h_runs_list,
+    serialize_issue as _h_serialize_issue,
+)
+from mod_translation_qa.worker.protocol import (
+    ISSUE_BATCH_SIZE as _ISSUE_BATCH_SIZE,
+    MAX_LINE_BYTES,
+    PROTOCOL_VERSION,
+    format_jsonl,
+)
 
 
 class WorkerServer:
@@ -50,6 +63,8 @@ class WorkerServer:
         self._baseline_translations: dict[str, str] = {}
         self._run_snapshots: dict[str, dict[str, Any]] = {}
         self._draft_revisions: dict[str, int] = {}
+        self._xml_revision: int = 0
+        self._result_stale: bool = False
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "engine.info": self._engine_info,
             "engine.health": self._engine_health,
@@ -75,6 +90,9 @@ class WorkerServer:
             "terms.variants": self._terms_variants,
             "record.validate": self._record_validate,
             "record.recheck": self._record_recheck,
+            "draft.save": self._draft_save,
+            "draft.list": self._draft_list,
+            "draft.delete": self._draft_delete,
             "patch.apply": self._patch_apply,
             "patch.bulk_replace": self._patch_bulk_replace,
             "history.list": self._history_list,
@@ -85,10 +103,11 @@ class WorkerServer:
             "report.import_json": self._report_import_json,
             "runs.list": self._runs_list,
             "runs.compare": self._runs_compare,
+            "release.preflight": self._release_preflight,
         }
 
     def _emit(self, payload: dict[str, Any]) -> None:
-        line = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
+        line = format_jsonl(payload)
         with self._out_lock:
             self.stdout.write(line)
             self.stdout.flush()
@@ -179,61 +198,27 @@ class WorkerServer:
 
     # --- Engine metadata ---
     def _engine_info(self, params: dict[str, Any]) -> dict[str, Any]:
-        requested = params.get("protocol_version")
-        if requested is not None and str(requested) != PROTOCOL_VERSION:
-            raise ServiceError(
-                "bad_request",
-                f"protocol mismatch: client={requested}, worker={PROTOCOL_VERSION}",
-            )
-        return {
-            "protocol_version": PROTOCOL_VERSION,
-            "engine_version": __version__,
-            "methods": sorted(self._methods.keys()),
-            "max_line_bytes": MAX_LINE_BYTES,
-            "capabilities": {
-                "streaming_issues": True,
-                "pause_resume": True,
-                "cancel": True,
-                "per_record_undo": True,
-                "safe_bulk_replace": True,
-            },
-        }
+        return _h_engine_info(params, list(self._methods.keys()))
 
     def _engine_health(self, _params: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "status": "ok",
-            "project_open": self.project is not None,
-            "has_result": self.last_result is not None,
-            "run_id": self.last_run_id,
-        }
+        return _h_engine_health(
+            project_open=self.project is not None,
+            has_result=self.last_result is not None,
+            run_id=self.last_run_id,
+        )
 
     def _profiles_list(self, _params: dict[str, Any]) -> dict[str, Any]:
-        profiles = list_profiles()
-        return {"profiles": [str(p) for p in profiles]}
+        return _h_profiles_list()
 
     def _analyzers_list(self, _params: dict[str, Any]) -> dict[str, Any]:
-        from mod_translation_qa.services.catalog import get_analyzers_catalog
-
-        return get_analyzers_catalog()
+        return _h_analyzers_list()
 
     def _rules_catalog(self, _params: dict[str, Any]) -> dict[str, Any]:
-        catalog_path = Path(__file__).resolve().parent.parent / "resources" / "rules" / "common.ru.json"
-        if not catalog_path.is_file():
-            return {"rules": {}}
-        try:
-            data = json.loads(catalog_path.read_text(encoding="utf-8"))
-            return {"rules": data if isinstance(data, dict) else {}}
-        except (OSError, json.JSONDecodeError):
-            return {"rules": {}}
+        return _h_rules_catalog()
 
     # --- Project lifecycle ---
     def _project_inspect(self, params: dict[str, Any]) -> dict[str, Any]:
-        raw_xml = str(params.get("xml_path") or "")
-        if not raw_xml:
-            raise ServiceError("bad_request", "xml_path is required")
-        from mod_translation_qa.services.preflight import inspect_xml
-
-        return inspect_xml(raw_xml)
+        return _h_project_inspect(params)
 
     def _context_discover(self, params: dict[str, Any]) -> dict[str, Any]:
         proj, _editor = self._require_project()
@@ -287,16 +272,105 @@ class WorkerServer:
             self._baseline_translations = self._snapshot_translations(xml_path)
         except Exception:
             self._baseline_translations = {}
+        try:
+            self._load_history_from_db()
+        except Exception:
+            pass
         return {"project": state.to_dict()}
 
     def _snapshot_translations(self, xml_path: Path) -> dict[str, str]:
+        """Fingerprint ORIGINAL, TRADUIT, and key metadata per record (AUD-12)."""
         from mod_translation_qa.core.models import sha256_text
         from mod_translation_qa.parsers.eet_parser import EetParser
 
-        return {
-            rec.record_id: sha256_text(rec.translation or "")
-            for rec in EetParser().iter_records(xml_path)
-        }
+        out: dict[str, str] = {}
+        for rec in EetParser().iter_records(xml_path):
+            meta = "|".join((
+                str(getattr(rec, "grup", "") or ""),
+                str(getattr(rec, "champ", "") or ""),
+                str(getattr(rec, "status", "") or ""),
+                str(getattr(rec, "edid", "") or ""),
+                str(getattr(rec, "form_id", "") or ""),
+            ))
+            payload = f"{rec.original or ''}\x1f{rec.translation or ''}\x1f{meta}"
+            out[rec.record_id] = sha256_text(payload)
+        return out
+
+    def _history_db_conn(self) -> Any:
+        import sqlite3
+
+        proj, _editor = self._require_project()
+        db_path = Path(proj.db_path) if getattr(proj, "db_path", None) else (proj.xml_path.parent / ".qa_drafts.sqlite")
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS desktop_history (
+                project_key TEXT NOT NULL,
+                op_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                edits_json TEXT NOT NULL,
+                backup_path TEXT NOT NULL,
+                journal_path TEXT NOT NULL,
+                timestamp TEXT NOT NULL,
+                author TEXT NOT NULL,
+                undone INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (project_key, op_id)
+            )"""
+        )
+        return conn, str(proj.xml_path.resolve())
+
+    def _persist_history_op(self, op_id: str) -> None:
+        _proj, editor = self._require_project()
+        op = editor.operations.get(op_id)
+        if op is None:
+            return
+        conn, pkey = self._history_db_conn()
+        try:
+            conn.execute(
+                """INSERT INTO desktop_history(project_key, op_id, kind, edits_json, backup_path, journal_path, timestamp, author, undone)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(project_key, op_id) DO UPDATE SET undone=excluded.undone""",
+                (
+                    pkey,
+                    op.op_id,
+                    op.kind,
+                    json.dumps(op.edits, ensure_ascii=False),
+                    op.backup_path,
+                    op.journal_path,
+                    op.timestamp,
+                    op.author,
+                    1 if op.undone else 0,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _load_history_from_db(self) -> None:
+        from mod_translation_qa.services.models import EditOperation
+
+        _proj, editor = self._require_project()
+        conn, pkey = self._history_db_conn()
+        try:
+            rows = conn.execute(
+                "SELECT op_id, kind, edits_json, backup_path, journal_path, timestamp, author, undone "
+                "FROM desktop_history WHERE project_key=? ORDER BY timestamp ASC",
+                (pkey,),
+            ).fetchall()
+        finally:
+            conn.close()
+        for r in rows:
+            if r[0] not in editor.operations:
+                editor.operations[r[0]] = EditOperation(
+                    op_id=r[0],
+                    kind=r[1],
+                    edits=json.loads(r[2]),
+                    backup_path=r[3],
+                    journal_path=r[4],
+                    timestamp=r[5],
+                    author=r[6],
+                    undone=bool(r[7]),
+                )
 
     def _project_check_version(self, _params: dict[str, Any]) -> dict[str, Any]:
         proj, _editor = self._require_project()
@@ -403,8 +477,16 @@ class WorkerServer:
         self._cancel_event.clear()
         self._pause_event.clear()
 
+        # Distinguish None (profile default), [] (explicit empty -> reject), and list (AUD-15)
         raw_analyzers = params.get("analyzers")
-        analyzers = {str(a) for a in raw_analyzers} if isinstance(raw_analyzers, list) and raw_analyzers else None
+        if raw_analyzers is None:
+            analyzers: set[str] | None = None
+        elif isinstance(raw_analyzers, list):
+            if len(raw_analyzers) == 0:
+                raise ServiceError("bad_request", "Не выбран ни один анализатор (analyzers=[]).")
+            analyzers = {str(a) for a in raw_analyzers}
+        else:
+            raise ServiceError("bad_request", "analyzers должен быть списком или null")
         only_translated = bool(params.get("only_translated", True))
         language_tool = bool(params.get("language_tool", False))
         bdd_path = params.get("bdd_path")
@@ -456,6 +538,16 @@ class WorkerServer:
             ctx.reference_pairs.extend(_load_reference_pairs(bdd_obj, "bdd_database", ctx))
             extra_kwargs["context"] = ctx
 
+        # Preserve run configuration snapshot for all rechecks (AUD-03)
+        if self.editor is not None:
+            self.editor.configure_recheck(
+                analyzers=analyzers,
+                language_tool=language_tool,
+                only_translated=only_translated,
+                context=extra_kwargs.get("context"),
+                bdd_path=str(bdd_obj) if bdd_obj is not None else "",
+            )
+
         def _on_progress(processed: int, total: int, issues_count: int, entity: str) -> None:
             self._emit({
                 "event": "check.progress",
@@ -469,33 +561,62 @@ class WorkerServer:
                 },
             })
 
+        # Stream row-local issues live in bounded batches during check_file (AUD-09)
+        stream_buf: list[dict[str, Any]] = []
+        stream_emitted = 0
+
+        def _flush_stream() -> None:
+            nonlocal stream_emitted
+            if not stream_buf:
+                return
+            self._emit({
+                "event": "issues.added",
+                "run_id": run_id,
+                "data": {"offset": stream_emitted, "items": list(stream_buf), "live": True},
+            })
+            stream_emitted += len(stream_buf)
+            stream_buf.clear()
+
+        def _on_issue(issue: Any) -> None:
+            stream_buf.append(self._serialize_issue(issue, stream_emitted + len(stream_buf)))
+            if len(stream_buf) >= _ISSUE_BATCH_SIZE:
+                _flush_stream()
+
         result = engine.check_file(
             proj.xml_path,
             analyzers=analyzers,
             only_translated=only_translated,
             progress=False,
             progress_callback=_on_progress,
+            issue_callback=_on_issue,
+            cancel_event=self._cancel_event,
+            pause_event=self._pause_event,
             **extra_kwargs,
         )
+        _flush_stream()
+        if self._cancel_event.is_set():
+            return {"run_id": run_id, "cancelled": True, "emitted": stream_emitted, "total": len(result.issues)}
         kept, suppressed = EditingService.filter_suppressed_issues(proj.xml_path, result.issues)
         if suppressed:
             result.issues = kept
             result.summary["total"] = len(kept)
             result.summary["suppressed_by_decisions"] = suppressed
         self.last_result = result
+        self._result_stale = False
         if proj.state is not None:
             proj.state.last_run_id = run_id
 
         total_issues = len(result.issues)
-        for offset in range(0, total_issues, _ISSUE_BATCH_SIZE):
-            if self._cancel_event.is_set():
-                return {"run_id": run_id, "cancelled": True, "emitted": offset, "total": total_issues}
-            batch = result.issues[offset : offset + _ISSUE_BATCH_SIZE]
-            self._emit({
-                "event": "issues.added",
-                "run_id": run_id,
-                "data": {"offset": offset, "items": [self._serialize_issue(i, offset + idx) for idx, i in enumerate(batch)]},
-            })
+        if stream_emitted == 0:
+            for offset in range(0, total_issues, _ISSUE_BATCH_SIZE):
+                if self._cancel_event.is_set():
+                    return {"run_id": run_id, "cancelled": True, "emitted": offset, "total": total_issues}
+                batch = result.issues[offset : offset + _ISSUE_BATCH_SIZE]
+                self._emit({
+                    "event": "issues.added",
+                    "run_id": run_id,
+                    "data": {"offset": offset, "items": [self._serialize_issue(i, offset + idx) for idx, i in enumerate(batch)]},
+                })
         summary_obj = result.summary
         if hasattr(summary_obj, "model_dump"):
             summary_dict = summary_obj.model_dump()
@@ -548,16 +669,7 @@ class WorkerServer:
 
     @staticmethod
     def _serialize_issue(issue: Any, index: int) -> dict[str, Any]:
-        return {
-            "index": index,
-            "record_id": issue.record_id,
-            "rule_id": issue.rule_id,
-            "severity": issue.severity.value,
-            "category": issue.category.value,
-            "message": issue.message,
-            "original_fragment": issue.original_fragment,
-            "suggestion": issue.suggestion,
-        }
+        return _h_serialize_issue(issue, index)
 
     # --- Issues ---
     def _issues_list(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -569,6 +681,8 @@ class WorkerServer:
         sev_filter = str(params.get("severity") or "")
         q = str(params.get("q") or "").strip().lower()
         group_by_record = bool(params.get("group_by_record", False))
+        raw_only_ids = params.get("only_record_ids")
+        only_ids = {str(x) for x in raw_only_ids} if isinstance(raw_only_ids, list) else None
 
         sev_rank = {"critical": 4, "error": 3, "warning": 2, "info": 1}
         by_sev: dict[str, int] = {"error": 0, "warning": 0, "info": 0}
@@ -584,6 +698,8 @@ class WorkerServer:
                 by_sev["info"] += 1
 
         def _matches(issue: Any) -> bool:
+            if only_ids is not None and issue.record_id not in only_ids:
+                return False
             if rule_filter and issue.rule_id != rule_filter:
                 return False
             if sev_filter:
@@ -845,8 +961,16 @@ class WorkerServer:
                 break
         if target is None:
             raise ServiceError("not_found", f"record not found: {record_id}")
+        # Distinguish None (profile default), [] (explicit empty -> reject), and list (AUD-15)
         raw_analyzers = params.get("analyzers")
-        analyzers = {str(a) for a in raw_analyzers} if isinstance(raw_analyzers, list) and raw_analyzers else None
+        if raw_analyzers is None:
+            analyzers: set[str] | None = None
+        elif isinstance(raw_analyzers, list):
+            if len(raw_analyzers) == 0:
+                raise ServiceError("bad_request", "Не выбран ни один анализатор (analyzers=[]).")
+            analyzers = {str(a) for a in raw_analyzers}
+        else:
+            raise ServiceError("bad_request", "analyzers должен быть списком или null")
         result = validate_draft_text(
             target,
             draft_text,
@@ -857,30 +981,206 @@ class WorkerServer:
         result["stale"] = False
         return result
 
-    def _record_recheck(self, params: dict[str, Any]) -> dict[str, Any]:
-        _proj, editor = self._require_project()
+    def _recompute_summary(self) -> None:
+        if self.last_result is None:
+            return
+        by_sev: dict[str, int] = {}
+        by_cat: dict[str, int] = {}
+        by_an: dict[str, int] = {}
+        for i in self.last_result.issues:
+            sv = i.severity.value if hasattr(i.severity, "value") else str(i.severity)
+            ct = i.category.value if hasattr(i.category, "value") else str(i.category)
+            an = str(getattr(i, "analyzer", "") or "")
+            by_sev[sv] = by_sev.get(sv, 0) + 1
+            by_cat[ct] = by_cat.get(ct, 0) + 1
+            if an:
+                by_an[an] = by_an.get(an, 0) + 1
+        records_checked = int(
+            (self.last_summary or {}).get("records_checked", 0)
+            or getattr(self.last_result, "records_checked", 0)
+            or 0
+        )
+        summary_dict = {
+            "total": len(self.last_result.issues),
+            "by_severity": by_sev,
+            "by_category": by_cat,
+            "by_analyzer": by_an,
+            "records_checked": records_checked,
+            "stale": self._result_stale,
+            "revision": self._xml_revision,
+        }
+        if isinstance(getattr(self.last_result, "summary", None), dict):
+            self.last_result.summary.update(summary_dict)
+        self.last_summary = summary_dict
+
+    def _draft_db_conn(self) -> Any:
+        import sqlite3
+
+        proj, _editor = self._require_project()
+        db_path = Path(proj.db_path) if getattr(proj, "db_path", None) else (proj.xml_path.parent / ".qa_drafts.sqlite")
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS desktop_drafts (
+                project_key TEXT NOT NULL,
+                record_id TEXT NOT NULL,
+                base_text TEXT NOT NULL,
+                draft_text TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (project_key, record_id)
+            )"""
+        )
+        return conn, str(proj.xml_path.resolve())
+
+    def _draft_save(self, params: dict[str, Any]) -> dict[str, Any]:
+        from datetime import datetime, timezone
+
         record_id = str(params.get("record_id") or "")
         if not record_id:
             raise ServiceError("bad_request", "record_id is required")
-        remaining = editor.recheck_record(record_id)
-        return {"record_id": record_id, "remaining_issues": remaining}
+        base_text = str(params.get("base_text") or "")
+        draft_text = str(params.get("draft_text") or "")
+        revision = int(params.get("revision") or 1)
+        now = datetime.now(timezone.utc).isoformat()
+        conn, pkey = self._draft_db_conn()
+        try:
+            if draft_text == base_text:
+                conn.execute("DELETE FROM desktop_drafts WHERE project_key=? AND record_id=?", (pkey, record_id))
+                conn.commit()
+                return {"ok": True, "record_id": record_id, "deleted": True}
+            conn.execute(
+                """INSERT INTO desktop_drafts(project_key, record_id, base_text, draft_text, revision, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(project_key, record_id) DO UPDATE SET
+                     base_text=excluded.base_text,
+                     draft_text=excluded.draft_text,
+                     revision=excluded.revision,
+                     updated_at=excluded.updated_at""",
+                (pkey, record_id, base_text, draft_text, revision, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return {"ok": True, "record_id": record_id, "revision": revision, "updated_at": now}
+
+    def _draft_list(self, _params: dict[str, Any]) -> dict[str, Any]:
+        conn, pkey = self._draft_db_conn()
+        try:
+            rows = conn.execute(
+                "SELECT record_id, base_text, draft_text, revision, updated_at FROM desktop_drafts WHERE project_key=?",
+                (pkey,),
+            ).fetchall()
+        finally:
+            conn.close()
+        return {
+            "drafts": [
+                {
+                    "record_id": r[0],
+                    "base_text": r[1],
+                    "draft_text": r[2],
+                    "revision": r[3],
+                    "updated_at": r[4],
+                }
+                for r in rows
+            ]
+        }
+
+    def _draft_delete(self, params: dict[str, Any]) -> dict[str, Any]:
+        record_id = str(params.get("record_id") or "")
+        if not record_id:
+            raise ServiceError("bad_request", "record_id is required")
+        conn, pkey = self._draft_db_conn()
+        try:
+            conn.execute("DELETE FROM desktop_drafts WHERE project_key=? AND record_id=?", (pkey, record_id))
+            conn.commit()
+        finally:
+            conn.close()
+        return {"ok": True, "record_id": record_id}
+
+    def _record_recheck(self, params: dict[str, Any]) -> dict[str, Any]:
+        proj, editor = self._require_project()
+        record_id = str(params.get("record_id") or "")
+        if not record_id:
+            raise ServiceError("bad_request", "record_id is required")
+        detail = editor.recheck_record_detailed(record_id)
+        if detail["verification_complete"] and self.last_result is not None:
+            # Refresh this record in last_result so stats/exports stay accurate (AUD-04)
+            from mod_translation_qa.core.models import Issue, IssueCategory, Severity
+            from mod_translation_qa.services.safety import sha256_file
+
+            kept = [i for i in self.last_result.issues if i.record_id != record_id]
+            for raw in detail["remaining_issues"] or []:
+                kept.append(
+                    Issue(
+                        record_id=record_id,
+                        rule_id=raw.get("rule_id", "unknown"),
+                        severity=Severity(raw.get("severity", "warning")),
+                        category=IssueCategory.TECHNICAL,
+                        analyzer="recheck",
+                        message=raw.get("message", ""),
+                    )
+                )
+            self.last_result.issues = kept
+            self.last_result.file_sha256 = sha256_file(proj.xml_path)
+            self._result_stale = False
+            self._recompute_summary()
+        return {"record_id": record_id, **detail}
 
     def _patch_apply(self, params: dict[str, Any]) -> dict[str, Any]:
-        _proj, editor = self._require_project()
-        return editor.apply_single_edit(
-            str(params.get("record_id") or ""),
+        proj, editor = self._require_project()
+        record_id = str(params.get("record_id") or "")
+        res = editor.apply_single_edit(
+            record_id,
             params.get("after_text"),  # type: ignore[arg-type]
             expected_text=params.get("expected_text") if isinstance(params.get("expected_text"), str) else None,
             rule_id=str(params.get("rule_id") or "desktop_fix"),
             author=str(params.get("author") or "user"),
             recheck=bool(params.get("recheck", True)),
         )
+        if not res.get("unchanged"):
+            self._xml_revision += 1
+            if self.last_result is not None:
+                if res.get("verification_complete"):
+                    kept = [i for i in self.last_result.issues if i.record_id != record_id]
+                    from mod_translation_qa.core.models import Issue, IssueCategory, Severity
+                    for raw in res.get("remaining_issues") or []:
+                        kept.append(
+                            Issue(
+                                record_id=record_id,
+                                rule_id=raw.get("rule_id", "unknown"),
+                                severity=Severity(raw.get("severity", "warning")),
+                                category=IssueCategory.TECHNICAL,
+                                analyzer="recheck",
+                                message=raw.get("message", ""),
+                            )
+                        )
+                    self.last_result.issues = kept
+                    self.last_result.file_sha256 = res.get("sha256", "")
+                    self._result_stale = False
+                else:
+                    self._result_stale = True
+                self._recompute_summary()
+            # Clear saved draft for this record once applied (AUD-05)
+            try:
+                self._draft_delete({"record_id": record_id})
+            except Exception:
+                pass
+            # Persist operation in SQLite history (AUD-13)
+            if res.get("op_id"):
+                try:
+                    self._persist_history_op(str(res["op_id"]))
+                except Exception:
+                    pass
+        res["revision"] = self._xml_revision
+        res["stale"] = self._result_stale
+        return res
 
     def _patch_bulk_replace(self, params: dict[str, Any]) -> dict[str, Any]:
         _proj, editor = self._require_project()
         raw_ids = params.get("record_ids")
         raw_excl = params.get("exclude_record_ids")
-        return editor.preview_or_apply_bulk_replace(
+        res = editor.preview_or_apply_bulk_replace(
             params.get("find"),  # type: ignore[arg-type]
             params.get("replace"),  # type: ignore[arg-type]
             case_sensitive=bool(params.get("case_sensitive", True)),
@@ -889,8 +1189,21 @@ class WorkerServer:
             record_ids=raw_ids if isinstance(raw_ids, list) else None,
             exclude_record_ids=raw_excl if isinstance(raw_excl, list) else None,
             preview_sha256=str(params.get("preview_sha256") or ""),
+            preview_id=str(params.get("preview_id") or ""),
             author=str(params.get("author") or "user"),
         )
+        if not res.get("dry_run") and res.get("applied_records", 0) > 0:
+            self._xml_revision += 1
+            self._result_stale = True
+            self._recompute_summary()
+            if res.get("op_id"):
+                try:
+                    self._persist_history_op(str(res["op_id"]))
+                except Exception:
+                    pass
+        res["revision"] = self._xml_revision
+        res["stale"] = self._result_stale
+        return res
 
     def _history_list(self, _params: dict[str, Any]) -> dict[str, Any]:
         _proj, editor = self._require_project()
@@ -898,7 +1211,17 @@ class WorkerServer:
 
     def _history_undo(self, params: dict[str, Any]) -> dict[str, Any]:
         _proj, editor = self._require_project()
-        return editor.undo_operation(str(params.get("op_id") or ""))
+        res = editor.undo_operation(str(params.get("op_id") or ""))
+        self._xml_revision += 1
+        self._result_stale = True
+        self._recompute_summary()
+        try:
+            self._persist_history_op(str(res.get("op_id") or ""))
+        except Exception:
+            pass
+        res["revision"] = self._xml_revision
+        res["stale"] = self._result_stale
+        return res
 
     def _decision_save(self, params: dict[str, Any]) -> dict[str, Any]:
         _proj, editor = self._require_project()
@@ -941,6 +1264,12 @@ class WorkerServer:
     def _report_export(self, params: dict[str, Any]) -> dict[str, Any]:
         if self.last_result is None:
             raise ServiceError("bad_request", "no check result to export; call check.start first")
+        require_fresh = bool(params.get("require_fresh", False))
+        if require_fresh and self._result_stale:
+            raise ServiceError(
+                "conflict",
+                "Снимок результатов устарел после изменений XML. Перепроверьте файл перед экспортом актуального отчёта.",
+            )
         fmt = str(params.get("format") or "json").lower()
         out_path = Path(str(params.get("output_path") or ""))
         if not str(out_path):
@@ -976,7 +1305,13 @@ class WorkerServer:
             saved = out_path
         else:
             raise ServiceError("bad_request", f"unsupported export format: {fmt}")
-        return {"format": fmt, "output_path": str(saved), "run_id": self.last_run_id}
+        return {
+            "format": fmt,
+            "output_path": str(saved),
+            "run_id": self.last_run_id,
+            "stale": self._result_stale,
+            "revision": self._xml_revision,
+        }
 
     def _report_import_json(self, params: dict[str, Any]) -> dict[str, Any]:
         proj, _editor = self._require_project()
@@ -1076,40 +1411,85 @@ class WorkerServer:
         }
 
     def _runs_list(self, _params: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "runs": [
-                {
-                    "run_id": s["run_id"],
-                    "profile_id": s["profile_id"],
-                    "total": s["total"],
-                    "analyzers": s["analyzers"],
-                }
-                for s in self._run_snapshots.values()
-            ]
-        }
+        return _h_runs_list(self._run_snapshots)
 
     def _runs_compare(self, params: dict[str, Any]) -> dict[str, Any]:
-        old_id = str(params.get("old_run_id") or "")
-        new_id = str(params.get("new_run_id") or "")
-        old_snap = self._run_snapshots.get(old_id)
-        new_snap = self._run_snapshots.get(new_id)
-        if old_snap is None or new_snap is None:
-            raise ServiceError("not_found", "one or both run_id snapshots not found")
-        old_set = set(old_snap["keys"])
-        new_set = set(new_snap["keys"])
-        added = sorted(new_set - old_set)
-        resolved = sorted(old_set - new_set)
-        remaining = sorted(old_set & new_set)
+        return _h_runs_compare(self._run_snapshots, params)
+
+    def _release_preflight(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Evaluate release readiness for the currently open XML (AUD-21)."""
+        proj, editor = self._require_project()
+        from mod_translation_qa.services.safety import sha256_file
+
+        mandatory = {str(a) for a in (params.get("mandatory_analyzers") or ("technical", "game_rules"))}
+        drafts = []
+        try:
+            drafts = self._draft_list({}).get("drafts", [])
+        except Exception:
+            drafts = []
+
+        if self.last_result is None:
+            return {
+                "status": "not_checked",
+                "ready": False,
+                "pending_drafts": len(drafts),
+                "stale": True,
+                "blocking_errors": 0,
+                "warnings": 0,
+                "info": 0,
+                "missing_mandatory_analyzers": sorted(mandatory),
+                "message": "Проверка ещё не выполнялась.",
+            }
+
+        current_sha = sha256_file(proj.xml_path)
+        result_sha = str(getattr(self.last_result, "file_sha256", "") or "")
+        stale = bool(self._result_stale) or (bool(result_sha) and result_sha != current_sha)
+
+        analyzer_status = dict(getattr(self.last_result, "analyzer_status", {}) or {})
+        missing_mandatory = sorted(
+            name for name in mandatory
+            if analyzer_status.get(name) in {"unavailable", "error", "skipped"}
+            or (analyzer_status and name not in analyzer_status)
+        )
+
+        blocking = 0
+        warnings = 0
+        info = 0
+        for issue in self.last_result.issues:
+            sv = issue.severity.value if hasattr(issue.severity, "value") else str(issue.severity)
+            if sv in ("critical", "error"):
+                blocking += 1
+            elif sv == "warning":
+                warnings += 1
+            else:
+                info += 1
+
+        if drafts:
+            status = "pending_drafts"
+            msg = f"Есть несохранённые черновики: {len(drafts)}."
+        elif stale:
+            status = "stale"
+            msg = "XML изменился после последней проверки. Перепроверьте файл."
+        elif missing_mandatory:
+            status = "partial"
+            msg = f"Проверка неполная: недоступны обязательные модули ({', '.join(missing_mandatory)})."
+        elif blocking > 0:
+            status = "blocked"
+            msg = f"Найдены блокирующие ошибки: {blocking}."
+        else:
+            status = "ready"
+            msg = "Блокирующих ошибок нет, снимок актуален."
+
         return {
-            "old_run_id": old_id,
-            "new_run_id": new_id,
-            "old_profile": old_snap["profile_id"],
-            "new_profile": new_snap["profile_id"],
-            "old_analyzers": old_snap["analyzers"],
-            "new_analyzers": new_snap["analyzers"],
-            "new_count": len(added),
-            "resolved_count": len(resolved),
-            "remaining_count": len(remaining),
-            "new_samples": added[:10],
-            "resolved_samples": resolved[:10],
+            "status": status,
+            "ready": status == "ready",
+            "pending_drafts": len(drafts),
+            "stale": stale,
+            "blocking_errors": blocking,
+            "warnings": warnings,
+            "info": info,
+            "missing_mandatory_analyzers": missing_mandatory,
+            "revision": self._xml_revision,
+            "file_sha256": current_sha,
+            "message": msg,
         }

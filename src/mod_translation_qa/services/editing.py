@@ -48,12 +48,66 @@ class EditingService:
         self.applied_count = 0
         self.rejected_count = 0
         self._recheck_engine: Any = None
+        self._run_config: dict[str, Any] = {
+            "analyzers": None,
+            "language_tool": False,
+            "only_translated": False,
+            "context": None,
+            "bdd_path": "",
+        }
+        self._bulk_previews: dict[str, dict[str, Any]] = {}
+        self._record_index: dict[str, Any] | None = None
+        self._record_index_sha: str = ""
+
+    def invalidate_record_index(self) -> None:
+        self._record_index = None
+        self._record_index_sha = ""
+
+    def _ensure_record_index(self) -> dict[str, Any]:
+        """Build or reuse in-memory record_id index for the current XML revision (AUD-11)."""
+        cur_sha = sha256_file(self.xml_path)
+        if self._record_index is not None and self._record_index_sha == cur_sha:
+            return self._record_index
+        idx: dict[str, Any] = {}
+        for rec in EetParser().iter_records(self.xml_path):
+            # Keep first occurrence for record_id compatibility while scanning once.
+            if rec.record_id not in idx:
+                idx[rec.record_id] = rec
+        self._record_index = idx
+        self._record_index_sha = cur_sha
+        return idx
+
+    def configure_recheck(
+        self,
+        *,
+        analyzers: set[str] | list[str] | None = None,
+        language_tool: bool = False,
+        only_translated: bool = False,
+        context: Any = None,
+        bdd_path: str = "",
+    ) -> None:
+        """Store the active run configuration snapshot for consistent rechecks (AUD-03)."""
+        norm_analyzers = (
+            {str(a) for a in analyzers}
+            if analyzers is not None
+            else None
+        )
+        new_cfg = {
+            "analyzers": norm_analyzers,
+            "language_tool": bool(language_tool),
+            "only_translated": bool(only_translated),
+            "context": context,
+            "bdd_path": str(bdd_path or ""),
+        }
+        if (
+            new_cfg["language_tool"] != self._run_config["language_tool"]
+            or new_cfg["bdd_path"] != self._run_config["bdd_path"]
+        ):
+            self._recheck_engine = None
+        self._run_config = new_cfg
 
     def _find_record(self, record_id: str) -> Any:
-        for rec in EetParser().iter_records(self.xml_path):
-            if rec.record_id == record_id:
-                return rec
-        return None
+        return self._ensure_record_index().get(record_id)
 
     def get_record(self, record_id: str) -> dict[str, str]:
         if not record_id:
@@ -73,21 +127,28 @@ class EditingService:
             from mod_translation_qa.config import QaConfig
             from mod_translation_qa.core.engine import QAEngine
 
-            cfg = QaConfig(language_tool=False)
+            cfg = QaConfig(language_tool=bool(self._run_config.get("language_tool", False)))
             self._recheck_engine = QAEngine(self.profile_id or "skyrim", cfg)
         return self._recheck_engine
 
-    def recheck_record(self, record_id: str) -> list[dict[str, str]]:
-        """Re-run QA analyzers on the single modified record."""
+    def recheck_record_detailed(self, record_id: str) -> dict[str, Any]:
+        """Re-run QA analyzers on a single record preserving run configuration (AUD-02/AUD-03)."""
+        from mod_translation_qa.core.registry import ANALYZER_ORDER
+
         try:
             engine = self._get_recheck_engine()
-            res = engine.check_file(
-                self.xml_path,
-                record_ids={record_id},
-                only_translated=False,
-                progress=False,
-            )
-            return [
+            selected = self._run_config.get("analyzers")
+            kwargs: dict[str, Any] = {
+                "record_ids": {record_id},
+                "only_translated": False,
+                "progress": False,
+            }
+            if selected is not None:
+                kwargs["analyzers"] = selected
+            if self._run_config.get("context") is not None:
+                kwargs["project_context"] = self._run_config["context"]
+            res = engine.check_file(self.xml_path, **kwargs)
+            issues = [
                 {
                     "rule_id": issue.rule_id,
                     "severity": issue.severity.value,
@@ -95,8 +156,40 @@ class EditingService:
                 }
                 for issue in res.issues
             ]
-        except Exception:
-            return []
+            analyzer_status = dict(getattr(res, "analyzer_status", {}) or {})
+            expected_set = set(selected) if selected is not None else set(ANALYZER_ORDER)
+            skipped_analyzers = sorted(
+                name for name in expected_set
+                if analyzer_status.get(name) in {"unavailable", "error", "skipped"}
+            )
+            incomplete = bool(skipped_analyzers) or bool(getattr(res, "analyzer_errors", None))
+            status = "incomplete" if incomplete else ("remaining" if issues else "fixed")
+            return {
+                "verification_complete": not incomplete,
+                "recheck_status": status,
+                "remaining_issues": issues,
+                "skipped_analyzers": skipped_analyzers,
+                "analyzer_status": analyzer_status,
+                "recheck_error": (
+                    f"Неполная проверка: {', '.join(skipped_analyzers)}" if incomplete else ""
+                ),
+            }
+        except Exception as exc:
+            return {
+                "verification_complete": False,
+                "recheck_status": "failed",
+                "remaining_issues": None,
+                "skipped_analyzers": [],
+                "analyzer_status": {},
+                "recheck_error": f"{type(exc).__name__}: {exc}",
+            }
+
+    def recheck_record(self, record_id: str) -> list[dict[str, str]]:
+        """Legacy helper: return remaining issues list (raises ServiceError on failure)."""
+        detail = self.recheck_record_detailed(record_id)
+        if detail["recheck_status"] == "failed":
+            raise ServiceError("internal", detail["recheck_error"] or "recheck failed")
+        return list(detail["remaining_issues"] or [])
 
     def apply_single_edit(
         self,
@@ -122,8 +215,12 @@ class EditingService:
                     "ok": True,
                     "record_id": record_id,
                     "unchanged": True,
-                    "recheck_status": "fixed",
-                    "remaining_issues": [],
+                    "saved": False,
+                    "verification_complete": False,
+                    "recheck_status": "unchanged",
+                    "remaining_issues": None,
+                    "skipped_analyzers": [],
+                    "recheck_error": "",
                     "sha256": sha256_file(self.xml_path),
                 }
             before_text = target_rec.translation
@@ -152,13 +249,30 @@ class EditingService:
             )
             self.operations[op_id] = op
             self.applied_count += 1
-            remaining = self.recheck_record(record_id) if recheck else []
+            self.invalidate_record_index()
+            if recheck:
+                detail = self.recheck_record_detailed(record_id)
+            else:
+                detail = {
+                    "verification_complete": False,
+                    "recheck_status": "skipped",
+                    "remaining_issues": None,
+                    "skipped_analyzers": [],
+                    "analyzer_status": {},
+                    "recheck_error": "",
+                }
             return {
                 "ok": True,
+                "saved": True,
+                "unchanged": False,
                 "op_id": op_id,
                 "record_id": record_id,
-                "recheck_status": "remaining" if remaining else "fixed",
-                "remaining_issues": remaining,
+                "verification_complete": detail["verification_complete"],
+                "recheck_status": detail["recheck_status"],
+                "remaining_issues": detail["remaining_issues"],
+                "skipped_analyzers": detail["skipped_analyzers"],
+                "analyzer_status": detail["analyzer_status"],
+                "recheck_error": detail["recheck_error"],
                 "backup_path": op.backup_path,
                 "journal_path": op.journal_path,
                 "sha256": sha256_file(self.xml_path),
@@ -175,21 +289,49 @@ class EditingService:
         record_ids: list[str] | set[str] | None = None,
         exclude_record_ids: list[str] | set[str] | None = None,
         preview_sha256: str = "",
+        preview_id: str = "",
         author: str = "user",
     ) -> dict[str, Any]:
         if not isinstance(find_text, str) or not find_text or not isinstance(replace_text, str):
             raise ServiceError("bad_request", "find (non-empty) and replace required")
         if not dry_run and self.read_only:
             raise ServiceError("forbidden", "project is opened in read-only mode")
-        allowed_ids = (
-            {str(x) for x in record_ids}
-            if scope == "filtered" and record_ids is not None
-            else None
-        )
+        if scope == "filtered" and record_ids is not None and len(record_ids) == 0:
+            allowed_ids: set[str] | None = set()
+        elif scope == "filtered" and record_ids is not None:
+            allowed_ids = {str(x) for x in record_ids}
+        elif scope == "filtered":
+            allowed_ids = set()
+        else:
+            allowed_ids = None
         excluded_ids = {str(x) for x in exclude_record_ids} if exclude_record_ids else set()
         pattern = re.compile(re.escape(find_text), 0 if case_sensitive else re.IGNORECASE)
         with self.lock:
             current_sha = verify_expected_sha(self.xml_path, "" if dry_run else preview_sha256)
+            if not dry_run:
+                if not preview_id:
+                    raise ServiceError(
+                        "conflict",
+                        "Требуется актуальный предпросмотр (preview_id). Повторите «Предпросмотр».",
+                    )
+                prev = self._bulk_previews.get(preview_id)
+                if prev is None:
+                    raise ServiceError(
+                        "conflict",
+                        "Предпросмотр устарел или уже применён. Повторите «Предпросмотр».",
+                    )
+                if (
+                    prev["xml_sha256"] != current_sha
+                    or prev["find_text"] != find_text
+                    or prev["replace_text"] != replace_text
+                    or prev["case_sensitive"] != bool(case_sensitive)
+                    or prev["scope"] != scope
+                    or prev["excluded_ids"] != excluded_ids
+                ):
+                    raise ServiceError(
+                        "conflict",
+                        "Параметры замены или файл изменились после предпросмотра. Повторите «Предпросмотр».",
+                    )
             edits: list[TextEdit] = []
             op_edits: list[dict[str, str]] = []
             samples: list[dict[str, str]] = []
@@ -220,17 +362,49 @@ class EditingService:
                         "before": trad.replace("\n", " ")[:110],
                         "after": new_trad.replace("\n", " ")[:110],
                     })
-            if dry_run or not edits:
+            if dry_run:
+                new_preview_id = uuid.uuid4().hex[:12]
+                matched_ids = [e.record_id for e in edits]
+                self._bulk_previews[new_preview_id] = {
+                    "xml_sha256": current_sha,
+                    "find_text": find_text,
+                    "replace_text": replace_text,
+                    "case_sensitive": bool(case_sensitive),
+                    "scope": scope,
+                    "record_ids": matched_ids,
+                    "excluded_ids": set(excluded_ids),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
                 return {
                     "ok": True,
                     "dry_run": True,
+                    "preview_id": new_preview_id,
                     "scope": scope,
                     "matched_records": len(edits),
                     "occurrences": total_occ,
                     "skipped_protected": skipped_protected,
                     "excluded_count": excluded_count,
                     "preview_sha256": current_sha,
+                    "record_ids": matched_ids,
                     "samples": samples,
+                }
+            # Consume preview_id so replay cannot apply twice (AUD-07)
+            prev = self._bulk_previews.pop(preview_id)
+            if [e.record_id for e in edits] != prev["record_ids"]:
+                raise ServiceError(
+                    "conflict",
+                    "Состав совпадающих записей изменился после предпросмотра. Повторите «Предпросмотр».",
+                )
+            if not edits:
+                return {
+                    "ok": True,
+                    "dry_run": False,
+                    "applied_records": 0,
+                    "occurrences": 0,
+                    "skipped_protected": skipped_protected,
+                    "excluded_count": excluded_count,
+                    "record_ids": [],
+                    "sha256": current_sha,
                 }
             res = EetWriter().apply(
                 self.xml_path,
@@ -261,6 +435,7 @@ class EditingService:
             )
             self.operations[op_id] = op
             self.applied_count += len(edits)
+            self.invalidate_record_index()
             return {
                 "ok": True,
                 "dry_run": False,
@@ -304,6 +479,7 @@ class EditingService:
             )
             op.undone = True
             self.applied_count = max(0, self.applied_count - len(inv_edits))
+            self.invalidate_record_index()
             return {
                 "ok": True,
                 "op_id": op_id,

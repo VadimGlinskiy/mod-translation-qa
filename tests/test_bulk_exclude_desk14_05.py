@@ -35,6 +35,7 @@ def test_bulk_replace_excludes_unchecked_rows(tmp_path: Path) -> None:
         dry_run=False,
         exclude_record_ids=[r2_id],
         preview_sha256=prev["preview_sha256"],
+        preview_id=prev["preview_id"],
     )
     assert res["applied_records"] == 1
     assert res["excluded_count"] == 1

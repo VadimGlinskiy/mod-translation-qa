@@ -7,8 +7,8 @@ from mod_translation_qa.config import QaConfig
 from mod_translation_qa.core.services import LanguageToolService
 
 
-def test_language_tool_is_enabled_by_default() -> None:
-    assert QaConfig().language_tool is True
+def test_language_tool_is_disabled_by_default() -> None:
+    assert QaConfig().language_tool is False
 
 
 def test_language_tool_starts_lazily_and_caches_results(monkeypatch) -> None:

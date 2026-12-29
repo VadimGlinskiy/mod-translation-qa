@@ -152,6 +152,15 @@ pub fn check_github_release() -> UpdateCheckResult {
     }
 }
 
+pub fn is_allowed_download_url(url: &str) -> bool {
+    let expected_prefix = format!("https://github.com/{REPO}/releases/download/");
+    url.starts_with(&expected_prefix) && url.ends_with(ASSET_PREFIX)
+}
+
+/// Build the portable self-update script.
+/// Decision (AUD-06): keep portable ZIP distribution (no MSI/NSIS auto-updater) and verify
+/// the downloaded archive against the sibling SHA256SUMS file from the same official GitHub
+/// release BEFORE extracting, stopping the running app/engine, or touching the install dir.
 pub fn build_update_script(
     download_url: &str,
     zip_path: &str,
@@ -160,21 +169,54 @@ pub fn build_update_script(
     app_dir: &str,
     exe_path: &str,
 ) -> String {
+    let sums_url = download_url.replace(ASSET_PREFIX, "ModQA-Desktop-light-win-x64.SHA256SUMS.txt");
+    let sums_path = PathBuf::from(zip_path)
+        .parent()
+        .map(|p| p.join("SHA256SUMS.txt"))
+        .unwrap_or_else(|| PathBuf::from(format!("{zip_path}.SHA256SUMS.txt")))
+        .to_string_lossy()
+        .to_string();
     let engine_dir = PathBuf::from(app_dir).join("engine");
     let engine_prefix = engine_dir.to_string_lossy().to_string();
+    let backup_dir = PathBuf::from(extract_dir)
+        .parent()
+        .map(|p| p.join("backup"))
+        .unwrap_or_else(|| PathBuf::from(format!("{extract_dir}_backup")));
+    let backup_str = backup_dir.to_string_lossy().to_string();
     format!(
         "$ErrorActionPreference='Stop'\n\
          $ProgressPreference='SilentlyContinue'\n\
          [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\n\
+         Invoke-WebRequest -Uri '{sums_url}' -OutFile '{sums}' -UseBasicParsing\n\
          Invoke-WebRequest -Uri '{url}' -OutFile '{zip}' -UseBasicParsing\n\
+         $expectedLine = Get-Content -LiteralPath '{sums}' | Where-Object {{ $_ -match 'ModQA-Desktop-light-win-x64\\.zip' }} | Select-Object -First 1\n\
+         if (-not $expectedLine) {{ throw 'В файле SHA256SUMS.txt не найдена контрольная сумма архива' }}\n\
+         $expectedHash = ($expectedLine.Trim() -split '\\s+')[0].ToUpperInvariant()\n\
+         $actualHash = (Get-FileHash -LiteralPath '{zip}' -Algorithm SHA256).Hash.ToUpperInvariant()\n\
+         if ($expectedHash -ne $actualHash) {{ throw ('Контрольная сумма архива не совпала: ожидалась ' + $expectedHash + ', получена ' + $actualHash) }}\n\
+         Add-Type -AssemblyName System.IO.Compression.FileSystem\n\
+         $arch = [System.IO.Compression.ZipFile]::OpenRead('{zip}')\n\
+         try {{\n\
+           foreach ($e in $arch.Entries) {{\n\
+             if ($e.FullName -match '(^|[\\\\/])\\.\\.([\\\\/]|$)' -or [System.IO.Path]::IsPathRooted($e.FullName)) {{\n\
+               throw ('Опасный путь в архиве обновления: ' + $e.FullName)\n\
+             }}\n\
+           }}\n\
+         }} finally {{ $arch.Dispose() }}\n\
          if (Test-Path -LiteralPath '{ext}') {{ Remove-Item -LiteralPath '{ext}' -Recurse -Force }}\n\
          Expand-Archive -Path '{zip}' -DestinationPath '{ext}' -Force\n\
+         if (-not (Test-Path -LiteralPath (Join-Path '{ext}' 'ModQA.exe')) -or -not (Test-Path -LiteralPath (Join-Path '{ext}' 'engine\\modqa.exe'))) {{\n\
+           throw 'Архив обновления неполный (отсутствует ModQA.exe или engine\\modqa.exe)'\n\
+         }}\n\
          while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 300 }}\n\
          $enginePrefix = '{eng}'\n\
          Get-CimInstance Win32_Process -Filter \"Name='modqa.exe'\" -ErrorAction SilentlyContinue | \
            Where-Object {{ $_.ExecutablePath -and $_.ExecutablePath.StartsWith($enginePrefix, [System.StringComparison]::OrdinalIgnoreCase) }} | \
            ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}\n\
          Start-Sleep -Milliseconds 300\n\
+         if (Test-Path -LiteralPath '{bak}') {{ Remove-Item -LiteralPath '{bak}' -Recurse -Force }}\n\
+         New-Item -ItemType Directory -Path '{bak}' -Force | Out-Null\n\
+         Copy-Item -Path (Join-Path '{app}' 'ModQA.exe') -Destination '{bak}' -Force -ErrorAction SilentlyContinue\n\
          $copied = $false\n\
          for ($i = 0; $i -lt 5; $i++) {{\n\
            try {{\n\
@@ -185,11 +227,22 @@ pub fn build_update_script(
              Start-Sleep -Milliseconds 500\n\
            }}\n\
          }}\n\
-         if (-not $copied) {{ throw 'Не удалось скопировать файлы обновления (папка приложения занята)' }}\n\
-         Start-Process -FilePath '{exe}'\n",
+         if (-not $copied) {{\n\
+           Copy-Item -Path (Join-Path '{bak}' 'ModQA.exe') -Destination '{app}' -Force -ErrorAction SilentlyContinue\n\
+           throw 'Не удалось скопировать файлы обновления (папка приложения занята)'\n\
+         }}\n\
+         try {{\n\
+           Start-Process -FilePath '{exe}'\n\
+         }} catch {{\n\
+           Copy-Item -Path (Join-Path '{bak}' 'ModQA.exe') -Destination '{app}' -Force -ErrorAction SilentlyContinue\n\
+           throw\n\
+         }}\n",
+        sums_url = sums_url.replace('\'', "''"),
+        sums = sums_path.replace('\'', "''"),
         url = download_url.replace('\'', "''"),
         zip = zip_path.replace('\'', "''"),
         ext = extract_dir.replace('\'', "''"),
+        bak = backup_str.replace('\'', "''"),
         pid = pid,
         eng = engine_prefix.replace('\'', "''"),
         app = app_dir.replace('\'', "''"),
@@ -198,8 +251,8 @@ pub fn build_update_script(
 }
 
 pub fn download_and_launch_updater(download_url: &str) -> Result<String, String> {
-    if !download_url.starts_with("https://github.com/") {
-        return Err("Разрешено скачивание обновлений только с https://github.com/".to_string());
+    if !is_allowed_download_url(download_url) {
+        return Err("Разрешено скачивание обновлений только из официального релиза ModQA на GitHub".to_string());
     }
     let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let app_dir = current_exe
@@ -260,5 +313,12 @@ mod tests {
         assert!(s.contains(r"C:\Apps\ModQA\engine"));
         assert!(s.contains("Stop-Process"));
         assert!(s.contains("Expand-Archive"));
+        assert!(s.contains("ZipFile"));
+        assert!(s.contains("SHA256SUMS.txt"));
+        assert!(s.contains("Get-FileHash"));
+        assert!(is_allowed_download_url(
+            "https://github.com/VadimGlinskiy/mod-translation-qa/releases/download/v0.2.0/ModQA-Desktop-light-win-x64.zip"
+        ));
+        assert!(!is_allowed_download_url("https://github.com/evil/repo/releases/download/v0.2.0/ModQA-Desktop-light-win-x64.zip"));
     }
 }

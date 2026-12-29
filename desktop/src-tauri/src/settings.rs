@@ -9,6 +9,12 @@ pub struct RecentProject {
     pub last_opened: String,
     #[serde(default)]
     pub exists: bool,
+    #[serde(default)]
+    pub record_count: u32,
+    #[serde(default)]
+    pub coverage_pct: u8,
+    #[serde(default)]
+    pub last_status: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,4 +69,31 @@ pub fn reset() -> Result<DesktopSettings, String> {
     let def = DesktopSettings::default();
     save(&def)?;
     Ok(def)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_default_settings_roundtrip() {
+        let mut s = DesktopSettings::default();
+        assert_eq!(s.theme, "dark");
+        assert_eq!(s.default_profile, "skyrim");
+        s.recent_projects.push(RecentProject {
+            xml_path: r"C:\Mods\Ксельзар\test mod.xml".to_string(),
+            profile_id: "skyrim".to_string(),
+            issues_left: 42,
+            last_opened: "2026-12-29T00:00:00Z".to_string(),
+            exists: false,
+            record_count: 11784,
+            coverage_pct: 100,
+            last_status: "ready".to_string(),
+        });
+        let raw = serde_json::to_string(&s).expect("serialize");
+        let parsed: DesktopSettings = serde_json::from_str(&raw).expect("deserialize");
+        assert_eq!(parsed.recent_projects.len(), 1);
+        assert_eq!(parsed.recent_projects[0].xml_path, r"C:\Mods\Ксельзар\test mod.xml");
+        assert_eq!(parsed.recent_projects[0].issues_left, 42);
+    }
 }

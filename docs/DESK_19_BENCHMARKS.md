@@ -35,3 +35,16 @@
 
 `pytest tests/test_results_desk09.py tests/test_catalog_desk08.py tests/test_preflight_desk07.py tests/test_draft_validate_desk05.py tests/test_worker_desk04.py tests/test_project_store_desk03.py tests/test_xml_safety_desk02.py tests/test_services_desk01.py tests/test_rules_catalog_desk11.py tests/test_context_desk12.py tests/test_context_sources_desk13.py tests/test_external_change_desk15.py tests/test_export_desk16.py tests/test_serve.py tests/test_bdd_lore_terms.py tests/test_script_code_integrity_qa.py -q`
 → **`39 passed`** (exit `0`, `16s`).
+
+
+## Повторный прогон после AUD-09–11 (AUD-24, 2026-12-30)
+
+Команда: `.\.venv\Scripts\python.exe -u scripts/smoke_real_mods_desk19.py` (read-only, exit `0`, `1m10s`).
+
+| Файл | Профиль | Размер | Записей | `inspect` | `fast_check` | Сигналов | `err / warn / info` |
+|---|---|---:|---:|---:|---:|---:|---|
+| `LondonWorldSpace_AC4EA662.xml` | `fallout4` | 40.81 MB | 100 082 | `7891 ms` | `49199 ms` | `97 453` | `0 / 184 / 97269` |
+| `Guards_84C20E98.xml` | `oblivion` | 0.56 MB | 1 286 | `104 ms` | `602 ms` | `629` | `7 / 17 / 605` |
+| `Big Business_CEC8BC70_ru.xml` | `oblivion` | 0.09 MB | 185 | `17 ms` | `121 ms` | `7` | `7 / 0 / 0` |
+
+**Вывод:** совпадение итоговых сигналов с базовым прогоном `DESK-19` **100%** (97 453 / 629 / 7), регрессий по скорости после добавления `issue_callback`, `pause_event`/`cancel_event` и `_record_index` нет.

@@ -86,11 +86,8 @@
   const pageInfo = document.getElementById("pageInfo");
   const issuesEl = document.getElementById("issues");
 
-  const esc = (s) => String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  const { esc, highlightTokens, missingTokens, diffTokensHtml } = window.ModQAFormat;
+  const appState = window.ModQAState.create();
 
   let lastOpId = "";
   let draftRev = 0;
@@ -101,9 +98,9 @@
   let activeSev = "";
   let pageOffset = 0;
   const PAGE_LIMIT = 50;
-  let resolvedIds = new Set();
-  let selectedIds = new Set();
-  let deferredIds = new Set();
+  let resolvedIds = appState.sets.resolvedIds;
+  let selectedIds = appState.sets.selectedIds;
+  let deferredIds = appState.sets.deferredIds;
 
   function updateSelectedUi() {
     if (selectedBadge) {
@@ -114,7 +111,8 @@
   }
   let showOnlyDeferred = false;
   let reviewMode = false;
-  let dirtyIds = new Set();
+  let dirtyIds = appState.sets.dirtyIds;
+  const draftStore = appState.drafts; // record_id -> { base_text, draft_text, revision } (AUD-05)
   let lastTotalSignals = 0;
   let currentXmlTarget = "";
   let knownSha = "";
@@ -158,53 +156,6 @@
     window.scrollTo({ top: prev.scrollY, behavior: "smooth" });
   });
 
-  const TOKEN_RE = /(%[A-Za-z0-9_]+|%\d*\$?[dsf]|<[^>]+>|\[pagebreak\]|\\[nrt])/g;
-
-  function highlightTokens(text) {
-    return esc(text).replace(/(&lt;[^&]+&gt;|%[A-Za-z0-9_]+|%\d*\$?[dsf]|\[pagebreak\]|\\[nrt])/g, '<span class="hl-ins">$&</span>');
-  }
-
-  function missingTokens(orig, trad) {
-    const srcTokens = [...new Set((String(orig || "").match(TOKEN_RE) || []))];
-    return srcTokens.filter((t) => !String(trad || "").includes(t));
-  }
-
-  function diffTokensHtml(before, after) {
-    const a = String(before || "").match(/(\s+|[^\s]+)/g) || [];
-    const b = String(after || "").match(/(\s+|[^\s]+)/g) || [];
-    // Guard against huge books to keep typing instant.
-    if (a.length * b.length > 40000) {
-      return `<span class="hl-del">${esc(before)}</span>\n<span class="hl-ins">${esc(after)}</span>`;
-    }
-    const m = a.length;
-    const n = b.length;
-    const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-    for (let i = m - 1; i >= 0; i--) {
-      for (let j = n - 1; j >= 0; j--) {
-        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-      }
-    }
-    const out = [];
-    let i = 0;
-    let j = 0;
-    while (i < m && j < n) {
-      if (a[i] === b[j]) {
-        out.push(esc(a[i]));
-        i++;
-        j++;
-      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-        out.push(`<span class="hl-del">${esc(a[i])}</span>`);
-        i++;
-      } else {
-        out.push(`<span class="hl-ins">${esc(b[j])}</span>`);
-        j++;
-      }
-    }
-    while (i < m) out.push(`<span class="hl-del">${esc(a[i++])}</span>`);
-    while (j < n) out.push(`<span class="hl-ins">${esc(b[j++])}</span>`);
-    return out.join("");
-  }
-
   window.addEventListener("beforeunload", (ev) => {
     if (dirtyIds.size > 0) {
       ev.preventDefault();
@@ -218,9 +169,8 @@
     return;
   }
 
-  async function workerCall(method, params = {}) {
-    return await invoke("worker_call", { method, params });
-  }
+  const engineClient = window.ModQAEngine.createClient(invoke);
+  const workerCall = (method, params = {}) => engineClient.call(method, params);
 
   function selectedAnalyzers() {
     if (!modulesList) return [];
@@ -323,15 +273,24 @@
     for (const item of items) {
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt)";
+      row.title = item.xml_path;
       const name = item.xml_path.split(/[\\/]/).pop() || item.xml_path;
+      const recChip = item.record_count ? `<span class="chip">${item.record_count} зап.</span>` : "";
+      const covChip = item.coverage_pct ? `<span class="chip">${item.coverage_pct}%</span>` : "";
+      const statusChip = item.last_status
+        ? `<span class="chip ${item.last_status === "ready" ? "ok" : item.last_status === "blocked" ? "err" : "warn"}">${esc(item.last_status)}</span>`
+        : "";
       row.innerHTML =
         `<strong style="color:var(--ink)">${esc(name)}</strong>` +
         `<span class="chip">${esc(item.profile_id)}</span>` +
+        recChip +
+        covChip +
         `<span class="chip">${item.issues_left} замеч.</span>` +
+        statusChip +
         `<span style="font-size:12px;color:var(--muted)">${esc(item.last_opened)}</span>` +
         `<span class="spacer"></span>` +
         (item.exists
-          ? `<button type="button" class="open-rec-btn">Открыть</button>`
+          ? `<button type="button" class="open-rec-btn">Продолжить</button><button type="button" class="rerun-rec-btn">Перепроверить</button>`
           : `<span class="chip err">Перемещён</span><button type="button" class="reloc-btn">Найти…</button>`);
       const openBtn = row.querySelector(".open-rec-btn");
       if (openBtn) {
@@ -339,6 +298,14 @@
           xmlInput.value = item.xml_path;
           profileSel.value = item.profile_id;
           inspectSelectedXml(item.xml_path);
+        });
+      }
+      const rerunBtn = row.querySelector(".rerun-rec-btn");
+      if (rerunBtn) {
+        rerunBtn.addEventListener("click", () => {
+          xmlInput.value = item.xml_path;
+          profileSel.value = item.profile_id;
+          runBtn?.click();
         });
       }
       const relocBtn = row.querySelector(".reloc-btn");
@@ -788,23 +755,46 @@
       updateDeferredBadge();
     });
 
+    // Restore saved draft for this record if present (AUD-05)
+    const savedDraft = draftStore.get(issue.record_id);
+    if (savedDraft && typeof savedDraft.draft_text === "string" && savedDraft.draft_text !== loadedText) {
+      ta.value = savedDraft.draft_text;
+      ta.classList.add("dirty");
+      dirtyIds.add(issue.record_id);
+      setState("Черновик", "info");
+    }
+    saveBtn.disabled = ta.value === loadedText;
+
     ta.addEventListener("input", () => {
       const isDirty = ta.value !== loadedText;
+      saveBtn.disabled = !isDirty;
       ta.classList.toggle("dirty", isDirty);
+      const rev = ++draftRev;
       if (isDirty) {
         dirtyIds.add(issue.record_id);
+        draftStore.set(issue.record_id, { base_text: loadedText, draft_text: ta.value, revision: rev });
         setState("Изменено", "info");
       } else {
         dirtyIds.delete(issue.record_id);
+        draftStore.delete(issue.record_id);
         setState("Открыто");
       }
       refreshMissingMarkers();
       refreshDiff();
 
       clearTimeout(draftTimer);
-      const rev = ++draftRev;
-      draftStatus.textContent = "Проверка черновика…";
+      draftStatus.textContent = isDirty ? "Проверка черновика…" : "";
       draftTimer = setTimeout(async () => {
+        if (isDirty) {
+          workerCall("draft.save", {
+            record_id: issue.record_id,
+            base_text: loadedText,
+            draft_text: ta.value,
+            revision: rev,
+          });
+        } else {
+          workerCall("draft.delete", { record_id: issue.record_id });
+        }
         const r = await workerCall("record.validate", {
           record_id: issue.record_id,
           draft_text: ta.value,
@@ -818,31 +808,56 @@
     });
 
     saveBtn.addEventListener("click", async () => {
+      if (ta.value === loadedText) {
+        saveBtn.disabled = true;
+        draftStatus.textContent = "Текст не изменён";
+        return;
+      }
+      const submittedText = ta.value;
       const r = await workerCall("patch.apply", {
         record_id: issue.record_id,
-        after_text: ta.value,
+        after_text: submittedText,
         expected_text: loadedText,
         rule_id: issue.rule_id,
       });
-      if (r?.ok) {
-        loadedText = ta.value;
-        if (r.result?.sha256) knownSha = r.result.sha256;
+      if (!r?.ok) {
+        draftStatus.textContent = r?.error?.message || "Ошибка сохранения";
+        return;
+      }
+      const res = r.result || {};
+      if (res.unchanged) {
+        saveBtn.disabled = true;
+        draftStatus.textContent = "Текст не изменён";
+        return;
+      }
+      if (res.sha256) knownSha = res.sha256;
+      loadedText = submittedText;
+      if (ta.value === submittedText) {
         ta.classList.remove("dirty");
         dirtyIds.delete(issue.record_id);
-        refreshDiff();
-        lastOpId = r.result?.op_id || "";
-        undoBtn.hidden = !lastOpId;
-        const rem = (r.result?.remaining_issues || []).length;
-        if (rem === 0) {
-          resolvedIds.add(issue.record_id);
-          setState("Исправлено", "ok");
-          updateReviewProgress();
-        } else {
-          setState(`Остались замечания (${rem})`, "warn");
-        }
-        draftStatus.textContent = rem === 0 ? "Сохранено · исправлено" : `Сохранено · осталось: ${rem}`;
+        draftStore.delete(issue.record_id);
+        saveBtn.disabled = true;
+      }
+      refreshDiff();
+      lastOpId = res.op_id || "";
+      undoBtn.hidden = !lastOpId;
+
+      const status = res.recheck_status || "";
+      if (status === "failed" || status === "incomplete") {
+        setState("Сохранено, проверка неполная", "warn");
+        draftStatus.textContent = `Сохранено, проверить не удалось: ${res.recheck_error || status}`;
+      } else if (status === "skipped") {
+        setState("Сохранено (без проверки)", "info");
+        draftStatus.textContent = "Сохранено без повторной проверки";
+      } else if (res.verification_complete && (res.remaining_issues || []).length === 0) {
+        resolvedIds.add(issue.record_id);
+        setState("Исправлено", "ok");
+        updateReviewProgress();
+        draftStatus.textContent = "Сохранено · исправлено";
       } else {
-        draftStatus.textContent = r?.error?.message || "Ошибка сохранения";
+        const rem = (res.remaining_issues || []).length;
+        setState(`Остались замечания (${rem})`, "warn");
+        draftStatus.textContent = `Сохранено · осталось: ${rem}`;
       }
     });
 
@@ -904,6 +919,7 @@
       severity: activeSev,
       q,
       group_by_record: group,
+      only_record_ids: showOnlyDeferred ? [...deferredIds] : null,
     });
     if (!listRes?.ok) return;
     const res = listRes.result;
@@ -935,9 +951,7 @@
     if (pageInfo) pageInfo.textContent = reviewMode ? `Карточка ${start} из ${res.total}` : `Показано ${start}–${end} из ${res.total}`;
 
     issuesEl.innerHTML = "";
-    const visible = showOnlyDeferred
-      ? (res.issues || []).filter((i) => deferredIds.has(i.record_id))
-      : (res.issues || []);
+    const visible = res.issues || [];
     for (const issue of visible) {
       const card = renderIssueCard(issue);
       if (resolvedIds.has(issue.record_id)) card.style.opacity = "0.45";
@@ -1034,12 +1048,14 @@
     statusEl.textContent = r?.ok ? `CSV экспортирован: ${r.result.output_path}` : (r?.error?.message || "Ошибка экспорта");
   });
   let bulkPreviewSha = "";
+  let bulkPreviewId = "";
   let bulkLastOpId = "";
   let bulkMatchedTotal = 0;
   let bulkExcludedIds = new Set();
 
   function invalidateBulkPreview() {
     bulkPreviewSha = "";
+    bulkPreviewId = "";
     bulkExcludedIds.clear();
     if (bulkApplyBtn) bulkApplyBtn.disabled = true;
   }
@@ -1185,6 +1201,7 @@
     }
     const d = r.result;
     bulkPreviewSha = d.preview_sha256 || "";
+    bulkPreviewId = d.preview_id || "";
     bulkMatchedTotal = d.matched_records || 0;
     bulkExcludedIds.clear();
     if (bulkApplyBtn) bulkApplyBtn.disabled = bulkMatchedTotal === 0;
@@ -1215,7 +1232,7 @@
   });
 
   bulkApplyBtn?.addEventListener("click", async () => {
-    if (!bulkPreviewSha) return;
+    if (!bulkPreviewSha || !bulkPreviewId) return;
     const scope = bulkScopeSel ? bulkScopeSel.value : "all";
     const r = await workerCall("patch.bulk_replace", {
       find: bulkFind?.value || "",
@@ -1226,6 +1243,7 @@
       record_ids: scope === "filtered" ? [...selectedIds] : null,
       exclude_record_ids: [...bulkExcludedIds],
       preview_sha256: bulkPreviewSha,
+      preview_id: bulkPreviewId,
     });
     if (!r?.ok) {
       if (bulkInfo) bulkInfo.textContent = r?.error?.message || "Ошибка применения пакета";
@@ -1259,19 +1277,7 @@
     if (helpPanel) helpPanel.hidden = !helpPanel.hidden;
   });
 
-  function applyDisplayPrefs() {
-    const fs = localStorage.getItem("modqa_ed_font") || "13px";
-    const wrap = localStorage.getItem("modqa_ed_wrap") !== "0";
-    const density = localStorage.getItem("modqa_density") || "comfortable";
-    document.documentElement.style.setProperty("--ed-font-size", fs);
-    document.documentElement.setAttribute("data-density", density);
-    if (edFontSel) edFontSel.value = fs;
-    if (edWrapCb) edWrapCb.checked = wrap;
-    if (densitySel) densitySel.value = density;
-    for (const ta of document.querySelectorAll(".ed-ta")) {
-      ta.classList.toggle("nowrap", !wrap);
-    }
-  }
+  const applyDisplayPrefs = () => window.ModQAPrefs.apply(edFontSel, edWrapCb, densitySel);
   edFontSel?.addEventListener("change", () => {
     localStorage.setItem("modqa_ed_font", edFontSel.value);
     applyDisplayPrefs();
@@ -1400,8 +1406,23 @@
         liveBarText.textContent = "Чтение XML…";
       }
       const chosen = selectedAnalyzers();
+      if (chosen.length === 0) {
+        statusEl.textContent = "Не выбран ни один модуль проверки. Отметьте хотя бы один анализатор.";
+        if (liveBar) liveBar.hidden = true;
+        return;
+      }
+      // Restore saved drafts from SQLite for this project (AUD-05)
+      draftStore.clear();
+      try {
+        const dr = await workerCall("draft.list", {});
+        if (dr?.ok) {
+          for (const d of dr.result?.drafts || []) {
+            draftStore.set(d.record_id, d);
+          }
+        }
+      } catch {}
       const checkRes = await workerCall("check.start", {
-        analyzers: chosen.length ? chosen : null,
+        analyzers: chosen,
         language_tool: chosen.includes("grammar"),
         bdd_path: bddInput.value.trim() || null,
         force: doForce,
@@ -1423,6 +1444,9 @@
           xmlPath: targetXml,
           profileId: profileSel.value,
           issuesLeft: total,
+          recordCount: Number(sum.records_checked || 0) || null,
+          coveragePct: sum.records_checked ? 100 : null,
+          lastStatus: ((sum.by_severity || {}).error || 0) > 0 ? "blocked" : "ready",
         });
         if (updated?.recent_projects) renderRecent(updated.recent_projects);
       } catch {}

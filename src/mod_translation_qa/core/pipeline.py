@@ -67,6 +67,9 @@ class Pipeline:
         record_filter: RecordFilter | None = None,
         progress: bool = True,
         progress_callback: Callable[[int, int, int, str], None] | None = None,
+        issue_callback: Callable[[Issue], None] | None = None,
+        cancel_event: Any = None,
+        pause_event: Any = None,
         project_context: ProjectContext | None = None,
         context_resolver: Callable[[Path], ProjectContext | None] | None = None,
     ) -> None:
@@ -76,7 +79,11 @@ class Pipeline:
         self.record_filter = record_filter or RecordFilter()
         self.progress = progress
         self.progress_callback = progress_callback
+        self.issue_callback = issue_callback
+        self.cancel_event = cancel_event
+        self.pause_event = pause_event
         self._last_progress_emit = 0.0
+        self.cancelled = False
         self.project_context = project_context
         self.context_resolver = context_resolver
 
@@ -365,6 +372,11 @@ class Pipeline:
                                     cached_analyzer_issues.append(issue.model_copy(deep=True))
                                 issue.context = neighbors.enrich_issue_context(record, issue.context)
                                 issues.append(issue)
+                                if self.issue_callback is not None:
+                                    try:
+                                        self.issue_callback(issue)
+                                    except Exception:
+                                        pass
                         except Exception as exc:  # noqa: BLE001 - one analyzer must not stop the run
                             stats.analyzer_status[name] = "error"
                             analyzer_err_counts[name] += 1
@@ -381,6 +393,16 @@ class Pipeline:
                         and not cacheable_error
                     ):
                         cache_repository.save_issues(**cache_key, issues=cached_analyzer_issues)
+                    if self.cancel_event is not None and self.cancel_event.is_set():
+                        self.cancelled = True
+                        break
+                    while self.pause_event is not None and self.pause_event.is_set():
+                        if self.cancel_event is not None and self.cancel_event.is_set():
+                            self.cancelled = True
+                            break
+                        time.sleep(0.05)
+                    if self.cancelled:
+                        break
                     if self.progress_callback is not None:
                         import time as _time
                         now = _time.monotonic()

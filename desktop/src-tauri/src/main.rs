@@ -142,7 +142,14 @@ fn create_working_copy(src_xml: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn add_recent_project(xml_path: String, profile_id: String, issues_left: u32) -> Result<DesktopSettings, String> {
+fn add_recent_project(
+    xml_path: String,
+    profile_id: String,
+    issues_left: u32,
+    record_count: Option<u32>,
+    coverage_pct: Option<u8>,
+    last_status: Option<String>,
+) -> Result<DesktopSettings, String> {
     let mut s = settings::load();
     s.recent_projects.retain(|r| r.xml_path.to_lowercase() != xml_path.to_lowercase());
     s.recent_projects.insert(
@@ -153,6 +160,9 @@ fn add_recent_project(xml_path: String, profile_id: String, issues_left: u32) ->
             issues_left,
             last_opened: "сегодня".to_string(),
             exists: true,
+            record_count: record_count.unwrap_or(0),
+            coverage_pct: coverage_pct.unwrap_or(0),
+            last_status: last_status.unwrap_or_default(),
         },
     );
     s.recent_projects.truncate(12);

@@ -2,6 +2,8 @@
 param(
     [ValidateSet("light", "offline")]
     [string]$Mode = "light",
+    [ValidateSet("dev", "portable", "release")]
+    [string]$BuildProfile = "portable",
     [string]$FixedRuntimePath = "",
     [string]$EngineDir = "",
     [switch]$SkipCargoBuild
@@ -69,8 +71,18 @@ $engineExe = Join-Path $EngineDir "modqa.exe"
 if (Test-Path -LiteralPath $engineExe -PathType Leaf) {
     $engineDst = Join-Path $stageDir "engine"
     Copy-Item -LiteralPath $EngineDir -Destination $engineDst -Recurse
+} elseif ($BuildProfile -in @("portable", "release")) {
+    throw "[$BuildProfile] Engine bundle not found at $engineExe. Run packaging/build_windows.ps1 first (or pass -BuildProfile dev)."
 } else {
-    Write-Warning "Engine bundle not found at $engineExe. Run packaging/build_windows.ps1 first for a fully standalone archive."
+    Write-Warning "[dev] Engine bundle not found at $engineExe. Continuing without embedded engine."
+}
+
+if ($BuildProfile -eq "release") {
+    $stagedEngine = Join-Path $stageDir "engine\modqa.exe"
+    $probe = '{"request_id":"rel1","method":"engine.info","params":{"protocol_version":"1.0"}}' | & $stagedEngine worker --stdio
+    if ($LASTEXITCODE -ne 0 -or -not ($probe -match '"ok"\s*:\s*true')) {
+        throw "[release] Staged engine failed worker handshake probe: $probe"
+    }
 }
 
 # Bundle WebView2 Fixed Runtime for 100% offline/LTSC mode

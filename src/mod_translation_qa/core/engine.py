@@ -175,6 +175,9 @@ class QAEngine:
         limit: int | None = None,
         progress: bool = True,
         progress_callback=None,
+        issue_callback=None,
+        cancel_event=None,
+        pause_event=None,
         context: str | Path | ProjectContext | None = None,
     ) -> QaRunResult:
         if isinstance(context, ProjectContext):
@@ -196,6 +199,9 @@ class QAEngine:
             record_filter=record_filter,
             progress=progress,
             progress_callback=progress_callback,
+            issue_callback=issue_callback,
+            cancel_event=cancel_event,
+            pause_event=pause_event,
             project_context=project_context,
         )
         return pipeline.run(path)
