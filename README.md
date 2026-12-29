@@ -385,6 +385,7 @@ uv run --locked modqa ai review "D:\Mods\MyMod_ru.xml" --record-id "INFO:0001:di
 - **Диагностика окружения:** `modqa doctor [--profile <game>]` проверяет профили, анализаторы, словари, Java/LanguageTool, SQLite, свободное место и офлайн-готовность.
 - **Уместность речи и анахронизмы (`QA-E`):** каталог `src/mod_translation_qa/resources/style_catalog.yaml` (31 запись: анахронизмы фэнтези, сетевой сленг XXI века, кальки, канцеляризмы в диалогах) проверяется через `modqa dictionary validate --profile <game>` и работает строго неблокирующе (`INFO`, без AutoFix).
 - **Автономный HTML-отчёт (`HTML-09`–`HTML-20`):** скрытие пустых секций, блок «Охват проверки и итоги», единый подсчёт `blocking`, кнопка «Следующее непроверенное», экспорт/импорт решений JSON (`schema_version`, `run_id`, `file_sha256`, счётчик `принято/конфликтов/неизвестных`) и опциональное сравнение двух прогонов.
+- **Desktop-приложение (`Rust + Tauri 2`):** нативная Windows-оболочка (`ModQA.exe`) поверх `modqa worker --stdio` без браузера и локального HTTP-сервера — [быстрый старт и сборка](desktop/README.md), [протокол](contracts/worker/protocol.md), [архитектура и паритет](docs/DESK_01_ARCHITECTURE.md), [замеры 1k/10k/50k](docs/DESK_19_BENCHMARKS.md). Автономный HTML-отчёт (`--report html`) сохранён.
 - **Документация и замеры:** [Замеры на 6 играх](docs/EVALUATION.md) · [Дорожная карта](ROADMAP.md) · [История изменений](CHANGELOG.md)
 
 [Разработка и тесты](docs/DEVELOPMENT.md) · [Оценка точности](docs/EVALUATION_PROTOCOL.md) · [GPL-3.0](LICENSE)

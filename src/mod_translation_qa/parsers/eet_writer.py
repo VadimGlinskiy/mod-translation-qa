@@ -159,7 +159,17 @@ class EetWriter:
         new_text = "".join(parts)
         if new_text == doc.text:
             return WriteResult(0, None, None, doc.raw_sha256)
-        new_bytes = (b"\xef\xbb\xbf" if doc.bom else b"") + new_text.encode(doc.encoding)
+        try:
+            encoded_body = new_text.encode(doc.encoding)
+        except UnicodeEncodeError as exc:
+            bad_char = new_text[exc.start : exc.end]
+            line = new_text.count("\n", 0, exc.start) + 1
+            col = exc.start - new_text.rfind("\n", 0, exc.start)
+            raise EetWriteError(
+                f"Cannot encode character {bad_char!r} (U+{ord(bad_char[0]):04X}) in {doc.encoding} "
+                f"at line {line}, column {col}; refusing to write."
+            ) from exc
+        new_bytes = (b"\xef\xbb\xbf" if doc.bom else b"") + encoded_body
 
         backup_path = None
         if backup_dir is not None:

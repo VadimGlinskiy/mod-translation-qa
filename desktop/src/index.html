@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ModQA — Проверка переводов</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121c1e; --panel: #192629; --panel-alt: #1f2f32;
+      --paper: #162225; --line: #2d4043; --ink: #e2ecea; --muted: #9ab0ae;
+      --teal: #58c0bc; --red: #ff8b8e; --amber: #f0be67; --blue: #89bde8;
+      --green: #4ade80;
+      --hl-ins-bg: rgba(74, 222, 128, 0.22); --hl-ins-ink: #86efac;
+      --hl-del-bg: rgba(255, 139, 142, 0.22); --hl-del-ink: #fca5a5;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f6f7f9; --panel: #ffffff; --panel-alt: #eef2f4;
+      --paper: #fafbfc; --line: #d4dce0; --ink: #202124; --muted: #5a686e;
+      --teal: #0f766e; --red: #b91c1c; --amber: #b45309; --blue: #1d4ed8;
+      --green: #15803d;
+      --hl-ins-bg: rgba(21, 128, 61, 0.14); --hl-ins-ink: #166534;
+      --hl-del-bg: rgba(185, 28, 28, 0.14); --hl-del-ink: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      font-size: 14px; background: var(--bg); color: var(--ink);
+    }
+    header {
+      display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+      background: var(--panel); border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    header .brand { font-weight: 700; color: var(--teal); letter-spacing: .04em; }
+    .tabs { display: flex; gap: 4px; margin-left: 12px; }
+    .tab-btn {
+      padding: 5px 12px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font: inherit; font-size: 13px;
+      font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--panel-alt); border-color: var(--line); color: var(--ink);
+    }
+    .spacer { flex: 1; }
+    .dpi-badge {
+      font-size: 12px; color: var(--muted); padding: 3px 8px;
+      border-radius: 999px; border: 1px solid var(--line); background: var(--panel-alt);
+    }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px;
+      background: var(--panel-alt); border-bottom: 1px solid var(--line); align-items: center;
+    }
+    input, select, button, textarea {
+      padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--ink); font: inherit; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover:not(:disabled) { border-color: var(--teal); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--teal); outline-offset: 2px;
+    }
+    button.primary { background: #15803d; border-color: #15803d; color: #fff; }
+    button.primary:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: default; }
+    #xmlPath, #bddPath { min-width: 240px; flex: 1; }
+    main { max-width: 1320px; margin: 0 auto; padding: 14px 16px; }
+    [hidden] { display: none !important; }
+    .dropzone {
+      border: 2px dashed var(--line); border-radius: 10px; padding: 24px;
+      text-align: center; color: var(--muted); background: var(--panel);
+    }
+    .live-bar-wrap {
+      position: relative; height: 28px; margin-top: 8px;
+      border-radius: 999px; overflow: hidden;
+      background: var(--panel-alt); border: 1px solid var(--line);
+    }
+    .live-bar-fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+      background: linear-gradient(90deg, rgba(88, 192, 188, 0.35), rgba(88, 192, 188, 0.65));
+      transition: width 0.12s linear;
+    }
+    .live-bar-fill.indeterminate {
+      width: 35%;
+      animation: modqa-shimmer 1.2s ease-in-out infinite;
+    }
+    @keyframes modqa-shimmer {
+      0% { left: -35%; }
+      100% { left: 100%; }
+    }
+    .live-bar-text {
+      position: relative; z-index: 1; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0 12px; font-size: 12px; font-weight: 600;
+      color: var(--ink); font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stats { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .chip {
+      padding: 4px 10px; border-radius: 999px; background: var(--panel);
+      border: 1px solid var(--line); font-size: 12px;
+    }
+    .chip.err { color: var(--red); border-color: var(--red); }
+    .chip.warn { color: var(--amber); border-color: var(--amber); }
+    .chip.info { color: var(--blue); border-color: var(--blue); }
+    .chip.ok { color: var(--green); border-color: var(--green); }
+    .issue {
+      padding: 10px 12px; margin-bottom: 8px; border-radius: 8px;
+      background: var(--panel); border: 1px solid var(--line);
+    }
+    html[data-density="compact"] .issue {
+      padding: 6px 9px; margin-bottom: 5px; font-size: 13px;
+    }
+    .issue .meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .issue code { color: var(--teal); }
+    .ed-orig {
+      padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--paper); white-space: pre-wrap; word-break: break-word;
+      font-family: "Consolas", "Segoe UI", monospace; font-size: 12px; line-height: 1.45;
+      max-height: 180px; overflow-y: auto;
+    }
+    .ed-ta {
+      width: 100%; min-height: 82px; resize: vertical;
+      font-family: "Consolas", "Segoe UI", monospace; font-size: var(--ed-font-size, 13px); line-height: 1.45;
+      background: var(--paper); color: var(--ink);
+    }
+    .ed-ta.nowrap { white-space: pre; overflow-x: auto; }
+    .ed-ta.dirty { border-color: var(--blue); }
+    .ed-ta.expanded { min-height: 300px; }
+    .ed-markers { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0; }
+    .ed-diff {
+      margin: 6px 0; padding: 6px 8px; border-radius: 6px;
+      border: 1px solid var(--line); background: var(--paper);
+      font-family: "Consolas", "Segoe UI", monospace; font-size: 12px;
+      line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    }
+    .ed-diff-lbl { font-size: 11px; color: var(--muted); font-family: "Segoe UI", system-ui, sans-serif; margin-bottom: 2px; font-weight: 600; }
+
+    /* DESK-00 bench */
+    .bench-card {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;
+    }
+    .bench-card h2 { margin: 0 0 6px; font-size: 15px; }
+    .bench-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+    .bench-note { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+    .vtable-wrap {
+      position: relative; height: 320px; overflow-y: auto;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--paper);
+      font-size: 13px;
+    }
+    .vtable-spacer { position: relative; width: 100%; }
+    .vtable-row {
+      position: absolute; left: 0; right: 0; height: 32px;
+      display: grid; grid-template-columns: 82px 92px 210px 1fr 110px;
+      gap: 8px; align-items: center; padding: 0 10px;
+      border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden;
+    }
+    .vtable-row .cell { overflow: hidden; text-overflow: ellipsis; }
+    .vtable-row .sev-err { color: var(--red); font-weight: 600; }
+    .vtable-row .sev-warn { color: var(--amber); font-weight: 600; }
+    .vtable-row .sev-info { color: var(--blue); }
+    .vtable-row code { color: var(--teal); font-size: 12px; }
+    .editor-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .editor-grid { grid-template-columns: 1fr; }
+    }
+    .editor-box label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    #bookEditor {
+      width: 100%; height: 240px; resize: vertical;
+      font-family: "Consolas", "Segoe UI", monospace; line-height: 1.45;
+      background: var(--paper); color: var(--ink);
+    }
+    #bookPreview {
+      height: 240px; overflow-y: auto; padding: 8px 10px;
+      border: 1px solid var(--line); border-radius: 6px;
+      background: var(--paper); white-space: pre-wrap; word-break: break-word;
+      font-family: "Consolas", "Segoe UI", monospace; font-size: 13px; line-height: 1.45;
+    }
+    .hl-ins { background: var(--hl-ins-bg); color: var(--hl-ins-ink); border-radius: 3px; padding: 0 2px; }
+    .hl-del { background: var(--hl-del-bg); color: var(--hl-del-ink); border-radius: 3px; padding: 0 2px; text-decoration: line-through; }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px; margin-top: 8px;
+    }
+    .metric {
+      padding: 8px 10px; border-radius: 6px; background: var(--panel-alt);
+      border: 1px solid var(--line);
+    }
+    .metric .label { font-size: 11px; color: var(--muted); }
+    .metric .val { font-size: 16px; font-weight: 700; color: var(--teal); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">MODQA</span>
+    <span class="spacer"></span>
+    <span id="engineBadge" class="dpi-badge" title="Состояние Python worker">● Движок…</span>
+    <button id="restartEngineBtn" type="button" title="Перезапустить движок" style="padding:4px 8px;font-size:12px">↻</button>
+    <span id="dpiBadge" class="dpi-badge">DPI —</span>
+    <button id="helpBtn" type="button" title="Горячие клавиши (?)" style="padding:4px 8px;font-size:12px">?</button>
+    <button id="themeToggleBtn" type="button" title="Переключить тему">Светлая тема</button>
+  </header>
+  <div id="helpPanel" class="bench-card" hidden style="max-width:1320px;margin:8px auto 0;padding:10px 14px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
+      <strong>Горячие клавиши:</strong>
+      <span class="chip">Ctrl+O — открыть XML</span>
+      <span class="chip">Ctrl+H — замена</span>
+      <span class="chip">/ — поиск</span>
+      <span class="chip">J / K — след./пред. карточка</span>
+      <span class="chip">E — редактировать</span>
+      <span class="chip">Esc — закрыть / сброс поиска</span>
+      <span class="chip">? — справка</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+      <strong>Вид:</strong>
+      <label style="display:flex;align-items:center;gap:5px">Шрифт редактора:
+        <select id="edFontSel" style="font-size:12px;padding:3px 6px">
+          <option value="12px">12 px</option>
+          <option value="13px" selected>13 px</option>
+          <option value="15px">15 px</option>
+          <option value="17px">17 px</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
+        <input id="edWrapCb" type="checkbox" checked> Перенос строк
+      </label>
+      <label style="display:flex;align-items:center;gap:5px">Плотность карточек:
+        <select id="densitySel" style="font-size:12px;padding:3px 6px">
+          <option value="comfortable" selected>Комфортная</option>
+          <option value="compact">Компактная</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <section id="checkPane">
+    <div class="controls">
+      <input id="xmlPath" placeholder="Путь к .xml (или перетащите файл в окно)">
+      <button id="pickXmlBtn" type="button">Открыть XML</button>
+      <select id="profileSel">
+        <option value="skyrim">Skyrim</option>
+        <option value="oblivion">Oblivion</option>
+        <option value="morrowind">Morrowind</option>
+        <option value="fallout4">Fallout 4</option>
+        <option value="fallout3">Fallout 3</option>
+        <option value="vegas">Fallout: New Vegas</option>
+      </select>
+      <select id="modeSel" title="Режим работы с XML">
+        <option value="copy">Работа с копией (безопасно)</option>
+        <option value="readonly">Только просмотр</option>
+        <option value="original">Редактирование оригинала</option>
+      </select>
+      <input id="bddPath" placeholder="bdd.sqlite (необязательно)">
+      <button id="pickBddBtn" type="button">BDD</button>
+      <button id="runBtn" class="primary" type="button">Проверить</button>
+      <button id="stopCheckBtn" type="button" hidden style="border-color:var(--red);color:var(--red)">Стоп</button>
+    </div>
+    <main>
+      <div id="status" class="dropzone">Перетащите EET/XML файл сюда или нажмите «Открыть XML» (Ctrl+O).</div>
+      <div id="liveBar" class="live-bar-wrap" hidden>
+        <div id="liveBarFill" class="live-bar-fill indeterminate"></div>
+        <div id="liveBarText" class="live-bar-text">Загрузка…</div>
+      </div>
+      <div id="staleBanner" class="bench-card" hidden style="margin-top:8px;border-color:var(--amber);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="color:var(--amber);font-weight:600">⚠ Файл XML изменился вне приложения. Черновики сохранены.</span>
+        <span class="spacer"></span>
+        <button id="recheckStaleBtn" type="button" class="primary">Перепроверить</button>
+        <button id="dismissStaleBtn" type="button">Позже</button>
+      </div>
+      <div id="resumePrompt" class="bench-card" hidden style="margin-top:8px;border-color:var(--teal);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="color:var(--teal);font-weight:600">Этот файл уже проверен (SHA-256 совпадает). Продолжить вычитку или перепроверить?</span>
+        <span class="spacer"></span>
+        <button id="resumeContinueBtn" type="button" class="primary">Продолжить вычитку</button>
+        <button id="resumeRerunBtn" type="button">Перепроверить</button>
+      </div>
+      <div id="preflightBox" class="bench-card" hidden style="margin-top:10px"></div>
+      <details id="modulesPanel" class="bench-card" style="margin-top:10px">
+        <summary style="cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px">
+          <span>Модули и пресеты проверки</span>
+          <span id="presetBadge" class="chip">Рекомендуемая</span>
+        </summary>
+        <div class="bench-row" style="margin-top:10px">
+          <label for="presetSel" style="font-size:12px;color:var(--muted)">Пресет:</label>
+          <select id="presetSel"></select>
+          <span id="modulesWarn" class="chip warn" hidden>Не выбран ни один модуль</span>
+        </div>
+        <div id="modulesList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px"></div>
+      </details>
+      <div id="recentBox" class="bench-card" hidden style="margin-top:10px">
+        <h2 style="margin-bottom:8px">Недавние проекты</h2>
+        <div id="recentList" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+      <div id="stats" class="stats"></div>
+      <div id="resultsToolbar" class="bench-row" hidden style="margin:8px 0">
+        <input id="issueSearch" placeholder="Поиск по ID, правилу, тексту… (/)" style="min-width:240px;flex:1">
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer">
+          <input id="groupByRecCb" type="checkbox" checked> По записи
+        </label>
+        <button id="reviewModeBtn" type="button" title="Показывать по одной карточке">Вычитка</button>
+        <button id="deferredFilterBtn" type="button" title="Показать только отложенные">Отложенные (0)</button>
+        <button id="bulkToggleBtn" type="button" title="Массовая замена (Ctrl+H)">Замена</button>
+        <button id="termsToggleBtn" type="button" title="Поиск употреблений термина по всему XML">Термины</button>
+        <button id="navBackBtn" type="button" hidden title="Вернуться к предыдущей записи">← Назад к записи</button>
+        <button id="resetFiltersBtn" type="button">Сброс</button>
+        <button id="exportHtmlBtn" type="button">Экспорт HTML</button>
+        <button id="exportJsonBtn" type="button">Экспорт JSON</button>
+        <button id="exportCsvBtn" type="button">Экспорт CSV</button>
+        <button id="compareToggleBtn" type="button" title="Сравнить два прогона">Сравнить</button>
+        <span id="selectedBadge" class="chip" hidden>Выбрано: 0</span>
+        <button id="selectPageBtn" type="button" title="Выбрать все записи на текущей странице">Выбрать стр.</button>
+        <button id="clearSelBtn" type="button" hidden title="Снять выделение">Снять</button>
+        <span id="reviewProgress" class="chip">Разобрано 0</span>
+      </div>
+      <div id="termsPanel" class="bench-card" hidden style="margin:6px 0">
+        <div class="bench-row">
+          <input id="termsQuery" placeholder="Найти термин в оригинале или переводе…" style="min-width:240px;flex:1">
+          <button id="termsSearchBtn" type="button" class="primary">Искать</button>
+          <button id="termsVariantsBtn" type="button" title="Сравнить варианты с источником и статусом">Варианты</button>
+          <button id="termsUnifyBtn" type="button" title="Открыть мастер безопасной унификации (с предпросмотром)">Унифицировать…</button>
+          <button id="decisionsExportBtn" type="button" title="Экспортировать решения для переводчика (JSON v1.0)">Экспорт решений</button>
+          <span id="termsInfo" class="chip">0 совп.</span>
+        </div>
+        <div id="termsList" style="font-size:12px;margin-top:6px;max-height:220px;overflow-y:auto"></div>
+      </div>
+      <div id="comparePanel" class="bench-card" hidden style="margin:6px 0">
+        <div class="bench-row">
+          <select id="cmpOldSel" title="Старый прогон"></select>
+          <span style="color:var(--muted)">→</span>
+          <select id="cmpNewSel" title="Новый прогон"></select>
+          <button id="cmpRunBtn" type="button" class="primary">Сравнить прогоны</button>
+          <span id="cmpInfo" class="chip">Нужно ≥ 2 прогонов</span>
+        </div>
+      </div>
+      <div id="bulkPanel" class="bench-card" hidden style="margin:6px 0">
+        <div class="bench-row">
+          <input id="bulkFind" placeholder="Найти…" style="min-width:180px;flex:1">
+          <input id="bulkReplace" placeholder="Заменить на…" style="min-width:180px;flex:1">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer">
+            <input id="bulkCaseCb" type="checkbox" checked> Регистр
+          </label>
+          <select id="bulkScopeSel" title="Область массовой замены" style="font-size:12px;padding:4px 6px">
+            <option value="all">Весь XML</option>
+            <option value="filtered">Только выбранные</option>
+          </select>
+          <button id="bulkPreviewBtn" type="button">Предпросмотр</button>
+          <button id="bulkApplyBtn" type="button" class="primary" disabled>Применить пакет</button>
+          <button id="bulkUndoBtn" type="button" hidden>Отменить пакет</button>
+        </div>
+        <div id="bulkInfo" class="bench-note">Скрипты (SCPT/SCTX/SCDA) автоматически пропускаются. Применение привязано к SHA-256 предпросмотра.</div>
+        <div id="bulkSamples" style="font-size:12px;margin-top:4px"></div>
+      </div>
+      <div id="pagerBar" class="bench-row" hidden style="margin:6px 0">
+        <button id="prevPageBtn" type="button">← Назад</button>
+        <span id="pageInfo" class="chip">—</span>
+        <button id="nextPageBtn" type="button">Далее →</button>
+      </div>
+      <div id="issues"></div>
+    </main>
+  </section>
+
+  <script src="app.js"></script>
+  <script>
+    (() => {
+      const themeBtn = document.getElementById("themeToggleBtn");
+      const dpiBadge = document.getElementById("dpiBadge");
+      const syncTheme = () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "dark";
+        if (themeBtn) themeBtn.textContent = cur === "dark" ? "Светлая тема" : "Тёмная тема";
+      };
+      themeBtn?.addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "dark";
+        document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+        syncTheme();
+      });
+      const syncDpi = () => {
+        if (!dpiBadge) return;
+        const pct = Math.round((window.devicePixelRatio || 1) * 100);
+        dpiBadge.textContent = `DPI ${pct}% · ${window.innerWidth}×${window.innerHeight}`;
+      };
+      window.addEventListener("resize", syncDpi);
+      syncTheme();
+      syncDpi();
+    })();
+  </script>
+</body>
+</html>

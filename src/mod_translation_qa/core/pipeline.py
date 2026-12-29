@@ -66,6 +66,7 @@ class Pipeline:
         analyzers: set[str] | None = None,
         record_filter: RecordFilter | None = None,
         progress: bool = True,
+        progress_callback: Callable[[int, int, int, str], None] | None = None,
         project_context: ProjectContext | None = None,
         context_resolver: Callable[[Path], ProjectContext | None] | None = None,
     ) -> None:
@@ -74,6 +75,8 @@ class Pipeline:
         self.analyzers = build_analyzers(profile, analyzers)
         self.record_filter = record_filter or RecordFilter()
         self.progress = progress
+        self.progress_callback = progress_callback
+        self._last_progress_emit = 0.0
         self.project_context = project_context
         self.context_resolver = context_resolver
 
@@ -378,6 +381,22 @@ class Pipeline:
                         and not cacheable_error
                     ):
                         cache_repository.save_issues(**cache_key, issues=cached_analyzer_issues)
+                    if self.progress_callback is not None:
+                        import time as _time
+                        now = _time.monotonic()
+                        if stats.records_checked == 1 or (now - self._last_progress_emit) >= 0.25:
+                            self._last_progress_emit = now
+                            try:
+                                grup = str(getattr(record.identity, "grup", "") or "")
+                                edid = str(getattr(record.identity, "edid", "") or getattr(record.identity, "form_id", "") or "")
+                                self.progress_callback(
+                                    stats.records_checked,
+                                    int(getattr(document, "expected_blocks", 0) or 0),
+                                    len(issues),
+                                    f"{grup} · {edid}" if edid else grup,
+                                )
+                            except Exception:
+                                pass
                     if self.progress and self.config.progress_every and stats.records_checked % self.config.progress_every == 0:
                         print(
                             f"checked {stats.records_checked:,} records, {len(issues):,} issues",

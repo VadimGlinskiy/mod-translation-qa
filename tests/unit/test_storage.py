@@ -35,7 +35,7 @@ def test_database_migrations_create_history_report_and_cache_schema(tmp_path) ->
         issue_columns = {row[1] for row in connection.execute("PRAGMA table_info(qa_issues)")}
         cache_columns = {row[1] for row in connection.execute("PRAGMA table_info(record_cache)")}
 
-    assert versions == [1, 2, 3]
+    assert versions == [1, 2, 3, 4]
     assert {"qa_runs", "qa_issues", "fix_suggestions", "fix_history", "user_decisions", "record_cache"} <= tables
     assert {"profile_version", "duration_seconds", "analyzer_status_json", "skipped_analyzers_json"} <= run_columns
     assert {"record_uid", "original_text", "translated_text", "chunk", "evidence_json"} <= issue_columns
@@ -135,7 +135,7 @@ def test_failed_migration_rolls_back_schema_and_version(tmp_path, monkeypatch) -
     init_db(path)
     migrations = tmp_path / "migrations"
     migrations.mkdir()
-    (migrations / "004_broken.sql").write_text(
+    (migrations / "005_broken.sql").write_text(
         "CREATE TABLE partial_table(id INTEGER);\nINVALID SQL;\n",
         encoding="utf-8",
     )
@@ -150,7 +150,7 @@ def test_failed_migration_rolls_back_schema_and_version(tmp_path, monkeypatch) -
             "SELECT name FROM sqlite_master WHERE name = 'partial_table'"
         ).fetchone()
 
-    assert versions == [1, 2, 3]
+    assert versions == [1, 2, 3, 4]
     assert partial_table is None
 
 
@@ -164,4 +164,4 @@ def test_database_backup_is_portable_and_passes_integrity_checks(tmp_path) -> No
     assert integrity_check(portable) == "ok"
     assert foreign_key_check(portable) == []
     with sqlite3.connect(portable) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 3
+        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 4

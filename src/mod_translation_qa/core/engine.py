@@ -68,6 +68,7 @@ class QAEngine:
         statuses: set[str] | None = None,
         limit: int | None = None,
         progress: bool = True,
+        progress_callback=None,
     ) -> QaRunResult:
         """Post-translation QA with automatic context discovery across all mod XML files."""
         if isinstance(translation, (str, Path)):
@@ -105,6 +106,7 @@ class QAEngine:
                 limit=limit,
             ),
             progress=progress,
+            progress_callback=progress_callback,
             project_context=project_context,
             context_resolver=resolver,
         ).run_many(files)
@@ -172,6 +174,7 @@ class QAEngine:
         record_ids: set[str] | None = None,
         limit: int | None = None,
         progress: bool = True,
+        progress_callback=None,
         context: str | Path | ProjectContext | None = None,
     ) -> QaRunResult:
         if isinstance(context, ProjectContext):
@@ -192,6 +195,7 @@ class QAEngine:
             analyzers=analyzers,
             record_filter=record_filter,
             progress=progress,
+            progress_callback=progress_callback,
             project_context=project_context,
         )
         return pipeline.run(path)

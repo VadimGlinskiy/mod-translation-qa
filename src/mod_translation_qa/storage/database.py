@@ -25,13 +25,20 @@ def init_db(path: str | Path) -> Path:
             "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
         )
         applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
+        pending = []
         for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
             try:
                 version = int(migration.stem.split("_", 1)[0])
             except ValueError:
                 continue
-            if version in applied:
-                continue
+            if version not in applied:
+                pending.append((version, migration))
+        if pending and applied and p.is_file():
+            max_applied = max(applied)
+            backup_path = p.with_name(f"{p.name}.pre-v{max_applied}.bak")
+            if not backup_path.exists():
+                backup_db(p, backup_path)
+        for version, migration in pending:
             applied_at = datetime.now(timezone.utc).isoformat().replace("'", "''")
             script = (
                 "BEGIN IMMEDIATE;\n"

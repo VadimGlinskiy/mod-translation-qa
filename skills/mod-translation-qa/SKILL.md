@@ -19,12 +19,12 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
 |---|---|
 | «Проверь перевод» | Запускает `modqa agent summary` / `check` (с `--bdd`, если рядом есть `bdd.sqlite`), разбирает результаты, даёт короткую сводку. |
 | «Сделай HTML-отчёт» | Генерирует автономный `--report html` (один прогон, без повторных запусков). |
-| «Открой перевод для вычитки» | Запускает `modqa serve <mod.xml> --profile <game> --report-json <report.json>` на свободном локальном порту, проверяет готовность и отдаёт ссылку `http://127.0.0.1:<port>/`. |
-| «Проверь и исправь» | Применяет только подтверждённые объективные правки через `agent apply-patch` / `fix --mode safe`, перепроверяет и при наличии спорных мест открывает `modqa serve`. |
+| «Открой перевод для вычитки» | Запускает `ModQA.exe "<mod.xml>"` (или с `--report-json <report.json>` / `--issue-id <id>`) — нативная оболочка Rust + Tauri 2 без браузера и HTTP-сервера. |
+| «Проверь и исправь» | Применяет только подтверждённые объективные правки через `agent apply-patch` / `fix --mode safe`, перепроверяет и при наличии спорных мест открывает `ModQA.exe`. |
 
 - Не указывай неявный `--profile skyrim` для других игр — всегда передавай профиль явно (`oblivion`, `morrowind`, `skyrim`, `fallout3`, `vegas`, `fallout4`).
 - Для одной пары `(XML SHA-256, настройки)` не запускай анализаторы повторно: переиспользуй `--run-id` / `--report-json`.
-- Не пиши в XML одновременно из браузера (`modqa serve`) и отдельного процесса агента.
+- Не пиши в XML одновременно из Desktop (`ModQA.exe`) и отдельного процесса агента. Решения `.qa_decisions.json` общие для CLI и Desktop.
 
 ## Workflow
 
@@ -41,10 +41,10 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
    modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --bdd "D:\Projects\oblivion-mod-translator\data\bdd.sqlite" --report json --output ".\qa_workspace\MyMod.report.json" --quiet
    ```
 
-   To let the user review findings in a browser with live **Применить исправление** / **Откатить** / **Отклонить (ложное)** buttons (saved automatically to `.qa_decisions.json` next to the XML), launch `modqa serve` and share the local URL:
+   To let the user review findings interactively with live **Применить** / **Отменить** / **Допустимо** controls (saved automatically to `.qa_decisions.json` next to the XML), launch `ModQA.exe` with the XML and optional `--report-json`:
 
    ```powershell
-   modqa serve "D:\Mods\MyMod.ru.xml" --report-json ".\qa_workspace\MyMod.report.json"
+   ModQA.exe "D:\Mods\MyMod.ru.xml" --report-json ".\qa_workspace\MyMod.report.json"
    ```
 
    Always inspect `coverage.complete_check`, `coverage.limitations`, and `analyzers.status`. Never claim a clean full pass when `complete_check` is `false`.
