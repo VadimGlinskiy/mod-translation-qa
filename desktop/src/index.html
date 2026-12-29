@@ -200,6 +200,7 @@
     <span id="engineBadge" class="dpi-badge" title="Состояние Python worker">● Движок…</span>
     <button id="restartEngineBtn" type="button" title="Перезапустить движок" style="padding:4px 8px;font-size:12px">↻</button>
     <span id="dpiBadge" class="dpi-badge">DPI —</span>
+    <button id="checkUpdateBtn" type="button" title="Проверить обновления на GitHub" style="padding:4px 8px;font-size:12px">Обновления</button>
     <button id="helpBtn" type="button" title="Горячие клавиши (?)" style="padding:4px 8px;font-size:12px">?</button>
     <button id="themeToggleBtn" type="button" title="Переключить тему">Светлая тема</button>
   </header>
@@ -260,6 +261,12 @@
     </div>
     <main>
       <div id="status" class="dropzone">Перетащите EET/XML файл сюда или нажмите «Открыть XML» (Ctrl+O).</div>
+      <div id="updateBanner" class="bench-card" hidden style="margin-top:8px;border-color:var(--teal);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="updateText" style="font-weight:600"></span>
+        <span class="spacer"></span>
+        <button id="installUpdateBtn" type="button" class="primary" hidden>Скачать и установить</button>
+        <button id="dismissUpdateBtn" type="button">Закрыть</button>
+      </div>
       <div id="liveBar" class="live-bar-wrap" hidden>
         <div id="liveBarFill" class="live-bar-fill indeterminate"></div>
         <div id="liveBarText" class="live-bar-text">Загрузка…</div>

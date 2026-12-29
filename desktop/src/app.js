@@ -11,6 +11,11 @@
   const runBtn = document.getElementById("runBtn");
   const stopCheckBtn = document.getElementById("stopCheckBtn");
   const restartEngineBtn = document.getElementById("restartEngineBtn");
+  const checkUpdateBtn = document.getElementById("checkUpdateBtn");
+  const updateBanner = document.getElementById("updateBanner");
+  const updateText = document.getElementById("updateText");
+  const installUpdateBtn = document.getElementById("installUpdateBtn");
+  const dismissUpdateBtn = document.getElementById("dismissUpdateBtn");
   const helpBtn = document.getElementById("helpBtn");
   const helpPanel = document.getElementById("helpPanel");
   const edFontSel = document.getElementById("edFontSel");
@@ -405,6 +410,56 @@
     setTimeout(persistSettings, 0);
   });
   restartEngineBtn?.addEventListener("click", () => refreshEngineBadge(true));
+
+  let pendingUpdateUrl = "";
+  checkUpdateBtn?.addEventListener("click", async () => {
+    checkUpdateBtn.disabled = true;
+    const prevLabel = checkUpdateBtn.textContent;
+    checkUpdateBtn.textContent = "Проверка…";
+    try {
+      const r = await invoke("check_for_update");
+      if (updateBanner) updateBanner.hidden = false;
+      if (!r?.ok) {
+        if (updateText) updateText.textContent = `Ошибка проверки обновлений: ${r?.error || "нет связи с GitHub"}`;
+        if (installUpdateBtn) installUpdateBtn.hidden = true;
+      } else if (r.update_available && r.latest_version) {
+        pendingUpdateUrl = r.download_url || "";
+        if (updateText) {
+          updateText.textContent = pendingUpdateUrl
+            ? `Доступно обновление ${r.latest_version} (текущая: v${r.current_version}).`
+            : `Доступен релиз ${r.latest_version} (текущая: v${r.current_version}), архив ещё не прикреплён.`;
+        }
+        if (installUpdateBtn) installUpdateBtn.hidden = !pendingUpdateUrl;
+      } else if (!r.latest_version) {
+        if (updateText) updateText.textContent = `На GitHub пока нет опубликованных релизов (текущая: v${r.current_version}).`;
+        if (installUpdateBtn) installUpdateBtn.hidden = true;
+      } else {
+        if (updateText) updateText.textContent = `Установлена актуальная версия (v${r.current_version}).`;
+        if (installUpdateBtn) installUpdateBtn.hidden = true;
+      }
+    } catch (err) {
+      if (updateBanner) updateBanner.hidden = false;
+      if (updateText) updateText.textContent = `Ошибка: ${err}`;
+      if (installUpdateBtn) installUpdateBtn.hidden = true;
+    } finally {
+      checkUpdateBtn.disabled = false;
+      checkUpdateBtn.textContent = prevLabel;
+    }
+  });
+  installUpdateBtn?.addEventListener("click", async () => {
+    if (!pendingUpdateUrl) return;
+    installUpdateBtn.disabled = true;
+    if (updateText) updateText.textContent = "Скачивание и установка обновления… приложение перезапустится.";
+    try {
+      await invoke("install_update", { downloadUrl: pendingUpdateUrl });
+    } catch (err) {
+      if (updateText) updateText.textContent = `Не удалось установить обновление: ${err}`;
+      installUpdateBtn.disabled = false;
+    }
+  });
+  dismissUpdateBtn?.addEventListener("click", () => {
+    if (updateBanner) updateBanner.hidden = true;
+  });
 
   if (listen) {
     listen("worker-event", (ev) => {

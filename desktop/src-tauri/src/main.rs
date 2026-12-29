@@ -2,6 +2,7 @@
 
 mod engine;
 mod settings;
+mod updater;
 
 use engine::protocol::WorkerResponse;
 use engine::EngineClient;
@@ -63,6 +64,18 @@ fn save_settings(new_settings: DesktopSettings) -> Result<(), String> {
 #[tauri::command]
 fn reset_settings() -> Result<DesktopSettings, String> {
     settings::reset()
+}
+
+#[tauri::command]
+async fn check_for_update() -> Result<updater::UpdateCheckResult, String> {
+    Ok(updater::check_github_release())
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle, download_url: String) -> Result<String, String> {
+    let script = updater::download_and_launch_updater(&download_url)?;
+    app.exit(0);
+    Ok(script)
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -163,7 +176,9 @@ fn main() {
             worker_call,
             load_settings,
             save_settings,
-            reset_settings
+            reset_settings,
+            check_for_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running ModQA desktop");
