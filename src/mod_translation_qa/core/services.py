@@ -148,8 +148,9 @@ class LanguageToolService:
         self,
         texts: list[str],
         *,
-        batch_size: int = 50,
+        batch_size: int = 80,
         separator: str = "\n\n\u2063\u2063\u2063\n\n",
+        cancel_event=None,
     ) -> list[list[LtMatch]]:
         """Check many texts in batched HTTP requests to avoid per-record round-trips."""
         if not texts:
@@ -172,6 +173,8 @@ class LanguageToolService:
 
         step = max(1, int(batch_size))
         for start_i in range(0, len(pending), step):
+            if cancel_event is not None and cancel_event.is_set():
+                break
             group = pending[start_i : start_i + step]
             spans: list[tuple[int, int, int, str]] = []
             parts: list[str] = []

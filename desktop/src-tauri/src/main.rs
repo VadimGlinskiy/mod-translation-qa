@@ -131,11 +131,13 @@ fn create_working_copy(src_xml: String) -> Result<String, String> {
     }
     let parent = src.parent().unwrap_or_else(|| std::path::Path::new("."));
     let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("mod");
-    let mut candidate = parent.join(format!("{stem}_qa_copy.xml"));
-    let mut idx = 2u32;
-    while candidate.exists() {
-        candidate = parent.join(format!("{stem}_qa_copy_{idx}.xml"));
-        idx += 1;
+    // Already working on a copy -> reuse it without spawning _qa_copy_2.xml, _3.xml, ...
+    if stem.ends_with("_qa_copy") {
+        return Ok(src.to_string_lossy().into_owned());
+    }
+    let candidate = parent.join(format!("{stem}_qa_copy.xml"));
+    if candidate.is_file() {
+        return Ok(candidate.to_string_lossy().into_owned());
     }
     std::fs::copy(src, &candidate).map_err(|e| format!("Не удалось создать копию: {e}"))?;
     Ok(candidate.to_string_lossy().into_owned())

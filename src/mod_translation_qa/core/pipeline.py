@@ -177,6 +177,39 @@ class Pipeline:
                 neighbors.index(document.iter_records())
                 dictionaries.add_document_proper_names(document.iter_records())
                 context.current_file_path = str(path)
+
+                # Prewarm LanguageTool cache in batches of 80 strings instead of 1 HTTP call per record.
+                if (
+                    "grammar" in self.analyzers
+                    and self.config.language_tool
+                    and self.record_filter.record_ids is None
+                ):
+                    from mod_translation_qa.parsers.text_normalizer import mask_tags_and_placeholders
+
+                    ph_pats = self.profile.rules.placeholder_patterns
+                    seen_lt: set[str] = set()
+                    lt_texts: list[str] = []
+                    for _rec in document.iter_records():
+                        if self.record_filter.statuses is not None and _rec.status not in self.record_filter.statuses:
+                            continue
+                        _kind = self.profile.classify(_rec)
+                        if _kind.value in ("header", "script"):
+                            continue
+                        _txt = _rec.translation or ""
+                        if not _txt.strip():
+                            continue
+                        _masked = mask_tags_and_placeholders(_txt, ph_pats)
+                        if _masked and _masked not in seen_lt and len(_masked) <= 800:
+                            seen_lt.add(_masked)
+                            lt_texts.append(_masked)
+                            if len(lt_texts) >= 18_000:
+                                break
+                    if len(lt_texts) >= 20:
+                        services.language_tool.check_batch(
+                            lt_texts,
+                            batch_size=80,
+                            cancel_event=self.cancel_event,
+                        )
                 f_seen = 0
                 f_checked = 0
                 f_trans_with = 0

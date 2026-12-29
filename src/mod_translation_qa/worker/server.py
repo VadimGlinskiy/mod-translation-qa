@@ -296,11 +296,25 @@ class WorkerServer:
             out[rec.record_id] = sha256_text(payload)
         return out
 
+    def _project_sqlite_path(self) -> Path:
+        """Keep desktop drafts/history/cache out of the user's mod folder when possible."""
+        import hashlib
+        import os
+
+        proj, _editor = self._require_project()
+        if getattr(proj, "db_path", None):
+            return Path(proj.db_path)
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            key = hashlib.sha256(str(proj.xml_path.resolve()).encode("utf-8")).hexdigest()[:12]
+            return Path(local_app) / "ModQA" / "projects" / key / "project.sqlite"
+        return proj.xml_path.parent / ".qa_drafts.sqlite"
+
     def _history_db_conn(self) -> Any:
         import sqlite3
 
         proj, _editor = self._require_project()
-        db_path = Path(proj.db_path) if getattr(proj, "db_path", None) else (proj.xml_path.parent / ".qa_drafts.sqlite")
+        db_path = self._project_sqlite_path()
         db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(db_path))
         conn.execute(
@@ -531,7 +545,7 @@ class WorkerServer:
         self._emit({"event": "check.progress", "run_id": run_id, "data": {"phase": "loading", "processed": 0, "total": None}})
         import os
 
-        db_path_opt = Path(proj.db_path) if getattr(proj, "db_path", None) else None
+        db_path_opt = self._project_sqlite_path()
         workers = min(4, max(1, (os.cpu_count() or 1) // 2 or 1))
         cfg = QaConfig(
             language_tool=language_tool,
@@ -1025,7 +1039,7 @@ class WorkerServer:
         import sqlite3
 
         proj, _editor = self._require_project()
-        db_path = Path(proj.db_path) if getattr(proj, "db_path", None) else (proj.xml_path.parent / ".qa_drafts.sqlite")
+        db_path = self._project_sqlite_path()
         db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(db_path))
         conn.execute(
