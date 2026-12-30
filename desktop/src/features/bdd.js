@@ -3,7 +3,7 @@ window.ModQABdd = {
   _PROFILE_PATTERNS: [
     ["fallout4", /fallout[ _-]?4|\bfo4\b/i],
     ["fallout3", /fallout[ _-]?3|\bfo3\b/i],
-    ["new_vegas", /new[ _-]?vegas|\bfnv\b/i],
+    ["vegas", /new[ _-]?vegas|fallout[ _-]?nv|\bfnv\b/i],
     ["oblivion", /oblivion/i],
     ["morrowind", /morrowind/i],
     ["skyrim", /skyrim/i],
