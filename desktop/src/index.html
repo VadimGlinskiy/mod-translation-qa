@@ -254,14 +254,43 @@
         <option value="readonly">Только просмотр</option>
         <option value="original">Редактирование оригинала</option>
       </select>
-      <input id="bddPath" placeholder="bdd.sqlite (необязательно)">
-      <button id="pickBddBtn" type="button">BDD</button>
+      <select id="bddSelect" title="Выбор базы терминов (BDD)" style="max-width:250px">
+        <option value="">— БД не выбрана —</option>
+        <option value="__custom__">Другой файл…</option>
+      </select>
+      <input id="bddPath" placeholder="bdd.sqlite (необязательно)" hidden>
+      <button id="pickBddBtn" type="button" title="Выбрать файл BDD вручную">BDD</button>
       <span id="bddStatus" class="chip" hidden></span>
       <button id="runBtn" class="primary" type="button">Проверить</button>
       <button id="stopCheckBtn" type="button" hidden style="border-color:var(--red);color:var(--red)">Стоп</button>
     </div>
     <main>
       <div id="status" class="dropzone">Перетащите EET/XML файл сюда или нажмите «Открыть XML» (Ctrl+O).</div>
+      <div id="startupErrorPanel" class="bench-card" role="alert" hidden style="margin-top:8px;border-color:var(--red);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span id="startupErrorText" style="flex:1;min-width:260px;color:var(--red)"></span>
+        <button id="chooseAnotherReportBtn" type="button">Выбрать другой отчёт</button>
+        <button id="retryStartupBtn" type="button">Повторить запуск</button>
+        <button id="restartStartupEngineBtn" type="button">Перезапустить движок</button>
+        <button id="recheckStartupBtn" type="button" class="primary">Проверить XML заново</button>
+        <button id="chooseStartupXmlBtn" type="button">Выбрать XML</button>
+        <button id="dismissStartupErrorBtn" type="button" title="Скрыть сообщение">Скрыть</button>
+      </div>
+      <section id="projectTargetStatus" class="bench-card" aria-label="Текущий проект и цель записи" style="margin-top:8px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong id="projectTargetName">XML не выбран</strong>
+          <span id="projectModeStatus" class="chip">Режим не подтверждён</span>
+          <span id="projectTargetConfirmation" class="chip warn">Цель не подтверждена Worker</span>
+        </div>
+        <details id="projectPathsDetails" style="margin-top:6px">
+          <summary style="cursor:pointer">Полные пути исходника и рабочего файла</summary>
+          <dl style="display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;margin:8px 0 0;font-size:12px">
+            <dt>Исходный файл</dt>
+            <dd id="projectSourcePath" style="margin:0;overflow-wrap:anywhere">Не выбран</dd>
+            <dt>Рабочий файл</dt>
+            <dd id="projectWorkingPath" style="margin:0;overflow-wrap:anywhere">Worker ещё не подтвердил цель</dd>
+          </dl>
+        </details>
+      </section>
       <div id="updateBanner" class="bench-card" hidden style="margin-top:8px;border-color:var(--teal);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="updateText" style="font-weight:600"></span>
         <span class="spacer"></span>
@@ -285,6 +314,19 @@
         <button id="resumeRerunBtn" type="button">Перепроверить</button>
       </div>
       <div id="preflightBox" class="bench-card" hidden style="margin-top:10px"></div>
+      <section id="releaseStatusBox" class="bench-card" aria-label="Результат проверки перед выпуском" aria-live="polite" hidden style="margin-top:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span id="releaseReadinessStatus" class="chip warn">Готовность не подтверждена</span>
+          <span id="releaseCoverageStatus" class="chip">Охват не подтверждён</span>
+          <span id="releaseIssueCounts" class="chip">Количество замечаний неизвестно</span>
+          <span id="releaseDraftStatus" class="chip">Черновики неизвестны</span>
+        </div>
+        <div id="releaseStatusMessage" class="bench-note" style="margin-top:6px"></div>
+        <details id="releaseDetails" style="margin-top:6px">
+          <summary style="cursor:pointer">Подробности проверки и причины ограничений</summary>
+          <ul id="releaseDetailsList" style="margin:6px 0 0;padding-left:22px"></ul>
+        </details>
+      </section>
       <details id="modulesPanel" class="bench-card" style="margin-top:10px">
         <summary style="cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px">
           <span>Модули и пресеты проверки</span>
@@ -370,9 +412,30 @@
     </main>
   </section>
 
+  <dialog id="copyConflictDialog" style="max-width:560px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);padding:18px">
+    <h2 style="margin:0 0 10px;font-size:18px">Найдена неподтверждённая копия</h2>
+    <p style="margin:0 0 12px;color:var(--muted)">ModQA не смог подтвердить происхождение существующего файла. Выберите действие, чтобы продолжить.</p>
+    <pre id="copyConflictInfo" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:8px;background:var(--panel-alt);border-radius:6px;font:12px/1.45 inherit"></pre>
+    <form method="dialog" style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button value="cancel">Отмена</button>
+      <button value="create_unique">Создать отдельную копию</button>
+      <button value="open_existing" class="primary">Открыть найденный файл</button>
+    </form>
+  </dialog>
+
   <script src="core/state.js"></script>
+  <script src="core/progress.js"></script>
   <script src="core/format.js"></script>
   <script src="core/engine.js"></script>
+  <script src="core/project_open.js"></script>
+  <script src="core/issue_navigation.js"></script>
+  <script src="core/project_session.js"></script>
+  <script src="core/startup_errors.js"></script>
+  <script src="core/release_status.js"></script>
+  <script src="core/report_import.js"></script>
+  <script src="features/bulk_replace.js"></script>
+  <script src="features/external_sync.js"></script>
+  <script src="features/drafts.js"></script>
   <script src="features/prefs.js"></script>
   <script src="features/recent.js"></script>
   <script src="features/terms.js"></script>

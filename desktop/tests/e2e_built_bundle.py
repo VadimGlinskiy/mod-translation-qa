@@ -19,8 +19,11 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
+
+import psutil
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUNDLE_DIR = REPO_ROOT / "dist" / "ModQA-Desktop-light-win-x64"
@@ -104,6 +107,18 @@ class BuiltWorkerClient:
         self._stderr_thread.join(timeout=2.0)
         return rc
 
+    def abort(self) -> None:
+        if self.proc.poll() is None:
+            self.proc.kill()
+        try:
+            self.proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            pass
+        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
+        self._stderr_thread.join(timeout=2.0)
+
 
 def _save_failure(step: str, error: str, worker: BuiltWorkerClient | None = None) -> None:
     FAILURE_ARTIFACT.parent.mkdir(parents=True, exist_ok=True)
@@ -121,25 +136,44 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
     current_step = "init"
     worker: BuiltWorkerClient | None = None
     try:
-        with tempfile.TemporaryDirectory(prefix="modqa_aud2_16_") as tmp_str:
-            tmp = Path(tmp_str)
+        with ExitStack() as stack:
+            tmp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="modqa_aud2_16_")))
             localappdata = tmp / "localappdata"
             localappdata.mkdir(parents=True, exist_ok=True)
             xml = tmp / "journey.xml"
             xml.write_text(_THREE_ERRORS_XML, encoding="utf-8")
+            source_xml = tmp / "source.xml"
+            source_xml.write_bytes(xml.read_bytes())
+            source_sha = _sha256(source_xml)
 
             current_step = "engine.info"
-            worker = BuiltWorkerClient(engine_exe, localappdata)
+            worker = BuiltWorkerClient(engine_exe, localappdata / "handshake")
+            stack.callback(worker.abort)
             info = worker.call("engine.info", {"protocol_version": "1.0"})
             assert info.get("ok") is True, f"engine.info failed: {info}"
             proto = info["result"].get("protocol_version")
             eng_ver = info["result"].get("engine_version")
             assert proto == "1.0", f"unexpected protocol_version: {proto}"
             results["engine_info"] = {"protocol_version": proto, "engine_version": eng_ver}
+            assert worker.close() == 0
+            worker = None
 
-            current_step = "project.open"
+            current_step = "project.open_all_six_profiles"
+            profile_ids = ["fallout4", "fallout3", "vegas", "oblivion", "morrowind", "skyrim"]
+            for profile_id in profile_ids:
+                profile_worker = BuiltWorkerClient(engine_exe, localappdata / "profiles" / profile_id)
+                stack.callback(profile_worker.abort)
+                try:
+                    opened_profile = profile_worker.call("project.open", {"xml_path": str(xml), "profile_id": profile_id})
+                    assert opened_profile.get("ok") is True, f"project.open failed for {profile_id}: {opened_profile}"
+                finally:
+                    profile_worker.close()
+            results["profiles_checked"] = profile_ids
+
+            worker = BuiltWorkerClient(engine_exe, localappdata / "main")
+            stack.callback(worker.abort)
             opened = worker.call("project.open", {"xml_path": str(xml), "profile_id": "skyrim"})
-            assert opened.get("ok") is True, f"project.open failed: {opened}"
+            assert opened.get("ok") is True, f"project.open failed for skyrim: {opened}"
             proj = opened["result"].get("project", {})
             assert proj.get("profile_id") == "skyrim", f"unexpected project info: {proj}"
             rec_count = (proj.get("file") or {}).get("total_records", proj.get("total_records"))
@@ -164,6 +198,21 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
             assert len(rec_ids) == 3, f"expected 3 record_ids, got {rec_ids}"
             results["streaming_events"] = sorted(set(stream_events))
 
+            current_step = "cli_report_import_without_reanalysis"
+            cli_report = tmp / "cli_report.json"
+            exported_cli = worker.call(
+                "report.export",
+                {"format": "json", "output_path": str(cli_report), "require_fresh": True},
+            )
+            assert exported_cli.get("ok") is True and cli_report.is_file(), f"JSON report export failed: {exported_cli}"
+            imported_cli = worker.call("report.import_json", {"report_path": str(cli_report)})
+            assert imported_cli.get("ok") is True, f"JSON report import failed: {imported_cli}"
+            imported_preflight = worker.call("release.preflight", {"mandatory_analyzers": ["technical"]})
+            assert imported_preflight.get("ok") is True, f"preflight after report import failed: {imported_preflight}"
+            assert imported_preflight["result"].get("records_total") == 3
+            assert imported_preflight["result"].get("records_checked") == 3
+            assert _sha256(source_xml) == source_sha, "JSON report import changed the source XML"
+
             current_step = "check.pause_and_cancel_rpc"
             pause_res = worker.call("check.pause", {})
             cancel_res = worker.call("check.cancel", {})
@@ -184,6 +233,7 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
                 {"record_id": rec_ids[0], "after_text": "Привет %PCName", "expected_text": orig_t0},
             )
             assert p1.get("ok") is True and p1["result"].get("saved") is True, f"patch.apply failed: {p1}"
+            assert _sha256(source_xml) == source_sha, "single-record edit changed the source XML instead of its working copy"
             op1 = p1["result"]["op_id"]
             lst2 = worker.call("issues.list", {"severity": "error", "group_by_record": True})
             assert lst2.get("ok") is True and lst2["result"]["total"] == 2, f"expected 2 errors left, got {lst2}"
@@ -210,6 +260,7 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
             assert br_app.get("ok") is True and br_app["result"].get("applied_records", 0) == 1, (
                 f"bulk_replace apply failed: {br_app}"
             )
+            assert _sha256(source_xml) == source_sha, "bulk edit changed the source XML instead of its working copy"
             op_bulk = br_app["result"]["op_id"]
 
             current_step = "draft.save_and_restart"
@@ -218,12 +269,17 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
                 {"record_id": rec_ids[1], "base_text": "Пока", "draft_text": "Пока %PCName", "revision": 1},
             )
             assert ds.get("ok") is True, f"draft.save failed: {ds}"
+            drafts_before_restart = worker.call("draft.list", {})
+            assert drafts_before_restart.get("ok") is True and len(drafts_before_restart["result"]["drafts"]) == 1, (
+                f"draft unavailable in saving worker: {drafts_before_restart}"
+            )
             rc1 = worker.close()
             assert rc1 == 0, f"first worker exited with non-zero rc={rc1}"
             worker = None
 
             current_step = "worker_restart_restore_draft"
-            worker = BuiltWorkerClient(engine_exe, localappdata)
+            worker = BuiltWorkerClient(engine_exe, localappdata / "main")
+            stack.callback(worker.abort)
             assert worker.call("project.open", {"xml_path": str(xml), "profile_id": "skyrim"}).get("ok") is True
             dl = worker.call("draft.list", {})
             assert dl.get("ok") is True and len(dl["result"]["drafts"]) == 1, f"draft lost after restart: {dl}"
@@ -234,6 +290,7 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
             assert worker.call("history.undo", {"op_id": op1}).get("ok") is True
             r0_after = worker.call("record.get", {"record_id": rec_ids[0]})
             assert r0_after["result"]["translation"] == orig_t0, f"undo failed: {r0_after}"
+            assert _sha256(source_xml) == source_sha, "undo changed the source XML"
 
             current_step = "external_edit_staleness_and_preflight"
             assert worker.call("check.start", {"analyzers": ["technical"], "language_tool": False, "force": True}).get("ok") is True
@@ -271,38 +328,37 @@ def run_worker_e2e(engine_exe: Path) -> dict[str, Any]:
             assert rc2 == 0, f"second worker exited with non-zero rc={rc2}"
             worker = None
             results["worker_e2e"] = "PASS"
+            results["source_xml_unchanged"] = True
+            results["report_import_without_reanalysis"] = True
             return results
     except Exception as exc:
         _save_failure(current_step, repr(exc), worker)
         if worker is not None:
             try:
-                worker.proc.kill()
+                worker.abort()
             except Exception:
                 pass
         raise
 
 
 def _bundle_processes(bundle_dir: Path) -> list[dict[str, Any]]:
-    prefix = str(bundle_dir.resolve()).lower().replace("'", "''")
-    ps = (
-        f"Get-CimInstance Win32_Process | "
-        f"Where-Object {{ $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith('{prefix}') }} | "
-        f"Select-Object ProcessId, Name, ExecutablePath | ConvertTo-Json -Compress"
-    )
-    proc = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", ps],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    out = proc.stdout.strip()
-    if not out:
-        return []
-    data = json.loads(out)
-    return data if isinstance(data, list) else [data]
+    prefix = str(bundle_dir.resolve()).lower().rstrip("\\/") + os.sep
+    found: list[dict[str, Any]] = []
+    for process in psutil.process_iter(["pid", "name", "exe"]):
+        try:
+            executable = str(process.info.get("exe") or "")
+        except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+        if executable.lower().startswith(prefix):
+            found.append({
+                "ProcessId": int(process.info["pid"]),
+                "Name": str(process.info.get("name") or Path(executable).name),
+                "ExecutablePath": executable,
+            })
+    return found
 
 
-def run_gui_lifecycle(bundle_dir: Path) -> dict[str, Any]:
+def run_gui_lifecycle(bundle_dir: Path, startup_args: list[str] | None = None) -> dict[str, Any]:
     gui_exe = bundle_dir / "ModQA.exe"
     if not gui_exe.is_file():
         raise FileNotFoundError(f"Built GUI executable not found: {gui_exe}")
@@ -311,7 +367,12 @@ def run_gui_lifecycle(bundle_dir: Path) -> dict[str, Any]:
     if before:
         raise RuntimeError(f"Bundle processes already running before test: {before}")
 
-    proc = subprocess.Popen([str(gui_exe)], cwd=str(bundle_dir))
+    webview_profile = tempfile.TemporaryDirectory(prefix="modqa_desktop_e2e_webview_")
+    localappdata_profile = tempfile.TemporaryDirectory(prefix="modqa_desktop_e2e_localappdata_")
+    env = os.environ.copy()
+    env["WEBVIEW2_USER_DATA_FOLDER"] = webview_profile.name
+    env["LOCALAPPDATA"] = localappdata_profile.name
+    proc = subprocess.Popen([str(gui_exe), *(startup_args or [])], cwd=str(bundle_dir), env=env)
     try:
         running_names: set[str] = set()
         deadline = time.monotonic() + 12.0
@@ -353,6 +414,51 @@ def run_gui_lifecycle(bundle_dir: Path) -> dict[str, Any]:
         if proc.poll() is None:
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], check=False)
         raise
+    finally:
+        webview_profile.cleanup()
+        localappdata_profile.cleanup()
+
+
+def run_gui_cli_report_startup(bundle_dir: Path, engine_exe: Path) -> dict[str, Any]:
+    """Launch the built Desktop with a real XML, JSON report, and exact issue ID."""
+    with tempfile.TemporaryDirectory(prefix="modqa_desktop_cli_startup_") as temp_dir:
+        tmp = Path(temp_dir)
+        source_xml = tmp / "cli_startup.xml"
+        report_json = tmp / "cli_report.json"
+        source_xml.write_text(_THREE_ERRORS_XML, encoding="utf-8")
+        source_sha = _sha256(source_xml)
+
+        worker = BuiltWorkerClient(engine_exe, tmp / "localappdata")
+        try:
+            opened = worker.call("project.open", {"xml_path": str(source_xml), "profile_id": "skyrim"})
+            assert opened.get("ok") is True, f"CLI startup fixture project.open failed: {opened}"
+            checked = worker.call("check.start", {"analyzers": ["technical"], "language_tool": False}, timeout=60.0)
+            assert checked.get("ok") is True, f"CLI startup fixture check.start failed: {checked}"
+            issues = worker.call("issues.list", {"limit": 1})
+            assert issues.get("ok") is True and issues["result"].get("issues"), f"CLI startup fixture has no issue: {issues}"
+            issue_id = str(issues["result"]["issues"][0].get("issue_id") or "")
+            assert issue_id, f"CLI startup fixture issue has no exact ID: {issues}"
+            exported = worker.call(
+                "report.export",
+                {"format": "json", "output_path": str(report_json), "require_fresh": True},
+            )
+            assert exported.get("ok") is True and report_json.is_file(), f"CLI startup fixture export failed: {exported}"
+        finally:
+            worker.close()
+
+        result = run_gui_lifecycle(
+            bundle_dir,
+            [str(source_xml), "--report-json", str(report_json), "--issue-id", issue_id],
+        )
+        assert _sha256(source_xml) == source_sha, "Desktop CLI report startup changed its source XML"
+        return {
+            "gui_cli_report_startup": "PASS",
+            "issue_id": issue_id,
+            "source_xml_unchanged": True,
+            "report_exists": report_json.is_file(),
+            "gui_lifecycle": result["gui_lifecycle"],
+            "orphans_after_close": result["orphans_after_close"],
+        }
 
 
 def main() -> int:
@@ -371,6 +477,7 @@ def main() -> int:
     summary.update(run_worker_e2e(engine_exe))
     if not args.skip_gui:
         summary.update(run_gui_lifecycle(bundle_dir))
+        summary.update(run_gui_cli_report_startup(bundle_dir, engine_exe))
 
     print(json.dumps(summary, ensure_ascii=False))
     print("AUD2_16_BUILT_BUNDLE_E2E_OK")

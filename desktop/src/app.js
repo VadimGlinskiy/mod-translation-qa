@@ -4,8 +4,11 @@
 
   const xmlInput = document.getElementById("xmlPath");
   const bddInput = document.getElementById("bddPath");
+  const bddSelect = document.getElementById("bddSelect");
   const profileSel = document.getElementById("profileSel");
   const modeSel = document.getElementById("modeSel");
+  const copyConflictDialog = document.getElementById("copyConflictDialog");
+  const copyConflictInfo = document.getElementById("copyConflictInfo");
   const pickXmlBtn = document.getElementById("pickXmlBtn");
   const pickBddBtn = document.getElementById("pickBddBtn");
   const bddStatus = document.getElementById("bddStatus");
@@ -24,6 +27,26 @@
   const densitySel = document.getElementById("densitySel");
   const engineBadge = document.getElementById("engineBadge");
   const statusEl = document.getElementById("status");
+  const startupErrorPanel = document.getElementById("startupErrorPanel");
+  const startupErrorText = document.getElementById("startupErrorText");
+  const chooseAnotherReportBtn = document.getElementById("chooseAnotherReportBtn");
+  const retryStartupBtn = document.getElementById("retryStartupBtn");
+  const restartStartupEngineBtn = document.getElementById("restartStartupEngineBtn");
+  const recheckStartupBtn = document.getElementById("recheckStartupBtn");
+  const chooseStartupXmlBtn = document.getElementById("chooseStartupXmlBtn");
+  const dismissStartupErrorBtn = document.getElementById("dismissStartupErrorBtn");
+  const projectTargetName = document.getElementById("projectTargetName");
+  const projectModeStatus = document.getElementById("projectModeStatus");
+  const projectTargetConfirmation = document.getElementById("projectTargetConfirmation");
+  const projectSourcePath = document.getElementById("projectSourcePath");
+  const projectWorkingPath = document.getElementById("projectWorkingPath");
+  const releaseStatusBox = document.getElementById("releaseStatusBox");
+  const releaseReadinessStatus = document.getElementById("releaseReadinessStatus");
+  const releaseCoverageStatus = document.getElementById("releaseCoverageStatus");
+  const releaseIssueCounts = document.getElementById("releaseIssueCounts");
+  const releaseDraftStatus = document.getElementById("releaseDraftStatus");
+  const releaseStatusMessage = document.getElementById("releaseStatusMessage");
+  const releaseDetailsList = document.getElementById("releaseDetailsList");
   const liveBar = document.getElementById("liveBar");
   const liveBarFill = document.getElementById("liveBarFill");
   const liveBarText = document.getElementById("liveBarText");
@@ -46,7 +69,6 @@
   const groupByRecCb = document.getElementById("groupByRecCb");
   const reviewModeBtn = document.getElementById("reviewModeBtn");
   const deferredFilterBtn = document.getElementById("deferredFilterBtn");
-  const bulkToggleBtn = document.getElementById("bulkToggleBtn");
   const termsToggleBtn = document.getElementById("termsToggleBtn");
   const termsPanel = document.getElementById("termsPanel");
   const termsQuery = document.getElementById("termsQuery");
@@ -60,16 +82,10 @@
   const bulkPanel = document.getElementById("bulkPanel");
   const bulkFind = document.getElementById("bulkFind");
   const bulkReplace = document.getElementById("bulkReplace");
-  const bulkCaseCb = document.getElementById("bulkCaseCb");
-  const bulkScopeSel = document.getElementById("bulkScopeSel");
   const selectedBadge = document.getElementById("selectedBadge");
   const selectPageBtn = document.getElementById("selectPageBtn");
   const clearSelBtn = document.getElementById("clearSelBtn");
-  const bulkPreviewBtn = document.getElementById("bulkPreviewBtn");
-  const bulkApplyBtn = document.getElementById("bulkApplyBtn");
-  const bulkUndoBtn = document.getElementById("bulkUndoBtn");
   const bulkInfo = document.getElementById("bulkInfo");
-  const bulkSamples = document.getElementById("bulkSamples");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const exportHtmlBtn = document.getElementById("exportHtmlBtn");
   const exportJsonBtn = document.getElementById("exportJsonBtn");
@@ -90,10 +106,10 @@
 
   const { esc, highlightTokens, missingTokens, diffTokensHtml } = window.ModQAFormat;
   const appState = window.ModQAState.create();
+  const project = appState.project;
+  const runState = appState.run;
 
   let lastOpId = "";
-  let draftRev = 0;
-  const draftTimers = new Map(); // per-record debounce timers (AUD2-07)
   let presetsMap = {};
   let catalogItems = [];
   let rulesCatalog = {};
@@ -114,10 +130,13 @@
   let showOnlyDeferred = false;
   let reviewMode = false;
   let dirtyIds = appState.sets.dirtyIds;
-  const draftStore = appState.drafts; // record_id -> { base_text, draft_text, revision } (AUD-05)
-  let lastTotalSignals = 0;
-  let currentXmlTarget = "";
-  let knownSha = "";
+  let lastReleaseAssessment = null;
+  let releaseNeedsRecheck = false;
+  let settingsReady = Promise.resolve();
+  let selectedXmlPath = "";
+  let exactIssueId = "";
+  let selectionSequence = 0;
+  let selectionReady = Promise.resolve(null);
   const navBackStack = [];
 
   function updateNavBackBtn() {
@@ -132,6 +151,7 @@
   }
 
   async function jumpToRecord(targetRecordId, fromRecordId) {
+    exactIssueId = "";
     navBackStack.push({
       fromId: fromRecordId,
       q: issueSearch ? issueSearch.value : "",
@@ -187,6 +207,108 @@
 
   const engineClient = window.ModQAEngine.createClient(invoke);
   const workerCall = (method, params = {}) => engineClient.call(method, params);
+  const projectSession = window.ModQAProjectSession.create({ state: appState, workerCall });
+  const projectCall = (method, params = {}, token = project.token, permissions = {}) =>
+    projectSession.call(token, method, params, permissions);
+  const draftController = window.ModQADrafts.create({
+    state: appState,
+    projectCall,
+    onChange: () => renderReleaseStatus(),
+  });
+  const bulkReplaceFeature = window.ModQABulkReplace.create({
+    state: appState,
+    projectCall,
+    getSelectedIds: () => selectedIds,
+    loadIssuesPage,
+    esc,
+    onXmlChanged: (token, result) => {
+      if (result.sha256) appState.setKnownSha(token, result.sha256);
+      invalidateReleaseAssessment();
+    },
+  });
+  const invalidateBulkPreview = () => bulkReplaceFeature.invalidate();
+
+  async function persistDirtyDrafts(token = project.token) {
+    return draftController.saveAll(token);
+  }
+
+  function commitOpenedProject(info) {
+    draftController.clearTimers();
+    const token = appState.openProject({
+      sourcePath: info.sourcePath,
+      targetPath: info.targetPath,
+      profileId: info.profileId,
+      mode: info.mode,
+      knownSha: info.openResult?.result?.project?.file_sha256 || "",
+    }, info.switchToken);
+    if (token === null) return null;
+    lastReleaseAssessment = null;
+    releaseNeedsRecheck = false;
+    pageOffset = 0;
+    activeSev = "";
+    showOnlyDeferred = false;
+    exactIssueId = "";
+    resolvedIds = appState.sets.resolvedIds;
+    selectedIds = appState.sets.selectedIds;
+    deferredIds = appState.sets.deferredIds;
+    dirtyIds = appState.sets.dirtyIds;
+    navBackStack.length = 0;
+    statsEl.innerHTML = "";
+    issuesEl.innerHTML = "";
+    if (resultsToolbar) resultsToolbar.hidden = true;
+    if (pagerBar) pagerBar.hidden = true;
+    if (staleBanner) staleBanner.hidden = true;
+    if (resumePrompt) resumePrompt.hidden = true;
+    lastOpId = "";
+    bulkReplaceFeature.reset();
+    updateSelectedUi();
+    updateDeferredBadge();
+    updateReviewProgress();
+    syncProjectControls();
+    return token;
+  }
+
+  function failProjectOpen(token, message) {
+    appState.failProjectSwitch(token, message);
+    statusEl.textContent = `Worker не подтвердил открытие цели. Запись и экспорт временно заблокированы. ${message || ""}`;
+    showStartupError({ stage: "open", error: message || "Worker не подтвердил открытие XML.", filePath: project.xmlPath || project.sourcePath || selectedXmlPath });
+    syncProjectControls();
+  }
+  function chooseWorkingCopy(resolution) {
+    if (!copyConflictDialog || typeof copyConflictDialog.showModal !== "function") return Promise.resolve("cancel");
+    if (copyConflictInfo) {
+      const source = resolution?.source_path || "(путь не указан)";
+      const currentCopy = resolution?.existing_copy_path || "(путь не указан)";
+      copyConflictInfo.textContent = `${resolution?.message || "Метаданные копии отсутствуют или не совпадают."}\n\nИсходный файл: ${source}\nНайденный файл: ${currentCopy}`;
+    }
+    return new Promise((resolve) => {
+      copyConflictDialog.addEventListener("close", () => resolve(copyConflictDialog.returnValue || "cancel"), { once: true });
+      copyConflictDialog.showModal();
+    });
+  }
+  const projectOpenFlow = window.ModQAProjectOpen.create({
+    waitUntilReady: () => settingsReady,
+    ensureSourceReady,
+    getMode: () => modeSel ? modeSel.value : "copy",
+    getProfileId: () => profileSel.value || "skyrim",
+    setProfileId: (profileId) => { profileSel.value = profileId; },
+    createWorkingCopy: (srcXml, choice = "", choiceCopyPath = "") => invoke("create_working_copy", {
+      srcXml,
+      choice: choice || null,
+      choiceCopyPath: choiceCopyPath || null,
+    }),
+    chooseWorkingCopy,
+    workerCall,
+    beforeWorkerOpen: () => {
+      const token = appState.beginProjectSwitch();
+      syncProjectControls();
+      return token;
+    },
+    onProjectOpened: commitOpenedProject,
+    onProjectOpenFailed: failProjectOpen,
+    isProjectSwitchCurrent: (token) => appState.isCurrentProjectSwitch(token),
+    isProjectCurrent: (token) => appState.isCurrentProject(token),
+  });
 
   function selectedAnalyzers() {
     if (!modulesList) return [];
@@ -284,16 +406,19 @@
         engineBadge.textContent = `● Движок v${ver}`;
         engineBadge.style.color = "var(--green)";
         engineBadge.style.borderColor = "var(--green)";
+        return resp;
       } else {
         engineBadge.textContent = "● Ошибка движка";
         engineBadge.style.color = "var(--red)";
         engineBadge.style.borderColor = "var(--red)";
         statusEl.textContent = resp?.error?.message || "Не удалось подключиться к движку.";
+        return resp;
       }
     } catch (err) {
       engineBadge.textContent = "● Ошибка движка";
       engineBadge.style.color = "var(--red)";
       statusEl.textContent = String(err);
+      return null;
     }
   }
 
@@ -303,32 +428,26 @@
       recentList,
       esc,
       onOpen: (item) => {
-        xmlInput.value = item.xml_path;
-        profileSel.value = item.profile_id;
-        inspectSelectedXml(item.xml_path);
+        selectXmlSource(item.xml_path, item.profile_id);
       },
-      onRerun: (item) => {
-        xmlInput.value = item.xml_path;
-        profileSel.value = item.profile_id;
+      onRerun: async (item) => {
+        await selectXmlSource(item.xml_path, item.profile_id);
         runBtn?.click();
       },
       onRelocate: async () => {
         const p = await invoke("pick_xml");
-        if (p) {
-          xmlInput.value = p;
-          inspectSelectedXml(p);
-        }
+        if (p) await selectXmlSource(p);
       },
     });
   }
 
   async function inspectSelectedXml(xmlPath) {
-    if (!xmlPath || !preflightBox) return;
+    if (!xmlPath || !preflightBox) return null;
     const r = await workerCall("project.inspect", { xml_path: xmlPath });
     if (!r?.ok) {
       preflightBox.hidden = false;
       preflightBox.innerHTML = `<span class="chip err">${esc(r?.error?.message || "Ошибка чтения XML")}</span>`;
-      return;
+      return null;
     }
     const info = r.result;
     if (info.suggested_profile) profileSel.value = info.suggested_profile;
@@ -343,14 +462,106 @@
       `<span class="chip">${info.record_count.toLocaleString("ru-RU")} записей (${info.translated_count.toLocaleString("ru-RU")} перев.)</span>` +
       `</div>` +
       `<div class="bench-note" style="margin-top:6px">${esc(info.profile_reason)}</div>`;
+    return info;
+  }
+
+  function selectXmlSource(xmlPath, preferredProfileId = "") {
+    const sourcePath = String(xmlPath || "").trim();
+    if (!sourcePath) return Promise.resolve(null);
+    xmlInput.value = sourcePath;
+    selectedXmlPath = sourcePath;
+    renderProjectTargetStatus();
+    const sequence = ++selectionSequence;
+    selectionReady = (async () => {
+      await settingsReady;
+      const info = await inspectSelectedXml(sourcePath);
+      if (sequence !== selectionSequence) return null;
+      if (preferredProfileId) profileSel.value = preferredProfileId;
+      return info;
+    })();
+    return selectionReady;
+  }
+
+  async function ensureSourceReady(xmlPath) {
+    await settingsReady;
+    const sourcePath = String(xmlPath || "").trim();
+    if (sourcePath !== selectedXmlPath) return selectXmlSource(sourcePath);
+    return selectionReady;
   }
 
   let bddByProfile = {};
+  let bddCatalog = [];
+
+  function syncBddControlsFromPath(rawPath) {
+    const bp = String(rawPath || "").trim();
+    if (!bddSelect) return;
+    const match = bddCatalog.find((d) => d.path === bp);
+    if (!bp) {
+      bddSelect.value = "";
+      bddInput.hidden = true;
+    } else if (match) {
+      bddSelect.value = match.path;
+      bddInput.hidden = true;
+    } else {
+      bddSelect.value = "__custom__";
+      bddInput.hidden = false;
+    }
+  }
+
+  async function loadBddCatalog() {
+    if (!bddSelect) return;
+    try {
+      const r = await workerCall("bdd.list");
+      const items = (r?.ok && Array.isArray(r.result?.databases)) ? r.result.databases : [];
+      bddCatalog = items;
+      bddSelect.innerHTML = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "— БД не выбрана —";
+      bddSelect.appendChild(noneOpt);
+      for (const db of items) {
+        const opt = document.createElement("option");
+        opt.value = db.path;
+        const mb = (Number(db.size_bytes || 0) / (1024 * 1024)).toFixed(1);
+        opt.textContent = `${db.label} (${mb} МБ)`;
+        opt.title = db.path;
+        bddSelect.appendChild(opt);
+      }
+      const customOpt = document.createElement("option");
+      customOpt.value = "__custom__";
+      customOpt.textContent = "Другой файл…";
+      bddSelect.appendChild(customOpt);
+
+      if (!bddInput.value.trim()) {
+        const def = items.find((d) => d.game === profileSel.value);
+        if (def) {
+          bddInput.value = def.path;
+          bddByProfile[profileSel.value] = def.path;
+        }
+      }
+      syncBddControlsFromPath(bddInput.value);
+      probeBddStatus();
+    } catch {}
+  }
+
+  bddSelect?.addEventListener("change", () => {
+    const val = bddSelect.value;
+    if (val === "__custom__") {
+      bddInput.hidden = false;
+      bddInput.focus();
+      return;
+    }
+    bddInput.hidden = true;
+    bddInput.value = val;
+    bddByProfile[profileSel.value] = val;
+    persistSettings();
+    probeBddStatus();
+  });
 
   const probeBddStatus = () => window.ModQABdd.probe({
     bddPath: bddInput.value,
     profileId: profileSel.value,
-    hasProject: Boolean(currentXmlTarget),
+    hasProject: Boolean(project.opened),
     badgeEl: bddStatus,
     inputEl: bddInput,
     workerCall,
@@ -395,10 +606,14 @@
   }
 
   profileSel.addEventListener("change", () => {
-    bddInput.value = bddByProfile[profileSel.value] || "";
+    const saved = bddByProfile[profileSel.value];
+    const builtin = bddCatalog.find((d) => d.game === profileSel.value);
+    bddInput.value = (saved !== undefined) ? saved : (builtin?.path || "");
+    syncBddControlsFromPath(bddInput.value);
     persistSettings();
     probeBddStatus();
   });
+  modeSel?.addEventListener("change", renderProjectTargetStatus);
   bddInput.addEventListener("change", () => {
     bddByProfile[profileSel.value] = bddInput.value.trim();
     persistSettings();
@@ -407,7 +622,23 @@
   document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
     setTimeout(persistSettings, 0);
   });
-  restartEngineBtn?.addEventListener("click", () => refreshEngineBadge(true));
+  restartEngineBtn?.addEventListener("click", async () => {
+    const token = project.token;
+    if (project.opened && dirtyIds.size > 0) {
+      const saved = await persistDirtyDrafts(token);
+      if (!saved) {
+        statusEl.textContent = "Не удалось сохранить черновики. Движок не перезапущен.";
+        return;
+      }
+    }
+    const result = await refreshEngineBadge(true);
+    appState.markWorkerRestarted();
+    bulkReplaceFeature.reset();
+    syncProjectControls();
+    statusEl.textContent = result?.ok
+      ? "Движок перезапущен. Перед дальнейшей работой откройте и проверьте XML заново."
+      : "Состояние Worker неизвестно после ошибки перезапуска. Запись и экспорт заблокированы до повторного открытия XML.";
+  });
 
   let pendingUpdateUrl = "";
   checkUpdateBtn?.addEventListener("click", async () => {
@@ -508,19 +739,19 @@
       const paths = event?.payload?.paths || [];
       const xml = paths.find((p) => p.toLowerCase().endsWith(".xml"));
       if (xml) {
-        xmlInput.value = xml;
         statusEl.textContent = "Файл готов к проверке: " + xml;
-        inspectSelectedXml(xml);
+        selectXmlSource(xml);
       }
     });
   }
 
   pickXmlBtn.addEventListener("click", async () => {
     const p = await invoke("pick_xml");
-    if (p) {
-      xmlInput.value = p;
-      inspectSelectedXml(p);
-    }
+    if (p) await selectXmlSource(p);
+  });
+
+  xmlInput.addEventListener("change", () => {
+    if (xmlInput.value.trim()) selectXmlSource(xmlInput.value.trim());
   });
 
   document.addEventListener("keydown", (ev) => {
@@ -535,6 +766,7 @@
     if (p) {
       bddInput.value = p;
       bddByProfile[profileSel.value] = p;
+      syncBddControlsFromPath(p);
       persistSettings();
       probeBddStatus();
     }
@@ -552,8 +784,11 @@
   }
 
   function renderIssueCard(issue) {
+    const cardProjectToken = project.token;
     const div = document.createElement("div");
     div.className = "issue";
+    div.dataset.issueId = String(issue.issue_id || "");
+    div.dataset.agentIssueId = String(issue.agent_issue_id || "");
     const meta = rulesCatalog[issue.rule_id] || null;
     const title = meta?.title || issue.message || issue.rule_id;
     const sevCls = issue.severity === "error" || issue.severity === "critical" ? "err" : issue.severity === "warning" ? "warn" : "info";
@@ -641,7 +876,7 @@
       let fullOrig = prevOrig;
       let fullTrans = prevTrans;
       try {
-        const rec = await workerCall("record.get", { record_id: issue.record_id });
+        const rec = await projectCall("record.get", { record_id: issue.record_id }, cardProjectToken);
         if (rec?.ok && rec.result) {
           if (typeof rec.result.original === "string") fullOrig = rec.result.original;
           if (typeof rec.result.translation === "string") fullTrans = rec.result.translation;
@@ -703,7 +938,7 @@
       if (!ctxDetails.open || ctxLoaded) return;
       ctxLoaded = true;
       ctxBody.textContent = "Загрузка контекста…";
-      const r = await workerCall("record.context", { record_id: issue.record_id });
+      const r = await projectCall("record.context", { record_id: issue.record_id }, cardProjectToken);
       if (!r?.ok) {
         ctxBody.textContent = r?.error?.message || "Контекст недоступен";
         return;
@@ -772,6 +1007,10 @@
     const resetBtn = div.querySelector(".reset-btn");
     const expandBtn = div.querySelector(".expand-btn");
     const undoBtn = div.querySelector(".undo-btn");
+    const canWriteCard = appState.canWrite(cardProjectToken);
+    if (editBtn) editBtn.disabled = !canWriteCard;
+    if (saveBtn) saveBtn.disabled = !canWriteCard || saveBtn.disabled;
+    if (undoBtn) undoBtn.disabled = !canWriteCard || !lastOpId;
     const draftStatus = div.querySelector(".draft-status");
     let loadedText = "";
     let origText = "";
@@ -824,7 +1063,7 @@
 
     async function ensureLoaded() {
       if (loadedText || origText) return;
-      const r = await workerCall("record.get", { record_id: issue.record_id });
+      const r = await projectCall("record.get", { record_id: issue.record_id }, cardProjectToken);
       if (r?.ok) {
         origText = r.result.original || "";
         loadedText = r.result.translation || "";
@@ -857,7 +1096,7 @@
     resetBtn.addEventListener("click", () => {
       ta.value = loadedText;
       ta.classList.remove("dirty");
-      dirtyIds.delete(issue.record_id);
+      draftController.remove(issue.record_id);
       setState("Открыто");
       draftStatus.textContent = "";
       refreshMissingMarkers();
@@ -885,11 +1124,11 @@
     });
 
     // Restore saved draft for this record if present (AUD-05)
-    const savedDraft = draftStore.get(issue.record_id);
+    const savedDraft = draftController.get(issue.record_id);
     if (savedDraft && typeof savedDraft.draft_text === "string" && savedDraft.draft_text !== loadedText) {
       ta.value = savedDraft.draft_text;
       ta.classList.add("dirty");
-      dirtyIds.add(issue.record_id);
+      draftController.put(issue.record_id, savedDraft);
       setState("Черновик", "info");
     }
     saveBtn.disabled = ta.value === loadedText;
@@ -898,47 +1137,48 @@
       const isDirty = ta.value !== loadedText;
       saveBtn.disabled = !isDirty;
       ta.classList.toggle("dirty", isDirty);
-      const rev = ++draftRev;
+      const rev = draftController.nextRevision();
       if (isDirty) {
-        dirtyIds.add(issue.record_id);
-        draftStore.set(issue.record_id, { base_text: loadedText, draft_text: ta.value, revision: rev });
+        draftController.put(issue.record_id, { base_text: loadedText, draft_text: ta.value, revision: rev });
         setState("Изменено", "info");
       } else {
-        dirtyIds.delete(issue.record_id);
-        draftStore.delete(issue.record_id);
+        draftController.remove(issue.record_id);
         setState("Открыто");
       }
+      renderReleaseStatus();
       refreshMissingMarkers();
       refreshDiff();
 
-      clearTimeout(draftTimers.get(issue.record_id));
       draftStatus.textContent = isDirty ? "Проверка черновика…" : "";
-      const timerId = setTimeout(async () => {
-        draftTimers.delete(issue.record_id);
+      draftController.schedule(issue.record_id, async () => {
         if (isDirty) {
-          workerCall("draft.save", {
+          projectCall("draft.save", {
             record_id: issue.record_id,
             base_text: loadedText,
             draft_text: ta.value,
             revision: rev,
-          });
+          }, cardProjectToken);
         } else {
-          workerCall("draft.delete", { record_id: issue.record_id });
+          projectCall("draft.delete", { record_id: issue.record_id }, cardProjectToken);
         }
-        const r = await workerCall("record.validate", {
+        const r = await projectCall("record.validate", {
           record_id: issue.record_id,
           draft_text: ta.value,
           draft_revision: rev,
-        });
+        }, cardProjectToken);
+        if (!appState.isCurrentProject(cardProjectToken)) return;
         if (r?.ok && !r.result?.stale) {
           const n = (r.result?.issues || []).length;
           draftStatus.textContent = n === 0 ? "Черновик чист (предв.)" : `Осталось замечаний: ${n} (предв.)`;
         }
       }, 350);
-      draftTimers.set(issue.record_id, timerId);
     });
 
     saveBtn.addEventListener("click", async () => {
+      if (!appState.canWrite(cardProjectToken)) {
+        draftStatus.textContent = "Запись недоступна, пока цель проекта не подтверждена.";
+        return;
+      }
       if (ta.value === loadedText) {
         saveBtn.disabled = true;
         saveBtn.title = "Сначала измените текст в поле перевода";
@@ -953,12 +1193,12 @@
       setState("Сохранение…", "info");
       let r;
       try {
-        r = await workerCall("patch.apply", {
+        r = await projectCall("patch.apply", {
           record_id: issue.record_id,
           after_text: submittedText,
           expected_text: loadedText,
           rule_id: issue.rule_id,
-        });
+        }, cardProjectToken, { write: true });
       } catch (err) {
         saveBtn.textContent = "Применить";
         saveBtn.disabled = ta.value === loadedText;
@@ -981,12 +1221,12 @@
         draftStatus.textContent = "Текст не изменён";
         return;
       }
-      if (res.sha256) knownSha = res.sha256;
+      if (res.sha256) appState.setKnownSha(cardProjectToken, res.sha256);
+      invalidateReleaseAssessment();
       loadedText = submittedText;
       if (ta.value === submittedText) {
         ta.classList.remove("dirty");
-        dirtyIds.delete(issue.record_id);
-        draftStore.delete(issue.record_id);
+        draftController.remove(issue.record_id);
         saveBtn.disabled = true;
         saveBtn.title = "Сначала измените текст в поле перевода";
       }
@@ -1024,16 +1264,17 @@
 
     undoBtn.addEventListener("click", async () => {
       if (!lastOpId) return;
-      const r = await workerCall("history.undo", { op_id: lastOpId });
+      const r = await projectCall("history.undo", { op_id: lastOpId }, cardProjectToken, { write: true });
       if (r?.ok) {
-        if (r.result?.sha256) knownSha = r.result.sha256;
-        const rec = await workerCall("record.get", { record_id: issue.record_id });
+        if (r.result?.sha256) appState.setKnownSha(cardProjectToken, r.result.sha256);
+        invalidateReleaseAssessment();
+        const rec = await projectCall("record.get", { record_id: issue.record_id }, cardProjectToken);
         if (rec?.ok) {
           loadedText = rec.result.translation || "";
           ta.value = loadedText;
         }
         ta.classList.remove("dirty");
-        dirtyIds.delete(issue.record_id);
+        draftController.remove(issue.record_id);
         resolvedIds.delete(issue.record_id);
         updateReviewProgress();
         setState("Открыто");
@@ -1048,12 +1289,12 @@
 
     rejectBtn.addEventListener("click", async () => {
       const scope = rejectScopeSel ? rejectScopeSel.value : "record";
-      const r = await workerCall("decision.save", {
+      const r = await projectCall("decision.save", {
         record_id: issue.record_id,
         rule_id: issue.rule_id,
         scope,
         verdict: "false_positive",
-      });
+      }, cardProjectToken, { write: true });
       if (r?.ok) {
         div.style.opacity = "0.45";
         setState(scope === "project" ? "Допустимо (проект)" : "Допустимо", "info");
@@ -1067,26 +1308,30 @@
 
   function updateReviewProgress() {
     if (!reviewProgress) return;
-    reviewProgress.textContent = `Разобрано ${resolvedIds.size}${lastTotalSignals ? ` / ${lastTotalSignals}` : ""}`;
+    reviewProgress.textContent = `Разобрано ${resolvedIds.size}${runState.totalSignals ? ` / ${runState.totalSignals}` : ""}`;
   }
 
   async function loadIssuesPage() {
+    const token = project.token;
+    if (!project.opened) return null;
     const q = issueSearch ? issueSearch.value.trim() : "";
     const group = groupByRecCb ? groupByRecCb.checked : true;
     const effLimit = reviewMode ? 1 : PAGE_LIMIT;
-    const listRes = await workerCall("issues.list", {
-      offset: pageOffset,
+    const listRes = await projectCall("issues.list", {
+      offset: exactIssueId ? 0 : pageOffset,
       limit: effLimit,
-      severity: activeSev,
-      q,
+      severity: exactIssueId ? "" : activeSev,
+      q: exactIssueId ? "" : q,
+      issue_id: exactIssueId,
       group_by_record: group,
-      only_record_ids: showOnlyDeferred ? [...deferredIds] : null,
-    });
-    if (!listRes?.ok) return;
+      only_record_ids: exactIssueId ? null : (showOnlyDeferred ? [...deferredIds] : null),
+    }, token);
+    if (!appState.isCurrentProject(token)) return null;
+    if (!listRes?.ok) return null;
     const res = listRes.result;
     const counts = res.counts || {};
     const bySev = counts.by_severity || {};
-    lastTotalSignals = counts.unique_records || counts.total_signals || 0;
+    runState.totalSignals = counts.unique_records || counts.total_signals || 0;
     updateReviewProgress();
     updateDeferredBadge();
 
@@ -1097,6 +1342,7 @@
       `<button type="button" class="chip info" data-sev="info">Подсказки: ${bySev.info ?? 0}</button>`;
     for (const btn of statsEl.querySelectorAll("button[data-sev]")) {
       btn.addEventListener("click", () => {
+        exactIssueId = "";
         activeSev = btn.getAttribute("data-sev") || "";
         pageOffset = 0;
         loadIssuesPage();
@@ -1119,10 +1365,61 @@
       if (deferredIds.has(issue.record_id) && !showOnlyDeferred) card.style.opacity = "0.55";
       issuesEl.appendChild(card);
     }
+    return res;
   }
+
+  const issueNavigation = window.ModQAIssueNavigation.create({
+    loadExactIssue: async (issueId) => {
+      exactIssueId = issueId;
+      activeSev = "";
+      showOnlyDeferred = false;
+      pageOffset = 0;
+      updateDeferredBadge();
+      const result = await loadIssuesPage();
+      return result ? { ok: true, result } : { ok: false, error: { message: "Worker не вернул список замечаний." } };
+    },
+    focusIssue: async (issueId, issue) => {
+      const card = [...issuesEl.querySelectorAll(".issue")].find((item) =>
+        item.dataset.issueId === issueId || item.dataset.agentIssueId === issueId
+      );
+      if (!card) return;
+      card.tabIndex = -1;
+      card.style.outline = "2px solid var(--teal)";
+      card.style.scrollMarginTop = "18px";
+      card.setAttribute("aria-label", `Найденное замечание ${issue.issue_id || issue.agent_issue_id || issue.rule_id}`);
+      card.scrollIntoView({ block: "center", behavior: "smooth" });
+      card.focus({ preventScroll: true });
+    },
+  });
+  const reportImporter = window.ModQAReportImport.create({
+    state: appState,
+    projectCall,
+    issueNavigation,
+    loadIssuesPage,
+    onAssessment: (assessment) => {
+      lastReleaseAssessment = assessment;
+      releaseNeedsRecheck = false;
+      syncProjectControls();
+    },
+    onFailure: (failure) => {
+      if (failure.stale && staleBanner) {
+        const msgEl = staleBanner.querySelector("span");
+        if (msgEl) msgEl.textContent = "⚠ Отчёт относится к другому содержимому XML. Файл сохранён без изменений. Проверьте XML заново или выберите подходящий отчёт.";
+        staleBanner.hidden = false;
+      }
+      showStartupError({ stage: failure.stage, error: failure.error, filePath: failure.filePath || startupContext?.reportPath || "" });
+      if (failure.stale) {
+        statusEl.textContent = "Снимок устарел. Рабочий XML сохранён, доступна повторная проверка.";
+      } else if (failure.stage === "report") {
+        statusEl.textContent = `Не удалось импортировать отчёт ${failure.filePath || ""}: ${failure.error?.message || failure.error}`;
+      }
+    },
+    onStatus: (message) => { statusEl.textContent = message; },
+  });
 
   let searchTimer = null;
   issueSearch?.addEventListener("input", () => {
+    exactIssueId = "";
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       pageOffset = 0;
@@ -1130,21 +1427,25 @@
     }, 200);
   });
   groupByRecCb?.addEventListener("change", () => {
+    exactIssueId = "";
     pageOffset = 0;
     loadIssuesPage();
   });
   reviewModeBtn?.addEventListener("click", () => {
+    exactIssueId = "";
     reviewMode = !reviewMode;
     reviewModeBtn.classList.toggle("primary", reviewMode);
     pageOffset = 0;
     loadIssuesPage();
   });
   deferredFilterBtn?.addEventListener("click", () => {
+    exactIssueId = "";
     showOnlyDeferred = !showOnlyDeferred;
     updateDeferredBadge();
     loadIssuesPage();
   });
   resetFiltersBtn?.addEventListener("click", () => {
+    exactIssueId = "";
     activeSev = "";
     showOnlyDeferred = false;
     if (issueSearch) issueSearch.value = "";
@@ -1152,32 +1453,40 @@
     loadIssuesPage();
   });
   prevPageBtn?.addEventListener("click", () => {
+    exactIssueId = "";
     const step = reviewMode ? 1 : PAGE_LIMIT;
     pageOffset = Math.max(0, pageOffset - step);
     loadIssuesPage();
   });
   nextPageBtn?.addEventListener("click", () => {
+    exactIssueId = "";
     const step = reviewMode ? 1 : PAGE_LIMIT;
     pageOffset += step;
     loadIssuesPage();
   });
   exportHtmlBtn?.addEventListener("click", async () => {
-    if (!currentXmlTarget) return;
-    const out = currentXmlTarget.replace(/\.xml$/i, "_qa_report.html");
-    const r = await workerCall("report.export", { format: "html", output_path: out });
+    if (!appState.canExport()) return;
+    const token = project.token;
+    const out = project.xmlPath.replace(/\.xml$/i, "_qa_report.html");
+    const r = await projectCall("report.export", { format: "html", output_path: out }, token, { exportResult: true });
+    if (!appState.isCurrentProject(token)) return;
     statusEl.textContent = r?.ok ? `HTML экспортирован: ${r.result.output_path}` : (r?.error?.message || "Ошибка экспорта");
   });
   exportJsonBtn?.addEventListener("click", async () => {
-    if (!currentXmlTarget) return;
-    const out = currentXmlTarget.replace(/\.xml$/i, "_qa_report.json");
-    const r = await workerCall("report.export", { format: "json", output_path: out });
+    if (!appState.canExport()) return;
+    const token = project.token;
+    const out = project.xmlPath.replace(/\.xml$/i, "_qa_report.json");
+    const r = await projectCall("report.export", { format: "json", output_path: out }, token, { exportResult: true });
+    if (!appState.isCurrentProject(token)) return;
     statusEl.textContent = r?.ok ? `JSON экспортирован: ${r.result.output_path}` : (r?.error?.message || "Ошибка экспорта");
   });
   compareToggleBtn?.addEventListener("click", async () => {
     if (!comparePanel) return;
+    const token = project.token;
     comparePanel.hidden = !comparePanel.hidden;
     if (!comparePanel.hidden) {
-      const r = await workerCall("runs.list");
+      const r = await projectCall("runs.list", {}, token);
+      if (!appState.isCurrentProject(token)) return;
       const runs = r?.ok ? (r.result.runs || []) : [];
       for (const sel of [cmpOldSel, cmpNewSel]) {
         if (!sel) continue;
@@ -1194,7 +1503,9 @@
     const oldId = cmpOldSel?.value || "";
     const newId = cmpNewSel?.value || "";
     if (!oldId || !newId || !cmpInfo) return;
-    const r = await workerCall("runs.compare", { old_run_id: oldId, new_run_id: newId });
+    const token = project.token;
+    const r = await projectCall("runs.compare", { old_run_id: oldId, new_run_id: newId }, token);
+    if (!appState.isCurrentProject(token)) return;
     if (!r?.ok) {
       cmpInfo.textContent = r?.error?.message || "Ошибка сравнения";
       return;
@@ -1203,23 +1514,125 @@
     cmpInfo.textContent = `Исправлено: ${d.resolved_count} · Осталось: ${d.remaining_count} · Новых: ${d.new_count}`;
   });
   exportCsvBtn?.addEventListener("click", async () => {
-    if (!currentXmlTarget) return;
-    const out = currentXmlTarget.replace(/\.xml$/i, "_qa_report.csv");
-    const r = await workerCall("report.export", { format: "csv", output_path: out });
+    if (!appState.canExport()) return;
+    const token = project.token;
+    const out = project.xmlPath.replace(/\.xml$/i, "_qa_report.csv");
+    const r = await projectCall("report.export", { format: "csv", output_path: out }, token, { exportResult: true });
+    if (!appState.isCurrentProject(token)) return;
     statusEl.textContent = r?.ok ? `CSV экспортирован: ${r.result.output_path}` : (r?.error?.message || "Ошибка экспорта");
   });
-  let bulkPreviewSha = "";
-  let bulkPreviewId = "";
-  let bulkLastOpId = "";
-  let bulkMatchedTotal = 0;
-  let bulkExcludedIds = new Set();
-
-  function invalidateBulkPreview() {
-    bulkPreviewSha = "";
-    bulkPreviewId = "";
-    bulkExcludedIds.clear();
-    if (bulkApplyBtn) bulkApplyBtn.disabled = true;
+  function renderProjectTargetStatus() {
+    const confirmed = project.opened && !project.switching;
+    const sourcePath = confirmed
+      ? project.sourcePath
+      : (selectedXmlPath || project.sourcePath || xmlInput?.value.trim() || "");
+    const workingPath = confirmed ? project.xmlPath : "";
+    const modeNames = { copy: "Работа с копией", readonly: "Только просмотр", original: "Редактирование оригинала" };
+    const mode = confirmed ? project.mode : (modeSel?.value || "copy");
+    const baseName = (workingPath || sourcePath).split(/[\\/]/).filter(Boolean).pop() || "XML не выбран";
+    if (projectTargetName) projectTargetName.textContent = baseName;
+    if (projectModeStatus) {
+      projectModeStatus.textContent = confirmed
+        ? `Режим: ${modeNames[mode] || mode}`
+        : `Выбранный режим: ${modeNames[mode] || mode}`;
+      projectModeStatus.className = `chip ${confirmed ? "info" : "warn"}`;
+    }
+    if (projectTargetConfirmation) {
+      const stateText = project.stale
+        ? "Снимок устарел"
+        : confirmed
+          ? "Цель подтверждена Worker"
+          : "Цель не подтверждена Worker";
+      projectTargetConfirmation.textContent = stateText;
+      projectTargetConfirmation.className = `chip ${project.stale ? "warn" : confirmed ? "ok" : "warn"}`;
+    }
+    if (projectSourcePath) projectSourcePath.textContent = sourcePath || "Не выбран";
+    if (projectWorkingPath) projectWorkingPath.textContent = workingPath || "Worker ещё не подтвердил рабочий файл";
   }
+
+  function renderReleaseStatus() {
+    if (!releaseStatusBox) return;
+    releaseStatusBox.hidden = !project.opened;
+    if (!project.opened) return;
+    const view = window.ModQAReleaseStatus.describe(lastReleaseAssessment, {
+      stale: project.stale,
+      dirtyDrafts: dirtyIds.size,
+      needsRecheck: releaseNeedsRecheck,
+    });
+    if (releaseReadinessStatus) {
+      releaseReadinessStatus.textContent = view.readinessText;
+      releaseReadinessStatus.className = `chip ${view.readinessClass}`;
+    }
+    if (releaseCoverageStatus) {
+      releaseCoverageStatus.textContent = view.coverageText;
+      releaseCoverageStatus.className = `chip ${view.coverageClass}`;
+    }
+    if (releaseIssueCounts) {
+      releaseIssueCounts.textContent = view.issueCountsText;
+      releaseIssueCounts.className = `chip ${view.issueCountsClass}`;
+    }
+    if (releaseDraftStatus) {
+      releaseDraftStatus.textContent = view.draftText;
+      releaseDraftStatus.className = `chip ${view.draftClass}`;
+    }
+    if (releaseStatusMessage) releaseStatusMessage.textContent = view.message;
+    if (releaseDetailsList) {
+      releaseDetailsList.innerHTML = view.details.length
+        ? view.details.map((item) => `<li>${esc(item)}</li>`).join("")
+        : "<li>Ограничений не обнаружено.</li>";
+    }
+  }
+
+  function syncProjectControls() {
+    renderProjectTargetStatus();
+    renderReleaseStatus();
+    const canExport = appState.canExport();
+    const canWrite = appState.canWrite();
+    for (const button of [exportHtmlBtn, exportJsonBtn, exportCsvBtn]) {
+      if (button) button.disabled = !canExport;
+    }
+    if (preflightReleaseBtn) preflightReleaseBtn.disabled = !project.opened;
+    bulkReplaceFeature.syncControls();
+  }
+
+  async function refreshReleaseAssessment(token = project.token) {
+    if (!appState.isCurrentProject(token)) return null;
+    try {
+      const response = await projectCall("release.preflight", {}, token);
+      if (!appState.isCurrentProject(token)) return null;
+      if (!response?.ok) {
+        lastReleaseAssessment = {
+          ready: false,
+          status: "unverified",
+          message: response?.error?.message || "Worker не вернул оценку готовности.",
+          validation_messages: [response?.error?.message || "Не удалось получить оценку готовности."],
+        };
+      } else {
+        lastReleaseAssessment = response.result || {};
+      }
+      releaseNeedsRecheck = false;
+      syncProjectControls();
+      return lastReleaseAssessment;
+    } catch (error) {
+      if (!appState.isCurrentProject(token)) return null;
+      lastReleaseAssessment = {
+        ready: false,
+        status: "unverified",
+        message: String(error),
+        validation_messages: [String(error)],
+      };
+      releaseNeedsRecheck = false;
+      syncProjectControls();
+      return lastReleaseAssessment;
+    }
+  }
+
+  function invalidateReleaseAssessment() {
+    lastReleaseAssessment = null;
+    releaseNeedsRecheck = true;
+    syncProjectControls();
+  }
+  syncProjectControls();
 
   termsToggleBtn?.addEventListener("click", () => {
     if (!termsPanel) return;
@@ -1229,8 +1642,10 @@
 
   async function runTermsSearch() {
     const query = termsQuery?.value.trim() || "";
-    if (!query || !termsList || !termsInfo) return;
-    const r = await workerCall("terms.search", { query, limit: 50 });
+    if (!query || !termsList || !termsInfo || !project.opened) return;
+    const token = project.token;
+    const r = await projectCall("terms.search", { query, limit: 50 }, token);
+    if (!appState.isCurrentProject(token)) return;
     if (!r?.ok) {
       termsInfo.textContent = r?.error?.message || "Ошибка";
       return;
@@ -1246,11 +1661,13 @@
   termsSearchBtn?.addEventListener("click", runTermsSearch);
   termsVariantsBtn?.addEventListener("click", async () => {
     const query = termsQuery?.value.trim() || "";
-    if (!query || !termsList || !termsInfo) return;
-    const r = await workerCall("terms.variants", {
+    if (!query || !termsList || !termsInfo || !project.opened) return;
+    const token = project.token;
+    const r = await projectCall("terms.variants", {
       query,
       bdd_path: bddInput.value.trim() || null,
-    });
+    }, token);
+    if (!appState.isCurrentProject(token)) return;
     if (!r?.ok) {
       termsInfo.textContent = r?.error?.message || "Ошибка";
       return;
@@ -1288,9 +1705,10 @@
     bulkReplace?.focus();
   });
   decisionsExportBtn?.addEventListener("click", async () => {
-    if (!currentXmlTarget) return;
-    const out = currentXmlTarget.replace(/\.xml$/i, "_decisions_export.json");
-    const r = await workerCall("decisions.export", { output_path: out });
+    if (!project.opened) return;
+    const token = project.token;
+    const out = project.xmlPath.replace(/\.xml$/i, "_decisions_export.json");
+    const r = await projectCall("decisions.export", { output_path: out }, token);
     if (termsInfo) {
       termsInfo.textContent = r?.ok
         ? `Экспортировано решений: ${r.result.count}`
@@ -1304,15 +1722,6 @@
     }
   });
 
-  bulkToggleBtn?.addEventListener("click", () => {
-    if (!bulkPanel) return;
-    bulkPanel.hidden = !bulkPanel.hidden;
-    if (!bulkPanel.hidden) bulkFind?.focus();
-  });
-  bulkFind?.addEventListener("input", invalidateBulkPreview);
-  bulkReplace?.addEventListener("input", invalidateBulkPreview);
-  bulkCaseCb?.addEventListener("change", invalidateBulkPreview);
-
   selectPageBtn?.addEventListener("click", () => {
     for (const cb of issuesEl.querySelectorAll(".row-select-cb")) {
       cb.checked = true;
@@ -1325,108 +1734,6 @@
     updateSelectedUi();
     invalidateBulkPreview();
   });
-  bulkScopeSel?.addEventListener("change", invalidateBulkPreview);
-
-  bulkPreviewBtn?.addEventListener("click", async () => {
-    const find = bulkFind?.value || "";
-    const replace = bulkReplace?.value ?? "";
-    if (!find) {
-      if (bulkInfo) bulkInfo.textContent = "Укажите текст для поиска.";
-      return;
-    }
-    const scope = bulkScopeSel ? bulkScopeSel.value : "all";
-    if (scope === "filtered" && selectedIds.size === 0) {
-      if (bulkInfo) bulkInfo.textContent = "Отметьте хотя бы одну запись галочкой или выберите «Весь XML».";
-      invalidateBulkPreview();
-      return;
-    }
-    const r = await workerCall("patch.bulk_replace", {
-      find,
-      replace,
-      case_sensitive: bulkCaseCb ? bulkCaseCb.checked : true,
-      dry_run: true,
-      scope,
-      record_ids: scope === "filtered" ? [...selectedIds] : null,
-    });
-    if (!r?.ok) {
-      if (bulkInfo) bulkInfo.textContent = r?.error?.message || "Ошибка предпросмотра";
-      invalidateBulkPreview();
-      return;
-    }
-    const d = r.result;
-    bulkPreviewSha = d.preview_sha256 || "";
-    bulkPreviewId = d.preview_id || "";
-    bulkMatchedTotal = d.matched_records || 0;
-    bulkExcludedIds.clear();
-    if (bulkApplyBtn) bulkApplyBtn.disabled = bulkMatchedTotal === 0;
-    function refreshBulkSummary() {
-      if (!bulkInfo) return;
-      const toApply = Math.max(0, bulkMatchedTotal - bulkExcludedIds.size);
-      bulkInfo.textContent =
-        `Найдено записей: ${bulkMatchedTotal} (к применению: ${toApply}, исключено: ${bulkExcludedIds.size}), ` +
-        `вхождений: ${d.occurrences}, пропущено скриптов: ${d.skipped_protected}.`;
-      if (bulkApplyBtn) bulkApplyBtn.disabled = toApply === 0;
-    }
-    refreshBulkSummary();
-    if (bulkSamples) {
-      bulkSamples.innerHTML = (d.samples || []).map((s) =>
-        `<label style="display:flex;align-items:baseline;gap:6px;margin-top:3px;padding:3px 6px;border-left:2px solid var(--line);cursor:pointer">` +
-        `<input type="checkbox" class="bulk-row-cb" data-rec="${esc(s.record_id)}" checked>` +
-        `<span><code>${esc(s.record_id)}</code>: <span class="hl-del">${esc(s.before)}</span> → <span class="hl-ins">${esc(s.after)}</span></span></label>`
-      ).join("");
-      for (const cb of bulkSamples.querySelectorAll(".bulk-row-cb")) {
-        cb.addEventListener("change", () => {
-          const rid = cb.getAttribute("data-rec") || "";
-          if (cb.checked) bulkExcludedIds.delete(rid);
-          else if (rid) bulkExcludedIds.add(rid);
-          refreshBulkSummary();
-        });
-      }
-    }
-  });
-
-  bulkApplyBtn?.addEventListener("click", async () => {
-    if (!bulkPreviewSha || !bulkPreviewId) return;
-    const scope = bulkScopeSel ? bulkScopeSel.value : "all";
-    const r = await workerCall("patch.bulk_replace", {
-      find: bulkFind?.value || "",
-      replace: bulkReplace?.value ?? "",
-      case_sensitive: bulkCaseCb ? bulkCaseCb.checked : true,
-      dry_run: false,
-      scope,
-      record_ids: scope === "filtered" ? [...selectedIds] : null,
-      exclude_record_ids: [...bulkExcludedIds],
-      preview_sha256: bulkPreviewSha,
-      preview_id: bulkPreviewId,
-    });
-    if (!r?.ok) {
-      if (bulkInfo) bulkInfo.textContent = r?.error?.message || "Ошибка применения пакета";
-      return;
-    }
-    bulkLastOpId = r.result?.op_id || "";
-    if (r.result?.sha256) knownSha = r.result.sha256;
-    if (bulkUndoBtn) bulkUndoBtn.hidden = !bulkLastOpId;
-    invalidateBulkPreview();
-    if (bulkInfo) {
-      bulkInfo.textContent = `Применено записей: ${r.result.applied_records} (вхождений: ${r.result.occurrences}, op_id: ${bulkLastOpId}).`;
-    }
-    loadIssuesPage();
-  });
-
-  bulkUndoBtn?.addEventListener("click", async () => {
-    if (!bulkLastOpId) return;
-    const r = await workerCall("history.undo", { op_id: bulkLastOpId });
-    if (r?.ok) {
-      if (r.result?.sha256) knownSha = r.result.sha256;
-      if (bulkInfo) bulkInfo.textContent = `Пакет ${bulkLastOpId} безопасно отменён.`;
-      bulkLastOpId = "";
-      bulkUndoBtn.hidden = true;
-      loadIssuesPage();
-    } else if (bulkInfo) {
-      bulkInfo.textContent = r?.error?.message || "Не удалось отменить пакет";
-    }
-  });
-
   helpBtn?.addEventListener("click", () => {
     if (helpPanel) helpPanel.hidden = !helpPanel.hidden;
   });
@@ -1510,47 +1817,79 @@
   });
 
   stopCheckBtn?.addEventListener("click", async () => {
+    const token = project.token;
+    if (!appState.canCancelRun(token)) return;
     stopCheckBtn.disabled = true;
     statusEl.textContent = "Остановка проверки…";
     let cancelled = false;
     try {
-      const cancelPromise = workerCall("check.cancel", {});
+      const cancelPromise = projectCall("check.cancel", {}, token);
       const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 2500));
       const res = await Promise.race([cancelPromise, timeoutPromise]);
       cancelled = Boolean(res?.ok);
+      if (!appState.isCurrentProject(token)) return;
     } catch {
       cancelled = false;
     }
     if (!cancelled) {
       await invoke("engine_stop_check");
+      appState.markWorkerRestarted();
+      window.ModQAProgress?.clear({ bar: liveBar, fill: liveBarFill, text: liveBarText });
+      statusEl.textContent = "Worker перезапущен. Перед дальнейшей работой откройте и проверьте XML заново.";
+      syncProjectControls();
       setTimeout(() => refreshEngineBadge(false), 200);
+    } else {
+      window.ModQAProgress?.clear({ bar: liveBar, fill: liveBarFill, text: liveBarText });
+      statusEl.textContent = "Проверка остановлена. Завершённый снимок отсутствует, экспорт недоступен.";
     }
   });
 
   preflightReleaseBtn?.addEventListener("click", async () => {
-    if (!currentXmlTarget) {
+    if (!project.opened) {
       statusEl.textContent = "Сначала откройте и проверьте XML.";
       return;
     }
-    const r = await workerCall("release.preflight", {});
-    if (!r?.ok) {
-      statusEl.textContent = `Ошибка проверки перед релизом: ${r?.error?.message || "неизвестно"}`;
+    const token = project.token;
+    const pf = await refreshReleaseAssessment(token);
+    if (!appState.isCurrentProject(token)) return;
+    if (!pf) {
+      statusEl.textContent = "Не удалось получить оценку готовности от Worker.";
       return;
     }
-    const pf = r.result || {};
-    const icon = pf.ready ? "✓" : "⚠";
-    statusEl.textContent = `${icon} Релиз (${pf.status}): ${pf.message || ""} [ошибок: ${pf.blocking_errors ?? 0}, предупр.: ${pf.warnings ?? 0}, черновиков: ${pf.pending_drafts ?? 0}]`;
+    statusEl.textContent = `${pf.ready ? "✓" : "⚠"} Релиз (${pf.status}): ${pf.message || ""} [ошибок: ${pf.blocking_errors ?? 0}, предупр.: ${pf.warnings ?? 0}, черновиков: ${pf.pending_drafts ?? 0}]`;
   });
 
   runBtn.addEventListener("click", async () => {
+    await settingsReady;
     const xmlPath = xmlInput.value.trim();
     if (!xmlPath) {
       statusEl.textContent = "Укажите или выберите XML-файл.";
       return;
     }
-    if (!forceNextRun && currentXmlTarget && currentXmlTarget === xmlPath && knownSha && lastTotalSignals > 0 && resumePrompt) {
+    const inspection = await ensureSourceReady(xmlPath);
+    if (!inspection) {
+      statusEl.textContent = "Не удалось прочитать XML. Выберите другой файл или повторите попытку.";
+      showStartupError({ stage: "xml", error: "Не удалось прочитать XML при предварительной проверке.", filePath: xmlPath });
+      return;
+    }
+    const mode = modeSel ? modeSel.value : "copy";
+    if (!forceNextRun && project.sourcePath === xmlPath && project.mode === mode && project.knownSha && runState.totalSignals > 0 && resumePrompt) {
       resumePrompt.hidden = false;
       return;
+    }
+    const chosen = selectedAnalyzers();
+    if (chosen.length === 0) {
+      statusEl.textContent = "Не выбран ни один модуль проверки. Отметьте хотя бы один анализатор.";
+      return;
+    }
+    const previousToken = project.token;
+    if (project.opened && dirtyIds.size > 0) {
+      statusEl.textContent = "Сохраняю черновики перед переключением проекта…";
+      const draftsSaved = await persistDirtyDrafts(previousToken);
+      if (!draftsSaved || !appState.isCurrentProject(previousToken)) {
+        statusEl.textContent = "Не удалось сохранить все черновики. Переход отменён, текущий проект оставлен открытым.";
+        return;
+      }
     }
     const doForce = forceNextRun;
     forceNextRun = false;
@@ -1559,68 +1898,77 @@
     if (bddInput) bddInput.disabled = true;
     if (pickBddBtn) pickBddBtn.disabled = true;
     if (restartEngineBtn) restartEngineBtn.disabled = true;
-    if (stopCheckBtn) { stopCheckBtn.hidden = false; stopCheckBtn.disabled = false; }
+    if (stopCheckBtn) { stopCheckBtn.hidden = true; stopCheckBtn.disabled = false; }
     statusEl.textContent = "Открытие проекта…";
-    statsEl.innerHTML = "";
-    issuesEl.innerHTML = "";
 
     try {
-      let targetXml = xmlPath;
-      const mode = modeSel ? modeSel.value : "copy";
-      if (mode === "copy") {
-        targetXml = await invoke("create_working_copy", { srcXml: xmlPath });
-        xmlInput.value = targetXml;
-      }
-      const openRes = await workerCall("project.open", {
-        xml_path: targetXml,
-        profile_id: profileSel.value,
-        read_only: mode === "readonly",
-      });
-      if (!openRes?.ok) {
-        statusEl.textContent = "Ошибка открытия: " + (openRes?.error?.message || "неизвестно");
+      const opened = await projectOpenFlow.open(xmlPath);
+      if (!opened.ok) {
+        if (!opened.stale) {
+          const reason = opened.error || opened.openResult?.error?.message || "неизвестно";
+          statusEl.textContent = project.opened
+            ? `${opened.stage === "copy" ? "Ошибка создания копии" : "Ошибка открытия"}: ${reason}`
+            : `Worker не подтвердил цель проекта. Запись и экспорт заблокированы до повторного открытия. ${reason}`;
+          if (!opened.cancelled) {
+            showStartupError({ stage: opened.stage === "open" ? "open" : "startup", error: reason, filePath: opened.targetPath || opened.sourcePath || xmlPath });
+          }
+        }
         return;
       }
-      const runTok = appState.resetForProject(targetXml, profileSel.value);
+      const targetXml = opened.targetPath;
+      const runTok = opened.projectToken;
       if (recentBox) recentBox.hidden = true;
-      statusEl.textContent = "Проверка выполняется…";
+      statusEl.textContent = "Подготовка проекта к проверке…";
       if (liveBar && liveBarFill && liveBarText) {
         liveBar.hidden = false;
         liveBarFill.classList.add("indeterminate");
         liveBarText.textContent = "Чтение XML…";
       }
-      const chosen = selectedAnalyzers();
-      if (chosen.length === 0) {
-        statusEl.textContent = "Не выбран ни один модуль проверки. Отметьте хотя бы один анализатор.";
-        if (liveBar) liveBar.hidden = true;
-        return;
-      }
       // Restore saved drafts from SQLite for this project (AUD-05)
-      draftStore.clear();
+      let draftLoadError = "";
       try {
-        const dr = await workerCall("draft.list", {});
+        const dr = await projectCall("draft.list", {}, runTok);
+        if (!appState.isCurrentProject(runTok)) return;
         if (dr?.ok) {
           for (const d of dr.result?.drafts || []) {
-            draftStore.set(d.record_id, d);
+            draftController.put(d.record_id, d);
           }
+        } else {
+          draftLoadError = dr?.error?.message || "ошибка чтения черновиков";
         }
-      } catch {}
-      const checkRes = await workerCall("check.start", {
+      } catch (error) {
+        draftLoadError = String(error);
+      }
+      if (!appState.beginRun(runTok)) return;
+      if (stopCheckBtn) { stopCheckBtn.hidden = false; stopCheckBtn.disabled = false; }
+      statusEl.textContent = "Проверка выполняется…";
+      const checkRes = await projectCall("check.start", {
         analyzers: chosen,
         language_tool: chosen.includes("grammar"),
         bdd_path: bddInput.value.trim() || null,
         force: doForce,
-      });
+      }, runTok);
       if (!appState.isCurrentProject(runTok)) return; // discard stale response from previous project (AUD2-13)
       if (!checkRes?.ok) {
+        appState.failRun(runTok);
         statusEl.textContent = "Ошибка проверки: " + (checkRes?.error?.message || "неизвестно");
+        showStartupError({ stage: "run", error: checkRes?.error || "Worker вернул ошибку проверки.", filePath: project.xmlPath || xmlPath });
+        return;
+      }
+      if (checkRes.result?.cancelled) {
+        appState.cancelRun(runTok);
+        window.ModQAProgress?.clear({ bar: liveBar, fill: liveBarFill, text: liveBarText });
+        statusEl.textContent = "Проверка остановлена. Завершённый снимок отсутствует, экспорт недоступен.";
         return;
       }
       const sum = checkRes.result?.summary || {};
       const total = sum.total ?? 0;
-      currentXmlTarget = targetXml;
-      knownSha = openRes.result?.project?.file_sha256 || "";
+      appState.completeRun(runTok, {
+        runId: checkRes.result?.run_id || "",
+        totalSignals: sum.unique_records || sum.total_signals || 0,
+      });
       if (staleBanner) staleBanner.hidden = true;
-      resolvedIds = new Set();
+      resolvedIds.clear();
       pageOffset = 0;
       activeSev = "";
       try {
@@ -1633,104 +1981,216 @@
         const hasBlocking = ((bySev.error || 0) + (bySev.critical || 0)) > 0;
         const updated = await invoke("add_recent_project", {
           xmlPath: targetXml,
-          profileId: profileSel.value,
+          profileId: project.profileId,
           issuesLeft: total,
           recordCount: checkedN || null,
           coveragePct: realCov,
           lastStatus: hasBlocking ? "blocked" : (realCov === 100 ? "ready" : "partial"),
         });
+        if (!appState.isCurrentProject(runTok)) return;
         if (updated?.recent_projects) renderRecent(updated.recent_projects);
       } catch {}
+      await refreshReleaseAssessment(runTok);
+      if (!appState.isCurrentProject(runTok)) return;
       const cacheNote = checkRes.result?.cache_hit ? " (из кэша)" : "";
-      statusEl.textContent = `Готово${cacheNote}: проверено ${sum.records_checked ?? "?"} записей, найдено ${total} замечаний.`;
+      clearStartupError();
+      statusEl.textContent = `Готово${cacheNote}: проверено ${sum.records_checked ?? "?"} записей, найдено ${total} замечаний.${draftLoadError ? ` Не удалось восстановить часть черновиков: ${draftLoadError}` : ""}`;
       await loadIssuesPage();
     } catch (err) {
+      if (project.opened) appState.failRun(project.token);
       statusEl.textContent = "Ошибка: " + err;
+      showStartupError({ stage: "run", error: String(err), filePath: project.xmlPath || xmlPath });
     } finally {
-      runBtn.disabled = false;
+      runBtn.disabled = selectedAnalyzers().length === 0;
       if (bddInput) bddInput.disabled = false;
       if (pickBddBtn) pickBddBtn.disabled = false;
       if (restartEngineBtn) restartEngineBtn.disabled = false;
       if (stopCheckBtn) stopCheckBtn.hidden = true;
+      syncProjectControls();
       probeBddStatus();
     }
   });
 
   recheckStaleBtn?.addEventListener("click", () => {
     if (staleBanner) staleBanner.hidden = true;
+    forceNextRun = true;
     runBtn.click();
   });
   dismissStaleBtn?.addEventListener("click", () => {
     if (staleBanner) staleBanner.hidden = true;
   });
-  let syncInFlight = false;
-  async function syncExternalChanges() {
-    if (syncInFlight || !currentXmlTarget || !knownSha || runBtn.disabled) return;
-    syncInFlight = true;
-    try {
-      const r = await workerCall("project.sync_external");
-      if (!r?.ok || !r.result?.changed) return;
-      if (r.result.synced) {
-        knownSha = r.result.current_sha256 || knownSha;
-        const nMod = (r.result.modified_ids || []).length;
-        if (nMod > 0) {
-          if (dirtyIds.size === 0) {
-            await loadIssuesPage();
-          }
-          statusEl.textContent =
-            `Синхронизировано с внешними правками: ${nMod} зап. ` +
-            `(убрано замеч.: ${r.result.removed_issues ?? 0}, новых: ${r.result.added_issues ?? 0}).`;
-          if (staleBanner) staleBanner.hidden = true;
-        }
-      } else if (staleBanner) {
-        const ds = r.result.diff_summary;
-        const msgEl = staleBanner.querySelector("span");
-        if (msgEl && ds) {
-          msgEl.textContent =
-            `⚠ Файл XML изменён извне (добавлено: ${ds.added_count}, удалено: ${ds.removed_count}, изменено: ${ds.modified_count}). Черновики сохранены.`;
-        }
-        staleBanner.hidden = false;
-      }
-    } finally {
-      syncInFlight = false;
+  const externalSync = window.ModQAExternalSync.create({
+    state: appState,
+    project,
+    projectCall,
+    dirtyIds,
+    loadIssuesPage,
+    statusEl,
+    staleBanner,
+    refreshReleaseAssessment,
+    shouldPause: () => Boolean(runBtn?.disabled),
+  });
+  externalSync.start();
+
+  let startupContext = { xmlPath: "", reportPath: "", issueId: "" };
+
+  function showStartupError({ stage = "startup", error = "", filePath = "" } = {}) {
+    const detail = window.ModQAStartupErrors.describe({ stage, error, filePath });
+    if (startupErrorText) startupErrorText.textContent = detail.message;
+    if (startupErrorPanel) {
+      startupErrorPanel.hidden = false;
+      startupErrorPanel.dataset.kind = detail.kind;
+      startupErrorPanel.dataset.action = detail.action;
     }
   }
 
-  window.addEventListener("focus", syncExternalChanges);
-  setInterval(syncExternalChanges, 3000);
+  function clearStartupError() {
+    if (startupErrorPanel) {
+      startupErrorPanel.hidden = true;
+      delete startupErrorPanel.dataset.kind;
+      delete startupErrorPanel.dataset.action;
+    }
+  }
 
-  loadUserSettings();
+  async function openStartupProject(xmlPath) {
+    const sourcePath = String(xmlPath || "").trim();
+    if (!sourcePath) {
+      showStartupError({ stage: "xml", error: "В аргументах запуска не указан путь к XML." });
+      return null;
+    }
+    let inspection;
+    try {
+      inspection = await selectXmlSource(sourcePath);
+    } catch (error) {
+      showStartupError({ stage: "xml", error: String(error), filePath: sourcePath });
+      return null;
+    }
+    if (!inspection) {
+      showStartupError({ stage: "xml", error: "Не удалось прочитать XML при предварительной проверке.", filePath: sourcePath });
+      return null;
+    }
+    const opened = await projectOpenFlow.open(sourcePath);
+    if (!opened.ok) {
+      if (!opened.cancelled) {
+        showStartupError({
+          stage: opened.stage === "open" ? "open" : "startup",
+          error: opened.error || opened.openResult?.error?.message || "Не удалось открыть XML.",
+          filePath: opened.targetPath || opened.sourcePath || sourcePath,
+        });
+      }
+      return null;
+    }
+    if (recentBox) recentBox.hidden = true;
+    return opened.projectToken;
+  }
+
+  async function importReportForCurrentProject(reportPath, issueId = "") {
+    const path = String(reportPath || "").trim();
+    if (!path) return false;
+    startupContext.reportPath = path;
+    const token = project.token;
+    if (!project.opened || !appState.isCurrentProject(token)) {
+      showStartupError({ stage: "open", error: "Сначала откройте XML для выбранного отчёта.", filePath: startupContext.xmlPath || path });
+      return false;
+    }
+    const result = await reportImporter.importReport({ reportPath: path, issueId, token });
+    if (!result.ok && result.stage === "report_validation") return true;
+    if (result.ok && !result.validationErrors?.length) clearStartupError();
+    return result.ok;
+  }
+
+  async function openAndImportStartupContext() {
+    const sourcePath = String(startupContext.xmlPath || xmlInput?.value || "").trim();
+    if (!sourcePath) {
+      showStartupError({ stage: "xml", error: "Выберите XML перед импортом отчёта.", filePath: startupContext.reportPath });
+      return false;
+    }
+    if (!project.opened || project.sourcePath !== sourcePath) {
+      const token = await openStartupProject(sourcePath);
+      if (token === null) return false;
+    }
+    if (startupContext.reportPath) {
+      return importReportForCurrentProject(startupContext.reportPath, startupContext.issueId);
+    }
+    clearStartupError();
+    statusEl.textContent = "XML открыт. Проверка не запускалась. Нажмите «Проверить», если нужен новый анализ.";
+    return true;
+  }
+
+  chooseAnotherReportBtn?.addEventListener("click", async () => {
+    try {
+      const path = await invoke("pick_report_json");
+      if (!path) return;
+      startupContext.reportPath = path;
+      await openAndImportStartupContext();
+    } catch (error) {
+      showStartupError({ stage: "report", error: String(error), filePath: startupContext.reportPath });
+    }
+  });
+
+  retryStartupBtn?.addEventListener("click", async () => {
+    await openAndImportStartupContext();
+  });
+
+  restartStartupEngineBtn?.addEventListener("click", () => {
+    restartEngineBtn?.click();
+  });
+
+  recheckStartupBtn?.addEventListener("click", () => {
+    forceNextRun = true;
+    runBtn.click();
+  });
+
+  chooseStartupXmlBtn?.addEventListener("click", async () => {
+    try {
+      const path = await invoke("pick_xml");
+      if (!path) return;
+      startupContext.xmlPath = path;
+      await selectXmlSource(path);
+      await openAndImportStartupContext();
+    } catch (error) {
+      showStartupError({ stage: "xml", error: String(error), filePath: startupContext.xmlPath });
+    }
+  });
+
+  dismissStartupErrorBtn?.addEventListener("click", clearStartupError);
+
+  settingsReady = loadUserSettings();
   refreshEngineBadge(false).then(async () => {
-    await Promise.all([loadAnalyzersCatalog(), loadRulesCatalog()]);
+    await settingsReady;
+    await Promise.all([loadAnalyzersCatalog(), loadRulesCatalog(), loadBddCatalog()]);
     try {
       const sargs = await invoke("get_startup_args");
-      if (sargs?.xml_path) {
-        xmlInput.value = sargs.xml_path;
-        await inspectSelectedXml(sargs.xml_path);
-        if (sargs.report_json) {
-          const oRes = await workerCall("project.open", {
-            xml_path: sargs.xml_path,
-            profile_id: profileSel.value,
-            read_only: (modeSel ? modeSel.value : "copy") === "readonly",
-          });
-          if (oRes?.ok) {
-            currentXmlTarget = sargs.xml_path;
-            knownSha = oRes.result?.project?.file_sha256 || "";
-            const imp = await workerCall("report.import_json", { report_path: sargs.report_json });
-            if (imp?.ok) {
-              if (recentBox) recentBox.hidden = true;
-              if (imp.result?.stale && staleBanner) staleBanner.hidden = false;
-              if (sargs.issue_id && issueSearch) issueSearch.value = sargs.issue_id;
-              await loadIssuesPage();
-              if (sargs.issue_id && issuesEl.children.length === 0) {
-                statusEl.textContent = `Замечание «${sargs.issue_id}» не найдено (возможно, уже исправлено).`;
-              } else {
-                statusEl.textContent = `Снимок CLI импортирован (${imp.result.imported_issues} замеч.) без повторного анализа.`;
-              }
-            }
-          }
+      startupContext = {
+        xmlPath: sargs?.xml_path || "",
+        reportPath: sargs?.report_json || "",
+        issueId: sargs?.issue_id || "",
+      };
+      if (startupContext.xmlPath) {
+        const token = await openStartupProject(startupContext.xmlPath);
+        if (token === null) return;
+        if (startupContext.reportPath) {
+          await importReportForCurrentProject(startupContext.reportPath, startupContext.issueId);
+        } else if (startupContext.issueId) {
+          statusEl.textContent = `Для перехода по ID «${startupContext.issueId}» нужен снимок этого запуска. Передайте --report-json <report.json>. Повторный анализ не запускался.`;
+          if (recentBox) recentBox.hidden = true;
         }
+      } else if (startupContext.reportPath || startupContext.issueId) {
+        showStartupError({
+          stage: "xml",
+          error: "В аргументах запуска не найден путь к существующему XML. Выберите XML, затем повторите импорт.",
+          filePath: startupContext.reportPath,
+        });
       }
-    } catch {}
+    } catch (error) {
+      showStartupError({
+        stage: "startup",
+        error: String(error),
+        filePath: startupContext.reportPath || startupContext.xmlPath,
+      });
+      statusEl.textContent = `Ошибка запуска проекта или импорта отчёта: ${String(error)}`;
+    }
+  }).catch((error) => {
+    showStartupError({ stage: "worker", error: String(error), filePath: startupContext.xmlPath || startupContext.reportPath });
   });
 })();

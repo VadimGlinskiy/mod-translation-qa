@@ -68,6 +68,8 @@ $arguments = @(
     "--collect-all", "pymorphy3_dicts_ru",
     "--copy-metadata", "mod-translation-qa",
     "--copy-metadata", "language_tool_python",
+    "--add-data", ((Join-Path $repoRoot "src\mod_translation_qa\profiles") + ";mod_translation_qa\profiles"),
+    "--add-data", ((Join-Path $repoRoot "src\mod_translation_qa\storage\migrations") + ";mod_translation_qa\storage\migrations"),
     "--distpath", $outputRoot,
     "--workpath", $workRoot,
     "--specpath", $workRoot,

@@ -4,3 +4,6 @@
 {"request_id":"4","method":"project.open","params":{"xml_path":"D:/mods/example.xml","profile_id":"skyrim","read_only":true}}
 {"request_id":"5","method":"check.start","params":{"language_tool":false}}
 {"request_id":"6","method":"issues.list","params":{"offset":0,"limit":50}}
+{"request_id":"6a","method":"issues.list","params":{"issue_id":"qai_0123456789abcdef0123","offset":0,"limit":1,"group_by_record":false}}
+{"request_id":"7","method":"report.import_json","params":{"report_path":"D:/mods/example_report.json"}}
+{"request_id":"8","method":"release.preflight","params":{"mandatory_analyzers":["technical","game_rules"]}}

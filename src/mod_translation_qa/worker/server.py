@@ -70,11 +70,13 @@ class WorkerServer:
         self._draft_revisions: dict[str, int] = {}
         self._xml_revision: int = 0
         self._result_stale: bool = False
+        self._last_result_validation_errors: list[str] = []
         self._dirty_record_ids: set[str] = set()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "engine.info": self._engine_info,
             "engine.health": self._engine_health,
             "profiles.list": self._profiles_list,
+            "bdd.list": self._bdd_list,
             "analyzers.list": self._analyzers_list,
             "rules.catalog": self._rules_catalog,
             "project.inspect": self._project_inspect,
@@ -126,6 +128,12 @@ class WorkerServer:
         if self.project is None or self.editor is None:
             raise ServiceError("bad_request", "no project is open; call project.open first")
         return self.project, self.editor
+
+    def _require_writable_project(self) -> tuple[ProjectService, EditingService]:
+        proj, editor = self._require_project()
+        if proj.read_only or editor.read_only:
+            raise ServiceError("forbidden", "project is opened in read-only mode")
+        return proj, editor
 
     def handle_line(self, raw_line: str) -> None:
         if len(raw_line.encode("utf-8")) > MAX_LINE_BYTES:
@@ -204,6 +212,7 @@ class WorkerServer:
         self.last_run_id = ""
         self.last_cache_key = ""
         self.last_summary = {}
+        self._last_result_validation_errors = []
         self._baseline_translations = {}
         self._run_snapshots = {}
         self._draft_revisions = {}
@@ -232,6 +241,44 @@ class WorkerServer:
         return _h_rules_catalog()
 
     # --- Project lifecycle ---
+    def _bdd_list(self, _params: dict[str, Any]) -> dict[str, Any]:
+        """List built-in game BDD databases under `<root>/data/<game>/`."""
+        labels = {
+            "skyrim": "Skyrim",
+            "fallout4": "Fallout 4",
+            "fallout3": "Fallout 3",
+            "vegas": "Fallout: New Vegas",
+            "oblivion": "Oblivion",
+            "morrowind": "Morrowind",
+        }
+        order = ["skyrim", "fallout4", "fallout3", "vegas", "oblivion", "morrowind"]
+        candidates = [
+            Path(sys.executable).resolve().parent / "data" if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3] / "data",
+            Path(__file__).resolve().parents[3] / "data",
+            Path.cwd() / "data",
+        ]
+        data_root = next((p for p in candidates if p.is_dir()), None)
+        items: list[dict[str, Any]] = []
+        if data_root is not None:
+            for gid in order:
+                gdir = data_root / gid
+                if not gdir.is_dir():
+                    continue
+                gz = sorted(gdir.glob("*.xml.gz"))
+                sq = gdir / "bdd.sqlite"
+                chosen = gz[0] if gz else (sq if sq.is_file() else None)
+                if chosen is None:
+                    continue
+                items.append({
+                    "game": gid,
+                    "label": labels.get(gid, gid),
+                    "path": str(chosen.resolve()),
+                    "file_name": chosen.name,
+                    "unpacked": sq.is_file() and sq.stat().st_size > 0,
+                    "size_bytes": chosen.stat().st_size,
+                })
+        return {"databases": items, "data_root": str(data_root) if data_root else ""}
+
     def _project_inspect(self, params: dict[str, Any]) -> dict[str, Any]:
         return _h_project_inspect(params)
 
@@ -675,6 +722,7 @@ class WorkerServer:
             result.summary["total"] = len(kept)
             result.summary["suppressed_by_decisions"] = suppressed
         self.last_result = result
+        self._last_result_validation_errors = []
         self._result_stale = False
         self._dirty_record_ids.clear()
         if proj.state is not None:
@@ -758,9 +806,18 @@ class WorkerServer:
         self._pause_event.clear()
         return {"paused": False, "run_id": self.last_run_id}
 
-    @staticmethod
-    def _serialize_issue(issue: Any, index: int) -> dict[str, Any]:
-        return _h_serialize_issue(issue, index)
+    def _serialize_issue(self, issue: Any, index: int, *, include_agent_issue_id: bool = False) -> dict[str, Any]:
+        serialized = _h_serialize_issue(issue, index)
+        if include_agent_issue_id:
+            file_sha256 = str(getattr(self.last_result, "file_sha256", "") or "")
+            if file_sha256:
+                try:
+                    from mod_translation_qa.agent_api import agent_issue_id
+
+                    serialized["agent_issue_id"] = agent_issue_id(issue, file_sha256)
+                except (AttributeError, TypeError, ValueError):
+                    serialized["agent_issue_id"] = ""
+        return serialized
 
     # --- Issues ---
     def _issues_list(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -771,6 +828,7 @@ class WorkerServer:
         rule_filter = str(params.get("rule") or "")
         sev_filter = str(params.get("severity") or "")
         q = str(params.get("q") or "").strip().lower()
+        issue_id_filter = str(params.get("issue_id") or "").strip()
         group_by_record = bool(params.get("group_by_record", False))
         raw_only_ids = params.get("only_record_ids")
         only_ids = {str(x) for x in raw_only_ids} if isinstance(raw_only_ids, list) else None
@@ -791,6 +849,18 @@ class WorkerServer:
         def _matches(issue: Any) -> bool:
             if only_ids is not None and issue.record_id not in only_ids:
                 return False
+            if issue_id_filter:
+                issue_ids = {str(getattr(issue, "issue_id", "") or "")}
+                file_sha256 = str(getattr(self.last_result, "file_sha256", "") or "")
+                if file_sha256:
+                    try:
+                        from mod_translation_qa.agent_api import agent_issue_id
+
+                        issue_ids.add(agent_issue_id(issue, file_sha256))
+                    except (AttributeError, TypeError, ValueError):
+                        pass
+                if issue_id_filter not in issue_ids:
+                    return False
             if rule_filter and issue.rule_id != rule_filter:
                 return False
             if sev_filter:
@@ -821,7 +891,7 @@ class WorkerServer:
                 cur = grouped.get(rid)
                 rank = sev_rank.get(i.severity.value, 0)
                 if cur is None:
-                    item = self._serialize_issue(i, idx)
+                    item = self._serialize_issue(i, idx, include_agent_issue_id=True)
                     item["issue_count"] = 1
                     item["all_rules"] = [i.rule_id]
                     item["_rank"] = rank
@@ -831,7 +901,7 @@ class WorkerServer:
                     if i.rule_id not in cur["all_rules"]:
                         cur["all_rules"].append(i.rule_id)
                     if rank > cur["_rank"]:
-                        best = self._serialize_issue(i, idx)
+                        best = self._serialize_issue(i, idx, include_agent_issue_id=True)
                         best["issue_count"] = cur["issue_count"]
                         best["all_rules"] = cur["all_rules"]
                         best["_rank"] = rank
@@ -842,7 +912,10 @@ class WorkerServer:
             page = rows[offset : offset + limit]
             total = len(rows)
         else:
-            page = [self._serialize_issue(i, idx) for idx, i in filtered[offset : offset + limit]]
+            page = [
+                self._serialize_issue(i, idx, include_agent_issue_id=True)
+                for idx, i in filtered[offset : offset + limit]
+            ]
             total = len(filtered)
 
         return {
@@ -1218,7 +1291,7 @@ class WorkerServer:
         return {"record_id": record_id, **detail}
 
     def _patch_apply(self, params: dict[str, Any]) -> dict[str, Any]:
-        proj, editor = self._require_project()
+        proj, editor = self._require_writable_project()
         record_id = str(params.get("record_id") or "")
         res = editor.apply_single_edit(
             record_id,
@@ -1259,14 +1332,15 @@ class WorkerServer:
         return res
 
     def _patch_bulk_replace(self, params: dict[str, Any]) -> dict[str, Any]:
-        _proj, editor = self._require_project()
+        dry_run = bool(params.get("dry_run", True))
+        _proj, editor = self._require_project() if dry_run else self._require_writable_project()
         raw_ids = params.get("record_ids")
         raw_excl = params.get("exclude_record_ids")
         res = editor.preview_or_apply_bulk_replace(
             params.get("find"),  # type: ignore[arg-type]
             params.get("replace"),  # type: ignore[arg-type]
             case_sensitive=bool(params.get("case_sensitive", True)),
-            dry_run=bool(params.get("dry_run", True)),
+            dry_run=dry_run,
             scope=str(params.get("scope") or "all"),
             record_ids=raw_ids if isinstance(raw_ids, list) else None,
             exclude_record_ids=raw_excl if isinstance(raw_excl, list) else None,
@@ -1292,7 +1366,7 @@ class WorkerServer:
         return {"operations": [op.to_dict() for op in editor.operations.values()]}
 
     def _history_undo(self, params: dict[str, Any]) -> dict[str, Any]:
-        _proj, editor = self._require_project()
+        _proj, editor = self._require_writable_project()
         res = editor.undo_operation(str(params.get("op_id") or ""))
         self._xml_revision += 1
         self._result_stale = True
@@ -1390,9 +1464,32 @@ class WorkerServer:
         if not isinstance(data, dict):
             raise ServiceError("bad_request", "report JSON must be an object")
 
+        report_sha = str(data.get("file_sha256") or "")
+        current_sha = sha256_file(proj.xml_path) if proj.xml_path.is_file() else ""
+        if not report_sha or not current_sha or report_sha != current_sha:
+            raise ServiceError(
+                "conflict",
+                "Отчёт не соответствует содержимому открытого XML. Файл сохранён без изменений, выполните повторную проверку.",
+            )
+
+        schema_version = str(data.get("schema_version") or "")
+        validation_errors: list[str] = []
+        if not schema_version:
+            validation_errors.append("schema_version_missing")
+        elif schema_version != "1.0":
+            validation_errors.append("schema_version_unsupported")
         issues: list[Issue] = []
-        for raw in data.get("issues") or []:
+        raw_issues = data.get("issues")
+        if not isinstance(raw_issues, list):
+            validation_errors.append("issues_invalid")
+            raw_issues = []
+        issue_ids_missing = sum(
+            1 for raw in raw_issues
+            if isinstance(raw, dict) and not str(raw.get("issue_id") or "").strip()
+        )
+        for raw in raw_issues:
             if not isinstance(raw, dict):
+                validation_errors.append("issue_schema_invalid")
                 continue
             try:
                 sev = Severity(str(raw.get("severity") or "info"))
@@ -1402,52 +1499,77 @@ class WorkerServer:
                 cat = IssueCategory(str(raw.get("category") or "technical"))
             except ValueError:
                 cat = IssueCategory.TECHNICAL
-            issues.append(Issue(
-                record_id=str(raw.get("record_id") or ""),
-                record_uid=str(raw.get("record_uid") or raw.get("record_id") or ""),
-                record_ordinal=int(raw.get("record_ordinal") or 0),
-                analyzer=str(raw.get("analyzer") or "imported"),
-                rule_id=str(raw.get("rule_id") or "imported"),
-                severity=sev,
-                category=cat,
-                message=str(raw.get("message") or ""),
-                original_text=str(raw.get("original_text") or ""),
-                translated_text=str(raw.get("translated_text") or ""),
-                original_fragment=str(raw.get("original_fragment") or ""),
-                suggestion=raw.get("suggestion"),
-            ))
+            try:
+                issues.append(Issue(
+                    issue_id=str(raw.get("issue_id") or ""),
+                    record_id=str(raw.get("record_id") or ""),
+                    record_uid=str(raw.get("record_uid") or raw.get("record_id") or ""),
+                    record_ordinal=int(raw.get("record_ordinal") or 0),
+                    analyzer=str(raw.get("analyzer") or "imported"),
+                    rule_id=str(raw.get("rule_id") or "imported"),
+                    severity=sev,
+                    category=cat,
+                    message=str(raw.get("message") or ""),
+                    original_text=str(raw.get("original_text") or ""),
+                    translated_text=str(raw.get("translated_text") or ""),
+                    original_fragment=str(raw.get("original_fragment") or ""),
+                    suggestion=raw.get("suggestion"),
+                ))
+            except Exception:
+                validation_errors.append("issue_schema_invalid")
 
         run_id = str(data.get("run_id") or f"imp_{uuid.uuid4().hex[:10]}")
-        report_sha = str(data.get("file_sha256") or "")
-        current_sha = sha256_file(proj.xml_path) if proj.xml_path.is_file() else ""
-        stale = bool(report_sha and current_sha and report_sha != current_sha)
-        summary = data.get("summary")
-        if not isinstance(summary, dict):
+        raw_summary = data.get("summary")
+        if not isinstance(raw_summary, dict):
+            validation_errors.append("summary_invalid")
             summary = {"total": len(issues), "records_checked": 0}
+        else:
+            summary = dict(raw_summary)
         summary.setdefault("total", len(issues))
 
         self.last_run_id = run_id
         self.last_summary = summary
-        if "schema_version" in data:
+        self.last_result = None
+        if schema_version == "1.0":
             try:
                 self.last_result = QaRunResult.model_validate(data)
+                if issue_ids_missing and len(self.last_result.issues) == len(raw_issues):
+                    for raw, parsed_issue in zip(raw_issues, self.last_result.issues):
+                        if isinstance(raw, dict) and not str(raw.get("issue_id") or "").strip():
+                            parsed_issue.issue_id = ""
             except Exception:
-                self.last_result = None
-        else:
-            self.last_result = None
+                validation_errors.append("report_schema_invalid")
         if self.last_result is None:
             from types import SimpleNamespace
 
+            raw_options = data.get("options")
+            options = dict(raw_options) if isinstance(raw_options, dict) else {}
+            if not isinstance(options.get("analyzers"), list):
+                raw_analyzers = data.get("analyzers")
+                options["analyzers"] = list(raw_analyzers) if isinstance(raw_analyzers, list) else []
+            try:
+                fallback_records_checked = int(summary.get("records_checked", 0) or 0)
+            except (TypeError, ValueError):
+                fallback_records_checked = 0
+                validation_errors.append("summary_invalid")
+
             self.last_result = SimpleNamespace(  # type: ignore[assignment]
+                schema_version=schema_version,
                 run_id=run_id,
                 profile_id=str(data.get("profile_id") or proj.profile_id),
                 file_path=str(proj.xml_path),
                 file_sha256=report_sha,
-                records_checked=int(summary.get("records_checked", 0) or 0),
+                records_checked=fallback_records_checked,
                 issues=issues,
                 summary=summary,
-                analyzers_run=tuple(data.get("analyzers") or ()),
+                options=options,
+                analyzer_status=dict(data.get("analyzer_status") or {}) if isinstance(data.get("analyzer_status"), dict) else {},
+                skipped_analyzers=list(data.get("skipped_analyzers") or []) if isinstance(data.get("skipped_analyzers"), list) else [],
+                analyzer_errors=list(data.get("analyzer_errors") or []) if isinstance(data.get("analyzer_errors"), list) else [],
+                coverage=dict(data.get("coverage") or {}) if isinstance(data.get("coverage"), dict) else {},
+                analyzers_run=tuple(options.get("analyzers") or ()),
             )
+        self._last_result_validation_errors = validation_errors
         self._run_snapshots[run_id] = {
             "run_id": run_id,
             "profile_id": self.last_result.profile_id,
@@ -1460,8 +1582,10 @@ class WorkerServer:
             "summary": summary,
             "report_sha256": report_sha,
             "current_sha256": current_sha,
-            "stale": stale,
+            "stale": False,
             "imported_issues": len(issues),
+            "issue_ids_missing": issue_ids_missing,
+            "validation_errors": list(validation_errors),
         }
 
     def _runs_list(self, _params: dict[str, Any]) -> dict[str, Any]:
@@ -1470,21 +1594,224 @@ class WorkerServer:
     def _runs_compare(self, params: dict[str, Any]) -> dict[str, Any]:
         return _h_runs_compare(self._run_snapshots, params)
 
+    def _release_result_quality(self, mandatory: set[str], current_sha: str) -> dict[str, Any]:
+        result = self.last_result
+        if result is None:
+            return {
+                "validation_errors": ["result_missing"],
+                "validation_messages": ["Нет результата проверки."],
+                "missing_mandatory_analyzers": sorted(mandatory),
+                "optional_limitations": [],
+            }
+
+        errors = list(self._last_result_validation_errors)
+        optional_limitations: list[str] = []
+
+        def add_error(code: str) -> None:
+            if code not in errors:
+                errors.append(code)
+
+        def enum_value(value: Any) -> str:
+            return str(getattr(value, "value", value) or "")
+
+        def count_value(value: Any, error_code: str) -> int:
+            try:
+                parsed = int(value or 0)
+            except (TypeError, ValueError):
+                add_error(error_code)
+                return 0
+            if parsed < 0:
+                add_error(error_code)
+                return 0
+            return parsed
+
+        result_schema = str(getattr(result, "schema_version", "") or "")
+        if result_schema != "1.0":
+            add_error("schema_version_missing" if not result_schema else "schema_version_unsupported")
+        result_profile = str(getattr(result, "profile_id", "") or "")
+        if self.project is not None and result_profile != self.project.profile_id:
+            add_error("profile_mismatch")
+        if str(getattr(result, "file_sha256", "") or "") != current_sha:
+            add_error("result_sha_mismatch")
+
+        coverage = getattr(result, "coverage", None)
+        if not isinstance(coverage, dict):
+            coverage = {}
+            add_error("coverage_missing")
+        execution = str(coverage.get("execution") or "")
+        scope = str(coverage.get("scope") or "")
+        if execution != "completed":
+            add_error("execution_incomplete")
+        if scope == "empty":
+            add_error("scope_empty")
+        elif scope not in {"full", "partial"}:
+            add_error("coverage_scope_unknown")
+
+        raw_files = coverage.get("files")
+        files = [item for item in raw_files if isinstance(item, dict)] if isinstance(raw_files, list) else []
+        if not files:
+            add_error("coverage_files_missing")
+        for item in files:
+            file_sha = str(item.get("sha256") or "")
+            if not file_sha or file_sha != current_sha:
+                add_error("coverage_sha_mismatch")
+
+        summary = getattr(result, "summary", {}) or {}
+        if isinstance(summary, dict):
+            records_checked = count_value(summary.get("records_checked", 0), "summary_invalid")
+        else:
+            records_checked = count_value(getattr(summary, "records_checked", 0), "summary_invalid")
+        if not records_checked:
+            records_checked = count_value(getattr(result, "records_checked", 0), "summary_invalid")
+        records_seen = sum(count_value(item.get("records_seen", 0), "coverage_counts_invalid") for item in files)
+        coverage_checked = sum(count_value(item.get("records_checked", 0), "coverage_counts_invalid") for item in files)
+        zero_reasons = {str(item.get("zero_coverage_reason") or "") for item in files}
+        project_record_count = len(self._baseline_translations)
+        if project_record_count == 0:
+            add_error("no_records_to_check")
+        elif records_checked == 0 and zero_reasons.intersection({"no_translated_records", "no_eet_records"}):
+            add_error("scope_empty")
+            add_error("zero_records_checked")
+        elif records_checked == 0:
+            add_error("zero_records_checked")
+        elif records_seen == 0 or records_checked > records_seen or coverage_checked != records_checked:
+            add_error("coverage_record_count_mismatch")
+
+        analyzer_status_raw = getattr(result, "analyzer_status", {}) or {}
+        analyzer_status = dict(analyzer_status_raw) if isinstance(analyzer_status_raw, dict) else {}
+        valid_statuses = {"ok", "partial", "unavailable", "error", "skipped", "fallback_no_hunspell"}
+        for name, raw_status in analyzer_status.items():
+            status_value = enum_value(raw_status)
+            if status_value not in valid_statuses:
+                add_error(f"analyzer_status_unknown:{name}")
+
+        options = getattr(result, "options", {}) or {}
+        selected_raw = options.get("analyzers") if isinstance(options, dict) else None
+        selected = {str(item) for item in selected_raw} if isinstance(selected_raw, (list, tuple, set)) else set()
+        unknown_selected = sorted(selected - set(ANALYZER_ORDER))
+        for name in unknown_selected:
+            add_error(f"analyzer_unknown:{name}")
+        skipped_raw = getattr(result, "skipped_analyzers", []) or []
+        skipped = {str(item) for item in skipped_raw} if isinstance(skipped_raw, (list, tuple, set)) else set()
+        coverage_analyzers_raw = coverage.get("analyzers")
+        coverage_analyzers = coverage_analyzers_raw if isinstance(coverage_analyzers_raw, dict) else {}
+        missing_mandatory: list[str] = []
+        for name in sorted(mandatory):
+            top_status = enum_value(analyzer_status.get(name, ""))
+            detail = coverage_analyzers.get(name)
+            coverage_status = enum_value(detail.get("status", "")) if isinstance(detail, dict) else ""
+            if name not in selected or name in skipped or top_status != "ok" or coverage_status != "ok":
+                missing_mandatory.append(name)
+                if name not in selected:
+                    add_error(f"mandatory_analyzer_not_run:{name}")
+                elif name in skipped or top_status == "skipped" or coverage_status == "skipped":
+                    add_error(f"mandatory_analyzer_skipped:{name}")
+                elif not top_status or not coverage_status:
+                    add_error(f"mandatory_analyzer_status_missing:{name}")
+                else:
+                    add_error(f"mandatory_analyzer_failed:{name}:{top_status}:{coverage_status}")
+
+        optional = selected - mandatory
+        for name in sorted(optional):
+            top_status = enum_value(analyzer_status.get(name, ""))
+            detail = coverage_analyzers.get(name)
+            coverage_status = enum_value(detail.get("status", "")) if isinstance(detail, dict) else ""
+            if top_status != "ok" or coverage_status != "ok":
+                optional_limitations.append(f"{name}:{top_status or 'missing'}/{coverage_status or 'missing'}")
+
+        raw_limitations = coverage.get("limitations")
+        if not isinstance(raw_limitations, list):
+            add_error("coverage_limitations_invalid")
+        limitations = [str(item) for item in raw_limitations] if isinstance(raw_limitations, list) else []
+        optional_only_limitations = bool(limitations)
+        for limitation in limitations:
+            if limitation.startswith("analyzer_") and ":" in limitation:
+                analyzer_name = limitation.rsplit(":", 1)[-1]
+                if analyzer_name not in mandatory:
+                    if limitation not in optional_limitations:
+                        optional_limitations.append(limitation)
+                    continue
+            optional_only_limitations = False
+            add_error(f"coverage_limitation:{limitation}")
+        if coverage.get("complete_check") is not True and not (
+            optional_only_limitations and execution == "completed" and scope == "partial"
+        ):
+            add_error("coverage_incomplete")
+
+        result_status = enum_value(getattr(result, "status", ""))
+        if result_status in {"error", "failed"}:
+            add_error(f"result_status:{result_status}")
+
+        messages: list[str] = []
+        for error in errors:
+            if error == "schema_version_missing":
+                messages.append("Отчёт не содержит поддерживаемую версию схемы.")
+            elif error == "schema_version_unsupported":
+                messages.append("Версия схемы отчёта не поддерживается.")
+            elif error == "report_schema_invalid":
+                messages.append("Поля отчёта не соответствуют его схеме.")
+            elif error == "profile_mismatch":
+                messages.append("Профиль отчёта не совпадает с открытым проектом.")
+            elif error in {"coverage_missing", "coverage_files_missing", "coverage_scope_unknown", "coverage_incomplete"}:
+                messages.append("В отчёте нет подтверждения полного охвата проверки.")
+            elif error == "no_records_to_check":
+                messages.append("В XML нет записей для проверки.")
+            elif error == "scope_empty":
+                messages.append("Область проверки пуста, проверять нечего.")
+            elif error == "zero_records_checked":
+                messages.append("В XML есть записи, но проверка не охватила ни одной.")
+            elif error == "coverage_record_count_mismatch":
+                messages.append("Количество проверенных записей в отчёте не совпадает с данными по файлам.")
+            elif error in {"coverage_sha_mismatch", "result_sha_mismatch"}:
+                messages.append("Хеш файла в отчёте не совпадает с открытым XML.")
+            elif error == "execution_incomplete":
+                messages.append("В отчёте нет подтверждения успешного завершения проверки.")
+            elif error.startswith("mandatory_analyzer_"):
+                messages.append("Не подтверждено успешное выполнение обязательного анализатора.")
+            elif error.startswith("analyzer_status_unknown:"):
+                messages.append("В отчёте указан неизвестный статус анализатора.")
+            elif error.startswith("coverage_limitation:"):
+                messages.append("Охват проверки ограничен: " + error.split(":", 1)[1] + ".")
+            else:
+                messages.append(error)
+        return {
+            "validation_errors": errors,
+            "validation_messages": list(dict.fromkeys(messages)),
+            "missing_mandatory_analyzers": missing_mandatory,
+            "optional_limitations": optional_limitations,
+            "project_record_count": project_record_count,
+            "records_checked": records_checked,
+        }
+
     def _release_preflight(self, params: dict[str, Any]) -> dict[str, Any]:
         """Evaluate release readiness for the currently open XML (AUD-21)."""
-        proj, editor = self._require_project()
-        from mod_translation_qa.services.safety import sha256_file
-
+        self._require_project()
         mandatory = {str(a) for a in (params.get("mandatory_analyzers") or ("technical", "game_rules"))}
-        drafts = []
+        drafts: list[Any] = []
+        drafts_available = True
         try:
-            drafts = self._draft_list({}).get("drafts", [])
+            draft_result = self._draft_list({})
+            if not isinstance(draft_result, dict) or not isinstance(draft_result.get("drafts"), list):
+                raise ServiceError("internal", "draft.list returned an invalid response")
+            drafts = draft_result["drafts"]
         except Exception:
-            drafts = []
+            drafts_available = False
 
         if self.last_result is None:
+            if not drafts_available:
+                status = "unverified"
+                message = "Не удалось прочитать состояние черновиков, готовность нельзя подтвердить."
+                errors = ["drafts_unavailable"]
+            elif drafts:
+                status = "pending_drafts"
+                message = f"Есть несохранённые черновики: {len(drafts)}."
+                errors = []
+            else:
+                status = "not_checked"
+                message = "Проверка ещё не выполнялась."
+                errors = []
             return {
-                "status": "not_checked",
+                "status": status,
                 "ready": False,
                 "pending_drafts": len(drafts),
                 "stale": True,
@@ -1492,18 +1819,25 @@ class WorkerServer:
                 "warnings": 0,
                 "info": 0,
                 "missing_mandatory_analyzers": sorted(mandatory),
-                "message": "Проверка ещё не выполнялась.",
+                "validation_errors": errors,
+                "validation_messages": [message],
+                "optional_limitations": [],
+                "drafts_available": drafts_available,
+                "records_total": len(self._baseline_translations),
+                "records_checked": 0,
+                "message": message,
             }
 
         stale, current_sha = self._check_result_staleness()
         self._result_stale = stale
-
-        analyzer_status = dict(getattr(self.last_result, "analyzer_status", {}) or {})
-        missing_mandatory = sorted(
-            name for name in mandatory
-            if analyzer_status.get(name) in {"unavailable", "error", "skipped"}
-            or (analyzer_status and name not in analyzer_status)
-        )
+        quality = self._release_result_quality(mandatory, current_sha)
+        errors = list(quality["validation_errors"])
+        messages = list(quality["validation_messages"])
+        missing_mandatory = list(quality["missing_mandatory_analyzers"])
+        optional_limitations = list(quality["optional_limitations"])
+        if not drafts_available and "drafts_unavailable" not in errors:
+            errors.append("drafts_unavailable")
+            messages.append("Не удалось прочитать состояние черновиков, готовность нельзя подтвердить.")
 
         blocking = 0
         warnings = 0
@@ -1517,31 +1851,49 @@ class WorkerServer:
             else:
                 info += 1
 
-        if drafts:
+        if not drafts_available:
+            status = "unverified"
+            msg = "Не удалось прочитать состояние черновиков, готовность нельзя подтвердить."
+        elif drafts:
             status = "pending_drafts"
             msg = f"Есть несохранённые черновики: {len(drafts)}."
         elif stale:
             status = "stale"
             msg = "XML изменился после последней проверки. Перепроверьте файл."
+        elif quality["project_record_count"] == 0:
+            status = "no_records"
+            msg = "В XML нет записей для проверки."
         elif missing_mandatory:
             status = "partial"
-            msg = f"Проверка неполная: недоступны обязательные модули ({', '.join(missing_mandatory)})."
+            msg = f"Проверка неполная: не подтверждён запуск обязательных модулей ({', '.join(missing_mandatory)})."
+        elif errors:
+            status = "unverified"
+            msg = "Готовность не подтверждена. " + " ".join(messages[:3])
         elif blocking > 0:
             status = "blocked"
             msg = f"Найдены блокирующие ошибки: {blocking}."
+        elif optional_limitations:
+            status = "ready_with_warnings"
+            msg = "Обязательная проверка выполнена. Ограничения необязательных модулей: " + ", ".join(optional_limitations)
         else:
             status = "ready"
             msg = "Блокирующих ошибок нет, снимок актуален."
 
         return {
             "status": status,
-            "ready": status == "ready",
+            "ready": status in {"ready", "ready_with_warnings"},
             "pending_drafts": len(drafts),
             "stale": stale,
             "blocking_errors": blocking,
             "warnings": warnings,
             "info": info,
             "missing_mandatory_analyzers": missing_mandatory,
+            "validation_errors": errors,
+            "validation_messages": list(dict.fromkeys(messages)),
+            "optional_limitations": optional_limitations,
+            "drafts_available": drafts_available,
+            "records_total": quality["project_record_count"],
+            "records_checked": quality["records_checked"],
             "revision": self._xml_revision,
             "file_sha256": current_sha,
             "message": msg,

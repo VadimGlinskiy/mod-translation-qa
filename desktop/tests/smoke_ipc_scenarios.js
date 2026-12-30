@@ -6,6 +6,7 @@ global.window = {};
 require("../src/core/state.js");
 require("../src/core/format.js");
 require("../src/core/engine.js");
+require("../src/core/project_open.js");
 require("../src/features/bdd.js");
 
 // 1. State isolation & stale response guard
@@ -46,7 +47,101 @@ assert.ok(diff.includes("hl-del") && diff.includes("hl-ins"));
 
   assert.strictEqual(calls.length, 2);
 
-  // 4. BDD profile-mismatch detection & filename label (AUD2-23)
+  // 4. Project-open routes the resolved target, selected profile, and write mode through IPC.
+  let selectedProfile = "skyrim";
+  const projectOpen = window.ModQAProjectOpen.create({
+    waitUntilReady: async () => {},
+    ensureSourceReady: async () => ({ suggested_profile: "fallout4" }),
+    getMode: () => "copy",
+    getProfileId: () => selectedProfile,
+    setProfileId: (profileId) => { selectedProfile = profileId; },
+    createWorkingCopy: async () => ({ status: "ready", target_path: "C:\\Mods\\sample_qa_copy.xml" }),
+    workerCall: (method, params) => client.call(method, params),
+  });
+  const opened = await projectOpen.open("C:\\Mods\\sample.xml", { profileId: "fallout4" });
+  assert.strictEqual(opened.ok, true);
+  assert.strictEqual(opened.targetPath, "C:\\Mods\\sample_qa_copy.xml");
+  assert.strictEqual(selectedProfile, "fallout4");
+  assert.deepStrictEqual(calls[2], {
+    cmd: "worker_call",
+    args: {
+      method: "project.open",
+      params: {
+        xml_path: "C:\\Mods\\sample_qa_copy.xml",
+        profile_id: "fallout4",
+        read_only: false,
+      },
+    },
+  });
+
+  // 5. Cancelled copy conflicts never reach the Worker.
+  let cancelledWorkerCalls = 0;
+  const cancelledFlow = window.ModQAProjectOpen.create({
+    waitUntilReady: async () => {},
+    ensureSourceReady: async () => ({}),
+    getMode: () => "copy",
+    getProfileId: () => "skyrim",
+    createWorkingCopy: async () => ({
+      status: "choice_required",
+      source_path: "C:\\Mods\\source.xml",
+      existing_copy_path: "C:\\Mods\\source_qa_copy.xml",
+      message: "manifest is missing",
+    }),
+    chooseWorkingCopy: async () => "cancel",
+    workerCall: async () => { cancelledWorkerCalls += 1; return { ok: true }; },
+  });
+  const cancelled = await cancelledFlow.open("C:\\Mods\\source.xml");
+  assert.strictEqual(cancelled.cancelled, true);
+  assert.strictEqual(cancelledWorkerCalls, 0);
+
+  // 6. Delayed replies from an obsolete project switch are discarded.
+  let releaseOpen;
+  let signalWorkerStart;
+  let switchGeneration = 1;
+  const workerStarted = new Promise((resolve) => { signalWorkerStart = resolve; });
+  const delayedFlow = window.ModQAProjectOpen.create({
+    waitUntilReady: async () => {},
+    ensureSourceReady: async () => ({}),
+    getMode: () => "original",
+    getProfileId: () => "skyrim",
+    beforeWorkerOpen: async () => "switch-a",
+    isProjectSwitchCurrent: (token) => token === `switch-${switchGeneration === 1 ? "a" : "b"}`,
+    workerCall: (method, params) => new Promise((resolve) => {
+      assert.strictEqual(method, "project.open");
+      assert.deepStrictEqual(params, {
+        xml_path: "C:\\Mods\\delayed.xml",
+        profile_id: "skyrim",
+        read_only: false,
+      });
+      releaseOpen = resolve;
+      signalWorkerStart();
+    }),
+  });
+  const delayedResult = delayedFlow.open("C:\\Mods\\delayed.xml");
+  await workerStarted;
+  switchGeneration = 2;
+  releaseOpen({ ok: true, result: { project: { xml_path: "C:\\Mods\\delayed.xml" } } });
+  const staleOpen = await delayedResult;
+  assert.strictEqual(staleOpen.ok, false);
+  assert.strictEqual(staleOpen.stale, true);
+
+  // 7. IPC exceptions restore the failed-project state through the open-failure callback.
+  let failedSwitch = null;
+  const failedFlow = window.ModQAProjectOpen.create({
+    waitUntilReady: async () => {},
+    ensureSourceReady: async () => ({}),
+    getMode: () => "original",
+    getProfileId: () => "skyrim",
+    beforeWorkerOpen: async () => "switch-failed",
+    onProjectOpenFailed: (token, message) => { failedSwitch = [token, message]; },
+    workerCall: async () => { throw new Error("Worker connection closed"); },
+  });
+  const failedOpen = await failedFlow.open("C:\\Mods\\broken.xml");
+  assert.strictEqual(failedOpen.ok, false);
+  assert.strictEqual(failedOpen.stage, "open");
+  assert.deepStrictEqual(failedSwitch, ["switch-failed", "Error: Worker connection closed"]);
+
+  // 8. BDD profile-mismatch detection & filename label (AUD2-23)
   assert.strictEqual(
     window.ModQABdd.detectMismatch("D:\\Projects\\fallout4-mod-translator\\data\\bdd.sqlite", "skyrim"),
     "fallout4"

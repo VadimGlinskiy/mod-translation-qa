@@ -464,6 +464,8 @@ class EditingService:
 
     def undo_operation(self, op_id: str) -> dict[str, Any]:
         """Safely revert a single or bulk operation by op_id without clobbering unrelated edits."""
+        if self.read_only:
+            raise ServiceError("forbidden", "project is opened in read-only mode")
         with self.lock:
             op = self.operations.get(op_id)
             if op is None or op.undone:

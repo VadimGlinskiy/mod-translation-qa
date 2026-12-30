@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import hashlib
 import json
 import subprocess
 import sys
@@ -112,3 +113,267 @@ def test_worker_cli_stdio_subprocess() -> None:
     assert len(lines) == 2
     assert lines[0]["request_id"] == "sub1" and lines[0]["ok"] is True
     assert lines[1]["request_id"] == "sub2" and lines[1]["result"]["status"] == "ok"
+
+
+def test_worker_readonly_blocks_single_bulk_and_undo_writes(tmp_path: Path) -> None:
+    xml_path = tmp_path / "readonly_worker.xml"
+    xml_path.write_text(_SAMPLE_XML, encoding="utf-8")
+    rec = next(iter(EetParser().iter_records(xml_path)))
+    stdout = io.StringIO()
+    server = WorkerServer(stdin=io.StringIO(), stdout=stdout, stderr=io.StringIO())
+    sequence = 0
+
+    def call(method: str, params: dict) -> dict:
+        nonlocal sequence
+        sequence += 1
+        server.handle_line(json.dumps({"request_id": str(sequence), "method": method, "params": params}))
+        response = json.loads(stdout.getvalue().splitlines()[-1])
+        assert response["request_id"] == str(sequence)
+        return response
+
+    opened = call("project.open", {"xml_path": str(xml_path), "profile_id": "skyrim"})
+    assert opened["ok"] is True
+    edited = call("patch.apply", {
+        "record_id": rec.record_id,
+        "after_text": "Привет, %PCName!",
+        "expected_text": "Привет !",
+        "recheck": False,
+    })
+    assert edited["ok"] is True
+    op_id = edited["result"]["op_id"]
+
+    reopened = call("project.open", {
+        "xml_path": str(xml_path),
+        "profile_id": "skyrim",
+        "read_only": True,
+    })
+    assert reopened["ok"] is True
+    assert reopened["result"]["project"]["read_only"] is True
+    before_sha = hashlib.sha256(xml_path.read_bytes()).hexdigest()
+
+    single = call("patch.apply", {
+        "record_id": rec.record_id,
+        "after_text": "Другой текст",
+        "expected_text": "Привет, %PCName!",
+        "recheck": False,
+    })
+    bulk = call("patch.bulk_replace", {
+        "find": "Привет",
+        "replace": "Пока",
+        "dry_run": False,
+    })
+    undo = call("history.undo", {"op_id": op_id})
+
+    for response in (single, bulk, undo):
+        assert response["ok"] is False
+        assert response["error"]["code"] == "forbidden"
+    assert hashlib.sha256(xml_path.read_bytes()).hexdigest() == before_sha
+
+
+def test_worker_rejects_report_for_different_opened_xml(tmp_path: Path) -> None:
+    source_path = tmp_path / "source.xml"
+    working_path = tmp_path / "source_qa_copy.xml"
+    source_path.write_text(_SAMPLE_XML, encoding="utf-8")
+    working_path.write_text(_SAMPLE_XML.replace("Привет !", "Привет, %PCName!"), encoding="utf-8")
+    source_sha = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    working_sha = hashlib.sha256(working_path.read_bytes()).hexdigest()
+    rec = next(iter(EetParser().iter_records(source_path)))
+    report_path = tmp_path / "source_report.json"
+    report_path.write_text(json.dumps({
+        "run_id": "source-run",
+        "profile_id": "skyrim",
+        "file_sha256": source_sha,
+        "summary": {"total": 1, "records_checked": 2},
+        "issues": [{
+            "record_id": rec.record_id,
+            "record_ordinal": rec.ordinal,
+            "rule_id": "space_before_punct",
+            "message": "source report issue",
+            "original_text": rec.original,
+            "translated_text": "Привет !",
+        }],
+    }, ensure_ascii=False), encoding="utf-8")
+
+    stdout = io.StringIO()
+    server = WorkerServer(stdin=io.StringIO(), stdout=stdout, stderr=io.StringIO())
+    server.handle_line(json.dumps({
+        "request_id": "open",
+        "method": "project.open",
+        "params": {"xml_path": str(working_path), "profile_id": "skyrim"},
+    }))
+    opened = json.loads(stdout.getvalue().splitlines()[-1])
+    assert opened["ok"] is True
+    server.handle_line(json.dumps({
+        "request_id": "import",
+        "method": "report.import_json",
+        "params": {"report_path": str(report_path)},
+    }))
+    imported = json.loads(stdout.getvalue().splitlines()[-1])
+
+    assert imported["ok"] is False
+    assert imported["error"]["code"] == "conflict"
+    assert server.last_result is None
+    assert server.last_run_id == ""
+    assert hashlib.sha256(working_path.read_bytes()).hexdigest() == working_sha
+
+
+def test_worker_copy_open_import_and_edit_leave_source_unchanged(tmp_path: Path) -> None:
+    source_path = tmp_path / "source.xml"
+    working_path = tmp_path / "source_qa_copy.xml"
+    raw_source = _SAMPLE_XML.encode("utf-8")
+    source_path.write_bytes(raw_source)
+    working_path.write_bytes(raw_source)
+    before_source_sha = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    rec = next(iter(EetParser().iter_records(source_path)))
+    report_path = tmp_path / "source_report.json"
+    report_path.write_text(json.dumps({
+        "run_id": "source-run",
+        "profile_id": "skyrim",
+        "file_sha256": before_source_sha,
+        "summary": {"total": 1, "records_checked": 2},
+        "issues": [{"record_id": rec.record_id, "rule_id": "space_before_punctuation"}],
+    }), encoding="utf-8")
+
+    stdout = io.StringIO()
+    server = WorkerServer(stdin=io.StringIO(), stdout=stdout, stderr=io.StringIO())
+
+    def call(request_id: str, method: str, params: dict) -> dict:
+        server.handle_line(json.dumps({"request_id": request_id, "method": method, "params": params}))
+        return json.loads(stdout.getvalue().splitlines()[-1])
+
+    opened = call("open", "project.open", {
+        "xml_path": str(working_path),
+        "profile_id": "skyrim",
+        "read_only": False,
+    })
+    assert opened["ok"] is True
+    assert opened["result"]["project"]["xml_path"] == str(working_path.resolve())
+    imported = call("import", "report.import_json", {"report_path": str(report_path)})
+    assert imported["ok"] is True
+    assert imported["result"]["stale"] is False
+
+    edited = call("patch", "patch.apply", {
+        "record_id": rec.record_id,
+        "after_text": "Привет, %PCName!",
+        "expected_text": "Привет !",
+        "recheck": False,
+    })
+    assert edited["ok"] is True
+    single_op_id = edited["result"]["op_id"]
+    after_single_sha = hashlib.sha256(working_path.read_bytes()).hexdigest()
+    assert after_single_sha != before_source_sha
+
+    preview = call("bulk_preview", "patch.bulk_replace", {
+        "find": "Привет",
+        "replace": "Пока",
+        "dry_run": True,
+    })
+    assert preview["ok"] is True
+    bulk = call("bulk_apply", "patch.bulk_replace", {
+        "find": "Привет",
+        "replace": "Пока",
+        "dry_run": False,
+        "preview_id": preview["result"]["preview_id"],
+        "preview_sha256": preview["result"]["preview_sha256"],
+    })
+    assert bulk["ok"] is True
+    bulk_op_id = bulk["result"]["op_id"]
+    after_bulk_sha = hashlib.sha256(working_path.read_bytes()).hexdigest()
+    assert after_bulk_sha != after_single_sha
+    assert _sha256_for_worker_test(source_path) == before_source_sha
+
+    undo_bulk = call("undo_bulk", "history.undo", {"op_id": bulk_op_id})
+    assert undo_bulk["ok"] is True
+    assert hashlib.sha256(working_path.read_bytes()).hexdigest() != after_bulk_sha
+    undo_single = call("undo_single", "history.undo", {"op_id": single_op_id})
+    assert undo_single["ok"] is True
+    assert hashlib.sha256(source_path.read_bytes()).hexdigest() == before_source_sha
+
+
+def _sha256_for_worker_test(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_worker_import_preserves_exact_issue_ids_and_reports_legacy_id_gap(tmp_path: Path) -> None:
+    from mod_translation_qa.agent_api import agent_issue_id
+    from mod_translation_qa.core.models import Issue
+
+    xml_path = tmp_path / "issue_navigation.xml"
+    xml_path.write_text(_SAMPLE_XML, encoding="utf-8")
+    report_path = tmp_path / "issue_navigation.json"
+    stdout = io.StringIO()
+    server = WorkerServer(stdin=io.StringIO(), stdout=stdout, stderr=io.StringIO())
+    sequence = 0
+
+    def call(method: str, params: dict) -> dict:
+        nonlocal sequence
+        sequence += 1
+        server.handle_line(json.dumps({"request_id": str(sequence), "method": method, "params": params}))
+        response = json.loads(stdout.getvalue().splitlines()[-1])
+        assert response["request_id"] == str(sequence)
+        return response
+
+    assert call("project.open", {"xml_path": str(xml_path), "profile_id": "skyrim"})["ok"]
+    checked = call("check.start", {"language_tool": False, "analyzers": ["technical"]})
+    assert checked["ok"] is True
+    exported = call("report.export", {"format": "json", "output_path": str(report_path)})
+    assert exported["ok"] is True
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    assert payload["issues"]
+    target_id = payload["issues"][0]["issue_id"]
+    target_agent_id = agent_issue_id(Issue.model_validate(payload["issues"][0]), payload["file_sha256"])
+
+    assert call("project.open", {"xml_path": str(xml_path), "profile_id": "skyrim"})["ok"]
+    imported = call("report.import_json", {"report_path": str(report_path)})
+    assert imported["ok"] is True
+    exact = call("issues.list", {"issue_id": target_id, "limit": 1, "group_by_record": False})
+    assert exact["result"]["total"] == 1
+    assert exact["result"]["issues"][0]["issue_id"] == target_id
+    agent_exact = call("issues.list", {"issue_id": target_agent_id, "limit": 1, "group_by_record": False})
+    assert agent_exact["result"]["total"] == 1
+    assert agent_exact["result"]["issues"][0]["agent_issue_id"] == target_agent_id
+    near_match = call("issues.list", {"issue_id": target_id + "x", "limit": 1, "group_by_record": False})
+    assert near_match["result"]["total"] == 0
+
+    expanded_payload = dict(payload)
+    expanded_issues = []
+    base_issue = payload["issues"][0]
+    for index in range(60):
+        expanded_issues.append({
+            **base_issue,
+            "issue_id": f"deep-page-{index:02d}",
+            "rule_id": f"test.deep_page_{index:02d}",
+        })
+    expanded_payload["issues"] = expanded_issues
+    expanded_payload["summary"] = {**payload["summary"], "total": len(expanded_issues)}
+    expanded_path = tmp_path / "expanded_issue_navigation.json"
+    expanded_path.write_text(json.dumps(expanded_payload), encoding="utf-8")
+    assert call("project.open", {"xml_path": str(xml_path), "profile_id": "skyrim"})["ok"]
+    assert call("report.import_json", {"report_path": str(expanded_path)})["ok"]
+    deep_target = call("issues.list", {
+        "issue_id": "deep-page-57",
+        "offset": 0,
+        "limit": 1,
+        "group_by_record": False,
+    })
+    assert deep_target["result"]["total"] == 1
+    assert deep_target["result"]["issues"][0]["issue_id"] == "deep-page-57"
+    grouped_target = call("issues.list", {
+        "issue_id": "deep-page-57",
+        "offset": 0,
+        "limit": 1,
+        "group_by_record": True,
+    })
+    assert grouped_target["result"]["total"] == 1
+    assert grouped_target["result"]["issues"][0]["issue_id"] == "deep-page-57"
+
+    legacy_report_path = tmp_path / "legacy_issue_navigation.json"
+    for issue in payload["issues"]:
+        issue.pop("issue_id", None)
+    legacy_report_path.write_text(json.dumps(payload), encoding="utf-8")
+    assert call("project.open", {"xml_path": str(xml_path), "profile_id": "skyrim"})["ok"]
+    legacy_import = call("report.import_json", {"report_path": str(legacy_report_path)})
+    assert legacy_import["ok"] is True
+    assert legacy_import["result"]["issue_ids_missing"] == len(payload["issues"])
+    legacy_rows = call("issues.list", {"limit": 20, "group_by_record": False})["result"]["issues"]
+    assert all(row["issue_id"] == "" for row in legacy_rows)

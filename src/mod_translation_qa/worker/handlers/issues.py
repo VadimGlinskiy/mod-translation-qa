@@ -21,6 +21,8 @@ def serialize_issue(issue: Any, index: int) -> dict[str, Any]:
                 bdd_canon = sug.strip()
     return {
         "index": index,
+        "issue_id": str(getattr(issue, "issue_id", "") or ""),
+        "analyzer": str(getattr(issue, "analyzer", "") or ""),
         "record_id": issue.record_id,
         "rule_id": issue.rule_id,
         "severity": issue.severity.value,
