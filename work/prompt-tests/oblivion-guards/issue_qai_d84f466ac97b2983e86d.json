@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_issue",
+  "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "issue": {
+    "id": "qai_d84f466ac97b2983e86d",
+    "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+    "record": {
+      "id": "BOOK:010140F1:GGGImperialLegionWarrant:DESC:1",
+      "uid": "BOOK|010140F1|GGGImperialLegionWarrant|DESC|1",
+      "ordinal": 228,
+      "chunk": "Guards_84C20E98_ru"
+    },
+    "severity": "info",
+    "category": "semantic",
+    "analyzer": "semantic",
+    "rule_id": "negation_lost",
+    "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+    "confidence": 0.55,
+    "autofix_level": "none",
+    "original_fragment": "<FONT face=5><DIV align=\"center\">\n <BR>\nIMPERIAL LEGION ROYAL CERTIFICATE<br>\nBY ORDER OF THE ORDER OF THE DRAGON<br>\n<p>\nSigned by:\n<p>\n<DIV align=\"left\">\n<IMG",
+    "suggestion": null,
+    "source": "heuristic",
+    "evidence": [
+      "ORIGINAL",
+      "TRADUIT"
+    ]
+  },
+  "original_text": "<FONT face=5><DIV align=\"center\">\n <BR>\nIMPERIAL LEGION ROYAL CERTIFICATE<br>\nBY ORDER OF THE ORDER OF THE DRAGON<br>\n<p>\nSigned by:\n<p>\n<DIV align=\"left\">\n<IMG src=\"Book/fancy_font/e_78x61.dds\" width=78 height=61>lder Council.\n<p>\n<IMG src=\"Book/fancy_font/b_60x61.dds\" width=60 height=61>y tomorrow twelve o'clock The Council of Mages must bring the akaviri artifact discovered at Fort Revelstone in Skyrim, just beyond the border, to The Imperial Palace - Elder Council Chambers.\n<p>\nThe artifact was a claymore broadsword originally belonging to Reman Cyrodiil I, The Worldly God.\n<p>\nThis will be kept in the safety and security of White Gold Tower.\n<p>\nIf these terms are not met then a Imperial Decree will be sent out. This will give Legion Soldiers the authority to use whatever means necessary to obtain the Reman artifact.\n<p>\nSign below:\n<p>\n<p>\n<br>Thank you,\n<p>",
+  "translated_text": "<FONT face=5><DIV align=\"center\">\n <BR>\nКОРОЛЕВСКАЯ ГРАМОТА ИМПЕРСКОГО ЛЕГИОНА<br>\nПО УКАЗУ ОРДЕНА ДРАКОНА<br>\n<p>\nПодписано:\n<p>\n<DIV align=\"left\">\n<IMG src=\"Book_rus/fancy_font/r_17.dds\" width=65 height=64>оветом старейшин.\n<p>\n<IMG src=\"Book_rus/fancy_font/r_05.dds\" width=84 height=64>о двенадцати часов завтрашнего дня Совет магов обязан доставить акавирский артефакт, обнаруженный в форте Ревелстоун в Скайриме, сразу за границей, в Имперский дворец - в Залы Совета старейшин.\n<p>\nЭтот артефакт - двуручный меч, некогда принадлежавший Реману Сиродилу I, Мирскому Богу.\n<p>\nОн будет храниться в целости и сохранности в Башне Белого Золота.\n<p>\nВ случае невыполнения этих условий будет издан Имперский указ, наделяющий солдат Легиона правом применить любые меры для изъятия артефакта Ремана.\n<p>\nПодпись:\n<p>\n<p>\n<br>С благодарностью,\n<p>",
+  "context": {
+    "speaker": null,
+    "quest": null,
+    "GRUP": "BOOK",
+    "EDID": "GGGImperialLegionWarrant",
+    "CHAMP": "DESC",
+    "INDEX": "1",
+    "previous": {
+      "record_id": "BOOK:010140F1:GGGImperialLegionWarrant:FULL:1",
+      "form_id": "010140F1",
+      "edid": "GGGImperialLegionWarrant",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 227,
+      "original": "Imperial Legion Warrant",
+      "translation": "Ордер Имперского легиона",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:01012C32:GGGImersNote:FULL:1",
+      "form_id": "01012C32",
+      "edid": "GGGImersNote",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 229,
+      "original": "Imer's Note",
+      "translation": "Записка Имера",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false
+  },
+  "record": {
+    "locator": {
+      "record_id": "BOOK:010140F1:GGGImperialLegionWarrant:DESC:1",
+      "record_uid": "BOOK|010140F1|GGGImperialLegionWarrant|DESC|1",
+      "GRUP": "BOOK",
+      "ID": "010140F1",
+      "EDID": "GGGImperialLegionWarrant",
+      "CHAMP": "DESC",
+      "INDEX": "1",
+      "occurrence": 1,
+      "partial": false
+    },
+    "ordinal": 228,
+    "status": "50",
+    "speaker": null,
+    "quest": null,
+    "original": "<FONT face=5><DIV align=\"center\">\n <BR>\nIMPERIAL LEGION ROYAL CERTIFICATE<br>\nBY ORDER OF THE ORDER OF THE DRAGON<br>\n<p>\nSigned by:\n<p>\n<DIV align=\"left\">\n<IMG src=\"Book/fancy_font/e_78x61.dds\" width=78 height=61>lder Council.\n<p>\n<IMG src=\"Book/fancy_font/b_60x61.dds\" width=60 height=61>y tomorrow twelve o'clock The Council of Mages must bring the akaviri artifact discovered at Fort Revelstone in Skyrim, just beyond the border, to The Imperial Palace - Elder Council Chambers.\n<p>\nThe artifact was a claymore broadsword originally belonging to Reman Cyrodiil I, The Worldly God.\n<p>\nThis will be kept in the safety and security of White Gold Tower.\n<p>\nIf these terms are not met then a Imperial Decree will be sent out. This will give Legion Soldiers the authority to use whatever means necessary to obtain the Reman artifact.\n<p>\nSign below:\n<p>\n<p>\n<br>Thank you,\n<p>",
+    "translation": "<FONT face=5><DIV align=\"center\">\n <BR>\nКОРОЛЕВСКАЯ ГРАМОТА ИМПЕРСКОГО ЛЕГИОНА<br>\nПО УКАЗУ ОРДЕНА ДРАКОНА<br>\n<p>\nПодписано:\n<p>\n<DIV align=\"left\">\n<IMG src=\"Book_rus/fancy_font/r_17.dds\" width=65 height=64>оветом старейшин.\n<p>\n<IMG src=\"Book_rus/fancy_font/r_05.dds\" width=84 height=64>о двенадцати часов завтрашнего дня Совет магов обязан доставить акавирский артефакт, обнаруженный в форте Ревелстоун в Скайриме, сразу за границей, в Имперский дворец - в Залы Совета старейшин.\n<p>\nЭтот артефакт - двуручный меч, некогда принадлежавший Реману Сиродилу I, Мирскому Богу.\n<p>\nОн будет храниться в целости и сохранности в Башне Белого Золота.\n<p>\nВ случае невыполнения этих условий будет издан Имперский указ, наделяющий солдат Легиона правом применить любые меры для изъятия артефакта Ремана.\n<p>\nПодпись:\n<p>\n<p>\n<br>С благодарностью,\n<p>",
+    "previous": {
+      "record_id": "BOOK:010140F1:GGGImperialLegionWarrant:FULL:1",
+      "form_id": "010140F1",
+      "edid": "GGGImperialLegionWarrant",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 227,
+      "original": "Imperial Legion Warrant",
+      "translation": "Ордер Имперского легиона",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:01012C32:GGGImersNote:FULL:1",
+      "form_id": "01012C32",
+      "edid": "GGGImersNote",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 229,
+      "original": "Imer's Note",
+      "translation": "Записка Имера",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false,
+    "glossary_matches": []
+  }
+}

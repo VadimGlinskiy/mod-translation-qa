@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_issue",
+  "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "issue": {
+    "id": "qai_b631488d11bba9e1584e",
+    "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+    "record": {
+      "id": "BOOK:0102716C:Guard16Book01:DESC:1",
+      "uid": "BOOK|0102716C|Guard16Book01|DESC|1",
+      "ordinal": 224,
+      "chunk": "Guards_84C20E98_ru"
+    },
+    "severity": "error",
+    "category": "technical",
+    "analyzer": "technical",
+    "rule_id": "tag_mismatch",
+    "message": "Не совпадают HTML-теги или форматирование текста",
+    "confidence": 1.0,
+    "autofix_level": "none",
+    "original_fragment": "",
+    "suggestion": null,
+    "source": "",
+    "evidence": [
+      "profile:oblivion"
+    ]
+  },
+  "original_text": "<font face=1><br>\n<div align=\"center\">Necromancer's Aspirations<br>\n<br>\n<div align=\"left\"><IMG src=\"Book/fancy_font/t_52x61.dds\" width=52 height=61>here are many people in the world who dabble in the Dark Arts, despite social stigma.<br>\n<br>\nThe focus of Necromancy is to bring back the dead and control the undead. There are two such items which would be gold to Necromancers.<br>\n<br>\nThe first item which achieves such a goal is the 'Orcrest Stone'. The history behind the item is said to be that in Elswyr, a mage from the city of Orcrest, who worshipped the Daedric Prince Meridia, had completed a great trial for the Daedra, but it is not known what...<br>\n<br>\nAnd he was gifted the famous stone as a reward.<br>\n<br>\nAfter this, as the Mage was returning home, he was set upon by bandits, who stole the stone and sold it to the highest bidder.<br>\n<br>\nThe highest bidder was of course a mages guild member. The stone was kept and studied by the Mages. Sadly during the excavation of a ruin, a mages was said to have 'lost' the Stone amongst the ruins. <br>\n<br>\nBut what does the Orcrest Stone actually do? According to Mages Guild records, the stone is infact, an extremely potent Soul Gem, which can house hundreds of souls at once. <br>\n<br>\nThe second item is the Staff Of Law. This staff is much more mysterious than the Orcrest Stone. And there is only one recorded account of it. This account briefly mentions that it was crafted 'from a divine tree...' '...by The Archmage after Uriel was throned.'\n<br>\nThis record does not give any date and since the 'tree' is not named, its origins can not be traced. It is just common knowledge that it was in the care of The Mages Guild.<br>\n<br>\nBut what does The Staff Of Law do? The Mages are known to withhold information but it is known that the Staff can indeed 'command' spirits.<br>\n<br>\nAnd so the significance of the items is seen: With the Orcrest Stone, one would have many souls. With the Staff Of Law, one could command said souls.<br>",
+  "translated_text": "<font face=1><br>\n<div align=\"center\">Устремления некромантов<br>\n<br>\n<div align=\"left\"><IMG src=\"Book_rus/fancy_font/r_06.dds\" width=84 height=64>сть в мире немало людей, что балуются Темными Искусствами, невзирая на осуждение общества.<br>\n<br>\nГлавная цель некромантии - возвращать мертвых к жизни и подчинять себе нежить. Есть два предмета, которые для некромантов дороже золота.<br>\n<br>\nПервый из них - \"Камень Оркрест\". Предание гласит, что в Эльсвейре некий маг из города Оркрест, поклонявшийся дэйдрическому принцу Меридии, прошел великое испытание ради дэйдра, но какое именно - неизвестно...<br>\n<br>\nВ награду он получил знаменитый камень.<br>\n<br>\nПозже, когда маг возвращался домой, на него напали разбойники, похитили камень и продали тому, кто дал больше.<br>\n<br>\nРазумеется, больше всех предложил член Гильдии магов. Камень хранился у магов и изучался ими. К сожалению, во время раскопок одних руин некий маг якобы \"потерял\" камень среди развалин.<br>\n<br>\nНо что же на самом деле делает Камень Оркрест? По записям Гильдии магов, это чрезвычайно мощный камень душ, способный вместить сотни душ одновременно.<br>\n<br>\nВторой предмет - Посох Закона. Этот посох куда загадочнее Камня Оркрест, и сохранилось лишь одно упоминание о нем. В этой краткой записи сказано, что он был создан \"из божественного дерева...\" \"...архимагом после восшествия Уриэля на трон\".\n<br>\nДата в записи не указана, а поскольку \"дерево\" не названо, проследить происхождение посоха невозможно. Известно лишь, что он находился на попечении Гильдии магов.<br>\n<br>\nНо что делает Посох Закона? Маги, как известно, любят умалчивать подробности, однако известно наверняка: посох способен \"повелевать\" духами.<br>\n<br>\nТаким образом, значение обоих предметов очевидно: с Камнем Оркрест в руках оказываются сотни душ, а Посохом Закона можно ими повелевать.<br>",
+  "context": {
+    "missing": {
+      "<IMG src=\"Book/fancy_font/t_52x61.dds\" width=52 height=61>": 1
+    },
+    "extra": {
+      "<IMG src=\"Book_rus/fancy_font/r_06.dds\" width=84 height=64>": 1
+    },
+    "speaker": null,
+    "quest": null,
+    "GRUP": "BOOK",
+    "EDID": "Guard16Book01",
+    "CHAMP": "DESC",
+    "INDEX": "1",
+    "previous": {
+      "record_id": "BOOK:0102716C:Guard16Book01:FULL:1",
+      "form_id": "0102716C",
+      "edid": "Guard16Book01",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 223,
+      "original": "Staff Of Law/Orcrest Stone",
+      "translation": "Посох Закона/Камень Оркрест",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:0102110F:GTriockDiary:FULL:1",
+      "form_id": "0102110F",
+      "edid": "GTriockDiary",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 225,
+      "original": "Triock's Diary (Page)",
+      "translation": "Дневник Триока (страница)",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false
+  },
+  "record": {
+    "locator": {
+      "record_id": "BOOK:0102716C:Guard16Book01:DESC:1",
+      "record_uid": "BOOK|0102716C|Guard16Book01|DESC|1",
+      "GRUP": "BOOK",
+      "ID": "0102716C",
+      "EDID": "Guard16Book01",
+      "CHAMP": "DESC",
+      "INDEX": "1",
+      "occurrence": 1,
+      "partial": false
+    },
+    "ordinal": 224,
+    "status": "50",
+    "speaker": null,
+    "quest": null,
+    "original": "<font face=1><br>\n<div align=\"center\">Necromancer's Aspirations<br>\n<br>\n<div align=\"left\"><IMG src=\"Book/fancy_font/t_52x61.dds\" width=52 height=61>here are many people in the world who dabble in the Dark Arts, despite social stigma.<br>\n<br>\nThe focus of Necromancy is to bring back the dead and control the undead. There are two such items which would be gold to Necromancers.<br>\n<br>\nThe first item which achieves such a goal is the 'Orcrest Stone'. The history behind the item is said to be that in Elswyr, a mage from the city of Orcrest, who worshipped the Daedric Prince Meridia, had completed a great trial for the Daedra, but it is not known what...<br>\n<br>\nAnd he was gifted the famous stone as a reward.<br>\n<br>\nAfter this, as the Mage was returning home, he was set upon by bandits, who stole the stone and sold it to the highest bidder.<br>\n<br>\nThe highest bidder was of course a mages guild member. The stone was kept and studied by the Mages. Sadly during the excavation of a ruin, a mages was said to have 'lost' the Stone amongst the ruins. <br>\n<br>\nBut what does the Orcrest Stone actually do? According to Mages Guild records, the stone is infact, an extremely potent Soul Gem, which can house hundreds of souls at once. <br>\n<br>\nThe second item is the Staff Of Law. This staff is much more mysterious than the Orcrest Stone. And there is only one recorded account of it. This account briefly mentions that it was crafted 'from a divine tree...' '...by The Archmage after Uriel was throned.'\n<br>\nThis record does not give any date and since the 'tree' is not named, its origins can not be traced. It is just common knowledge that it was in the care of The Mages Guild.<br>\n<br>\nBut what does The Staff Of Law do? The Mages are known to withhold information but it is known that the Staff can indeed 'command' spirits.<br>\n<br>\nAnd so the significance of the items is seen: With the Orcrest Stone, one would have many souls. With the Staff Of Law, one could command said souls.<br>",
+    "translation": "<font face=1><br>\n<div align=\"center\">Устремления некромантов<br>\n<br>\n<div align=\"left\"><IMG src=\"Book_rus/fancy_font/r_06.dds\" width=84 height=64>сть в мире немало людей, что балуются Темными Искусствами, невзирая на осуждение общества.<br>\n<br>\nГлавная цель некромантии - возвращать мертвых к жизни и подчинять себе нежить. Есть два предмета, которые для некромантов дороже золота.<br>\n<br>\nПервый из них - \"Камень Оркрест\". Предание гласит, что в Эльсвейре некий маг из города Оркрест, поклонявшийся дэйдрическому принцу Меридии, прошел великое испытание ради дэйдра, но какое именно - неизвестно...<br>\n<br>\nВ награду он получил знаменитый камень.<br>\n<br>\nПозже, когда маг возвращался домой, на него напали разбойники, похитили камень и продали тому, кто дал больше.<br>\n<br>\nРазумеется, больше всех предложил член Гильдии магов. Камень хранился у магов и изучался ими. К сожалению, во время раскопок одних руин некий маг якобы \"потерял\" камень среди развалин.<br>\n<br>\nНо что же на самом деле делает Камень Оркрест? По записям Гильдии магов, это чрезвычайно мощный камень душ, способный вместить сотни душ одновременно.<br>\n<br>\nВторой предмет - Посох Закона. Этот посох куда загадочнее Камня Оркрест, и сохранилось лишь одно упоминание о нем. В этой краткой записи сказано, что он был создан \"из божественного дерева...\" \"...архимагом после восшествия Уриэля на трон\".\n<br>\nДата в записи не указана, а поскольку \"дерево\" не названо, проследить происхождение посоха невозможно. Известно лишь, что он находился на попечении Гильдии магов.<br>\n<br>\nНо что делает Посох Закона? Маги, как известно, любят умалчивать подробности, однако известно наверняка: посох способен \"повелевать\" духами.<br>\n<br>\nТаким образом, значение обоих предметов очевидно: с Камнем Оркрест в руках оказываются сотни душ, а Посохом Закона можно ими повелевать.<br>",
+    "previous": {
+      "record_id": "BOOK:0102716C:Guard16Book01:FULL:1",
+      "form_id": "0102716C",
+      "edid": "Guard16Book01",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 223,
+      "original": "Staff Of Law/Orcrest Stone",
+      "translation": "Посох Закона/Камень Оркрест",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:0102110F:GTriockDiary:FULL:1",
+      "form_id": "0102110F",
+      "edid": "GTriockDiary",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 225,
+      "original": "Triock's Diary (Page)",
+      "translation": "Дневник Триока (страница)",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false,
+    "glossary_matches": []
+  }
+}

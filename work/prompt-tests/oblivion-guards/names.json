@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_summary",
+  "run_id": "94811bcb986b4e27a2b941f2e5a47d39",
+  "profile": {
+    "id": "oblivion",
+    "version": "1.0.0"
+  },
+  "files": [
+    "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+  ],
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "status": "passed",
+  "score": 100.0,
+  "counts": {
+    "total": 0,
+    "by_severity": {},
+    "by_category": {},
+    "by_analyzer": {},
+    "autofix_safe": 0,
+    "autofix_review": 0,
+    "autofix_ai": 0,
+    "records_checked": 874,
+    "records_with_issues": 0
+  },
+  "coverage": {
+    "execution": "completed",
+    "scope": "full",
+    "complete_check": true,
+    "limitations": [],
+    "files": [
+      {
+        "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+        "sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+        "root_tag": "DocumentElement",
+        "records_seen": 1286,
+        "records_checked": 874,
+        "translatable_with_text": 851,
+        "translatable_without_text": 0,
+        "excluded_by_rule": 435,
+        "unknown_purpose": 0,
+        "truncated_by_limit": false,
+        "zero_coverage_reason": null
+      }
+    ],
+    "analyzers": {
+      "terminology": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "consistency": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      }
+    },
+    "target_selection": {
+      "profile": "oblivion",
+      "selected_files": [
+        "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+      ],
+      "excluded_files": []
+    }
+  },
+  "analyzers": {
+    "status": {
+      "terminology": "ok",
+      "consistency": "ok"
+    },
+    "skipped": [
+      "technical",
+      "game_rules",
+      "morphology",
+      "grammar",
+      "spelling",
+      "syntax",
+      "style",
+      "semantic",
+      "context_plot"
+    ],
+    "errors": []
+  },
+  "context": {
+    "files": [],
+    "warnings": [
+      "Skipped context dir Guards_84C20E98: Manifest manifest.json belongs to Guards_84C20E98.xml, not Guards_84C20E98_ru.xml",
+      "context glossary: 0 added, 0 higher-priority overrides, 0 ignored"
+    ],
+    "conflicts": 0
+  },
+  "issue_count": 0,
+  "unique_defect_count": 0,
+  "page": {
+    "offset": 0,
+    "limit": 50,
+    "returned": 0,
+    "next_offset": null
+  },
+  "issues": [],
+  "defect_groups": [],
+  "issues_omitted": 0
+}

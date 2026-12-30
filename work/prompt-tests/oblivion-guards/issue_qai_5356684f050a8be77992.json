@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_issue",
+  "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "issue": {
+    "id": "qai_5356684f050a8be77992",
+    "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+    "record": {
+      "id": "BOOK:01028D38:Guard16DoyleDiary:DESC:1",
+      "uid": "BOOK|01028D38|Guard16DoyleDiary|DESC|1",
+      "ordinal": 234,
+      "chunk": "Guards_84C20E98_ru"
+    },
+    "severity": "error",
+    "category": "technical",
+    "analyzer": "technical",
+    "rule_id": "tag_mismatch",
+    "message": "Не совпадают HTML-теги или форматирование текста",
+    "confidence": 1.0,
+    "autofix_level": "none",
+    "original_fragment": "",
+    "suggestion": null,
+    "source": "",
+    "evidence": [
+      "profile:oblivion"
+    ]
+  },
+  "original_text": "<div align=\"center\"><font face=5>Doyle Crispin<br>\nDIARY<br>\n<br><div align=\"left\">\n<IMG src=\"Book/fancy_font/i_51x61.dds\" width=51 height=61>t is strange what I have been reduced to. After nearly sixteen years service to the Imperial Legion, this is the reward I get? Sixteen years - wasted.<br>\n<br>\nLook at me now! Groveling in a cave with dirty necromancers as company. Pathetic. To think there was a time when I was proudly carrying my Legion Shield, patrolling the Arboretum, hopping around doing tasks for those corrupt Imperial scum.<br>\n<br>\nIf any other eyes see this, save mine, know that I was an Imperial Legion Battlemage, and in full fledged service, stalwartly protecting those mages and the Empire.<br>\n<br>\nWell this all changed when I went one night to the Talos Plaza Hotel, off duty of course, and drank 'too many' flagons of Tamika's Best. Well after being asked to leave, I started stumbling home.<br>\n<br>\nOn the way, I found what I recall as a pretty little Wood Elf, but she may not have been, she was just leaving the Temple of the One. I tried being polite with her, but she turned me down...<br>\n<br>\nI even told her about my service as a Battlemage - and showed her some spells. She still didn't want to know. So I followed her for a little while - I had forgotten where I had been going - then she turned around and slapped me  across the face! I told her she was under arrest, but she didn't listen! And well I was angry and she looked so good in the star light... <br>\n<br>\nThe next day I woke up to find that she had complained I had raped her. Well of course, I couldn't remember. Fortunately, my superior officer had explained to her that it was dark and wasn't me.<br>\n<br>\nThen as I patrolled The Arcane University, this Wood Elf storms over, says he was her husband, his name was Imer Tuller, and goes crazy on me! I arrested him and he payed the fine.<br>\n<br>\nAt the end of my shift, I reported back to my superior. He told me I was getting out of control. Just from one incident! He says I'm relieved of my duties!<br>\n<br>\nAnd just like that, I'm no longer a Battlemage. That's two years training and fourteen years service gone. As if it never existed. I spent my childhood learning from my father, who was a mage, then I had spent my youth as a Mages Guild member. And finally spent the rest as a Battlemage.<br>\n<br>\nWhat's that? My whole life - pointless. A sham!<br>\n<br>\nNow here I am in a cave, with Necromancers, having plundered graves and dabbled in dark arts. Plotted revenge on the Imperials. Slandered the souls of those who fought at the battle of Ichidag - To build an army of undead. I have stolen sacred items and used them against their creators.<br>\n<br>\nIf I succeed, at tearing down the Arcane University and laying waste to the streets of the Imperial City, my name very well may become one of the most hated in the Empire.<br>\n<br>\nI am proud of it.",
+  "translated_text": "<div align=\"center\"><font face=5>Дойл Криспин<br>\nДНЕВНИК<br>\n<br><div align=\"left\">\n<IMG src=\"Book_rus/fancy_font/r_17.dds\" width=65 height=64>транно, до чего я докатился. Почти шестнадцать лет службы в Имперском легионе - и вот моя награда? Шестнадцать лет коту под хвост.<br>\n<br>\nПосмотрите на меня теперь! Прозябаю в пещере в компании грязных некромантов. Жалкое зрелище. Подумать только - ведь когда-то я гордо нес свой Щит Легиона, патрулировал Дендрарий и бегал на побегушках у этих продажных имперских отбросов.<br>\n<br>\nЕсли чьи-то еще глаза прочтут эти строки, знайте: я был боевым магом Имперского легиона на полной службе и стойко защищал этих магов и Империю.<br>\n<br>\nВсе переменилось в ту ночь, когда я - разумеется, не при исполнении - зашел в гостиницу на площади Талоса и осушил \"слишком много\" кружек лучшего вина Тамики. Когда меня попросили уйти, я побрел домой.<br>\n<br>\nПо пути мне попалась, как я припоминаю, миловидная лесная эльфийка - а может, и не она вовсе, - она как раз выходила из Храма Единого. Я попытался быть с ней вежливым, но она меня отвергла...<br>\n<br>\nЯ даже рассказал ей о своей службе боевым магом и показал пару заклинаний. Она и слушать не захотела. Тогда я немного прошел за ней следом - я уже забыл, куда шел, - и тут она обернулась и дала мне пощечину! Я сказал, что она арестована, но она не послушалась! Ну а я разозлился, да и выглядела она так хорошо при свете звезд...<br>\n<br>\nНа следующее утро я проснулся и узнал, что она пожаловалась, будто я над ней надругался. Разумеется, я ничего не помнил. К счастью, мой командир объяснил ей, что было темно и это был не я.<br>\n<br>\nА потом, когда я патрулировал Университет волшебства, ко мне подлетел этот лесной эльф, заявил, что он ее муж по имени Имер Туллер, и буквально взбесился! Я арестовал его, и он заплатил штраф.<br>\n<br>\nВ конце смены я доложился командиру. Он сказал, что я перестал себя контролировать. И это всего из-за одного случая! Сказал, что я отстранен от службы!<br>\n<br>\nВот так просто я перестал быть боевым магом. Два года обучения и четырнадцать лет службы - все прахом. Будто их и не было. В детстве меня учил отец-маг, юность я провел в Гильдии магов, а остальную жизнь отдал службе боевым магом.<br>\n<br>\nИ что в итоге? Вся моя жизнь - бессмыслица. Фарс!<br>\n<br>\nИ вот я сижу в пещере с некромантами, разграбив могилы и занявшись темными искусствами. Замышляю месть имперцам. Осквернил души павших в битве при Ичидаге, чтобы собрать армию нежити. Похитил священные реликвии и обратил их против создателей.<br>\n<br>\nЕсли мне удастся сокрушить Университет волшебства и опустошить улицы Имперского города, мое имя наверняка станет одним из самых ненавистных в Империи.<br>\n<br>\nИ я этим горжусь.",
+  "context": {
+    "missing": {
+      "<IMG src=\"Book/fancy_font/i_51x61.dds\" width=51 height=61>": 1
+    },
+    "extra": {
+      "<IMG src=\"Book_rus/fancy_font/r_17.dds\" width=65 height=64>": 1
+    },
+    "speaker": null,
+    "quest": null,
+    "GRUP": "BOOK",
+    "EDID": "Guard16DoyleDiary",
+    "CHAMP": "DESC",
+    "INDEX": "1",
+    "previous": {
+      "record_id": "BOOK:01028D38:Guard16DoyleDiary:FULL:1",
+      "form_id": "01028D38",
+      "edid": "Guard16DoyleDiary",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 233,
+      "original": "Doyle Crispin's Diary",
+      "translation": "Дневник Дойла Криспина",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:0101411D:GGGCrumpledWarrant:FULL:1",
+      "form_id": "0101411D",
+      "edid": "GGGCrumpledWarrant",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 235,
+      "original": "Crumpled Imperial Legion Warrant",
+      "translation": "Мятый ордер Имперского легиона",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false
+  },
+  "record": {
+    "locator": {
+      "record_id": "BOOK:01028D38:Guard16DoyleDiary:DESC:1",
+      "record_uid": "BOOK|01028D38|Guard16DoyleDiary|DESC|1",
+      "GRUP": "BOOK",
+      "ID": "01028D38",
+      "EDID": "Guard16DoyleDiary",
+      "CHAMP": "DESC",
+      "INDEX": "1",
+      "occurrence": 1,
+      "partial": false
+    },
+    "ordinal": 234,
+    "status": "50",
+    "speaker": null,
+    "quest": null,
+    "original": "<div align=\"center\"><font face=5>Doyle Crispin<br>\nDIARY<br>\n<br><div align=\"left\">\n<IMG src=\"Book/fancy_font/i_51x61.dds\" width=51 height=61>t is strange what I have been reduced to. After nearly sixteen years service to the Imperial Legion, this is the reward I get? Sixteen years - wasted.<br>\n<br>\nLook at me now! Groveling in a cave with dirty necromancers as company. Pathetic. To think there was a time when I was proudly carrying my Legion Shield, patrolling the Arboretum, hopping around doing tasks for those corrupt Imperial scum.<br>\n<br>\nIf any other eyes see this, save mine, know that I was an Imperial Legion Battlemage, and in full fledged service, stalwartly protecting those mages and the Empire.<br>\n<br>\nWell this all changed when I went one night to the Talos Plaza Hotel, off duty of course, and drank 'too many' flagons of Tamika's Best. Well after being asked to leave, I started stumbling home.<br>\n<br>\nOn the way, I found what I recall as a pretty little Wood Elf, but she may not have been, she was just leaving the Temple of the One. I tried being polite with her, but she turned me down...<br>\n<br>\nI even told her about my service as a Battlemage - and showed her some spells. She still didn't want to know. So I followed her for a little while - I had forgotten where I had been going - then she turned around and slapped me  across the face! I told her she was under arrest, but she didn't listen! And well I was angry and she looked so good in the star light... <br>\n<br>\nThe next day I woke up to find that she had complained I had raped her. Well of course, I couldn't remember. Fortunately, my superior officer had explained to her that it was dark and wasn't me.<br>\n<br>\nThen as I patrolled The Arcane University, this Wood Elf storms over, says he was her husband, his name was Imer Tuller, and goes crazy on me! I arrested him and he payed the fine.<br>\n<br>\nAt the end of my shift, I reported back to my superior. He told me I was getting out of control. Just from one incident! He says I'm relieved of my duties!<br>\n<br>\nAnd just like that, I'm no longer a Battlemage. That's two years training and fourteen years service gone. As if it never existed. I spent my childhood learning from my father, who was a mage, then I had spent my youth as a Mages Guild member. And finally spent the rest as a Battlemage.<br>\n<br>\nWhat's that? My whole life - pointless. A sham!<br>\n<br>\nNow here I am in a cave, with Necromancers, having plundered graves and dabbled in dark arts. Plotted revenge on the Imperials. Slandered the souls of those who fought at the battle of Ichidag - To build an army of undead. I have stolen sacred items and used them against their creators.<br>\n<br>\nIf I succeed, at tearing down the Arcane University and laying waste to the streets of the Imperial City, my name very well may become one of the most hated in the Empire.<br>\n<br>\nI am proud of it.",
+    "translation": "<div align=\"center\"><font face=5>Дойл Криспин<br>\nДНЕВНИК<br>\n<br><div align=\"left\">\n<IMG src=\"Book_rus/fancy_font/r_17.dds\" width=65 height=64>транно, до чего я докатился. Почти шестнадцать лет службы в Имперском легионе - и вот моя награда? Шестнадцать лет коту под хвост.<br>\n<br>\nПосмотрите на меня теперь! Прозябаю в пещере в компании грязных некромантов. Жалкое зрелище. Подумать только - ведь когда-то я гордо нес свой Щит Легиона, патрулировал Дендрарий и бегал на побегушках у этих продажных имперских отбросов.<br>\n<br>\nЕсли чьи-то еще глаза прочтут эти строки, знайте: я был боевым магом Имперского легиона на полной службе и стойко защищал этих магов и Империю.<br>\n<br>\nВсе переменилось в ту ночь, когда я - разумеется, не при исполнении - зашел в гостиницу на площади Талоса и осушил \"слишком много\" кружек лучшего вина Тамики. Когда меня попросили уйти, я побрел домой.<br>\n<br>\nПо пути мне попалась, как я припоминаю, миловидная лесная эльфийка - а может, и не она вовсе, - она как раз выходила из Храма Единого. Я попытался быть с ней вежливым, но она меня отвергла...<br>\n<br>\nЯ даже рассказал ей о своей службе боевым магом и показал пару заклинаний. Она и слушать не захотела. Тогда я немного прошел за ней следом - я уже забыл, куда шел, - и тут она обернулась и дала мне пощечину! Я сказал, что она арестована, но она не послушалась! Ну а я разозлился, да и выглядела она так хорошо при свете звезд...<br>\n<br>\nНа следующее утро я проснулся и узнал, что она пожаловалась, будто я над ней надругался. Разумеется, я ничего не помнил. К счастью, мой командир объяснил ей, что было темно и это был не я.<br>\n<br>\nА потом, когда я патрулировал Университет волшебства, ко мне подлетел этот лесной эльф, заявил, что он ее муж по имени Имер Туллер, и буквально взбесился! Я арестовал его, и он заплатил штраф.<br>\n<br>\nВ конце смены я доложился командиру. Он сказал, что я перестал себя контролировать. И это всего из-за одного случая! Сказал, что я отстранен от службы!<br>\n<br>\nВот так просто я перестал быть боевым магом. Два года обучения и четырнадцать лет службы - все прахом. Будто их и не было. В детстве меня учил отец-маг, юность я провел в Гильдии магов, а остальную жизнь отдал службе боевым магом.<br>\n<br>\nИ что в итоге? Вся моя жизнь - бессмыслица. Фарс!<br>\n<br>\nИ вот я сижу в пещере с некромантами, разграбив могилы и занявшись темными искусствами. Замышляю месть имперцам. Осквернил души павших в битве при Ичидаге, чтобы собрать армию нежити. Похитил священные реликвии и обратил их против создателей.<br>\n<br>\nЕсли мне удастся сокрушить Университет волшебства и опустошить улицы Имперского города, мое имя наверняка станет одним из самых ненавистных в Империи.<br>\n<br>\nИ я этим горжусь.",
+    "previous": {
+      "record_id": "BOOK:01028D38:Guard16DoyleDiary:FULL:1",
+      "form_id": "01028D38",
+      "edid": "Guard16DoyleDiary",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 233,
+      "original": "Doyle Crispin's Diary",
+      "translation": "Дневник Дойла Криспина",
+      "speaker": null,
+      "quest": null
+    },
+    "next": {
+      "record_id": "BOOK:0101411D:GGGCrumpledWarrant:FULL:1",
+      "form_id": "0101411D",
+      "edid": "GGGCrumpledWarrant",
+      "champ": "FULL",
+      "index": "1",
+      "ordinal": 235,
+      "original": "Crumpled Imperial Legion Warrant",
+      "translation": "Мятый ордер Имперского легиона",
+      "speaker": null,
+      "quest": null
+    },
+    "same_group": false,
+    "context_order_reliable": false,
+    "glossary_matches": []
+  }
+}

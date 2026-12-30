@@ -1,0 +1,2956 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_summary",
+  "run_id": "ded8ff2af8f44438826085a481388f58",
+  "profile": {
+    "id": "oblivion",
+    "version": "1.0.0"
+  },
+  "files": [
+    "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+  ],
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "status": "issues_found",
+  "score": 0.0,
+  "counts": {
+    "total": 97,
+    "by_severity": {
+      "warning": 25,
+      "error": 7,
+      "info": 65
+    },
+    "by_category": {
+      "technical": 25,
+      "semantic": 65,
+      "style": 2,
+      "morphology": 4,
+      "game_rules": 1
+    },
+    "by_analyzer": {
+      "technical": 25,
+      "semantic": 65,
+      "style": 2,
+      "morphology": 4,
+      "game_rules": 1
+    },
+    "autofix_safe": 0,
+    "autofix_review": 4,
+    "autofix_ai": 0,
+    "records_checked": 874,
+    "records_with_issues": 82
+  },
+  "coverage": {
+    "execution": "completed",
+    "scope": "partial",
+    "complete_check": false,
+    "limitations": [
+      "analyzer_unavailable:grammar",
+      "analyzer_unavailable:spelling"
+    ],
+    "files": [
+      {
+        "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+        "sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+        "root_tag": "DocumentElement",
+        "records_seen": 1286,
+        "records_checked": 874,
+        "translatable_with_text": 851,
+        "translatable_without_text": 0,
+        "excluded_by_rule": 435,
+        "unknown_purpose": 0,
+        "truncated_by_limit": false,
+        "zero_coverage_reason": null
+      }
+    ],
+    "analyzers": {
+      "technical": {
+        "status": "ok",
+        "records_checked": 1286,
+        "skipped_records": 0,
+        "error_count": 0
+      },
+      "game_rules": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "terminology": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "morphology": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "grammar": {
+        "status": "unavailable",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "spelling": {
+        "status": "unavailable",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "syntax": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "style": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "semantic": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "consistency": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      },
+      "context_plot": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      }
+    },
+    "target_selection": {
+      "profile": "oblivion",
+      "selected_files": [
+        "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+      ],
+      "excluded_files": []
+    }
+  },
+  "analyzers": {
+    "status": {
+      "technical": "ok",
+      "game_rules": "ok",
+      "terminology": "ok",
+      "morphology": "ok",
+      "grammar": "unavailable",
+      "spelling": "unavailable",
+      "syntax": "ok",
+      "style": "ok",
+      "semantic": "ok",
+      "consistency": "ok",
+      "context_plot": "ok"
+    },
+    "skipped": [],
+    "errors": []
+  },
+  "context": {
+    "files": [],
+    "warnings": [
+      "Skipped context dir Guards_84C20E98: Manifest manifest.json belongs to Guards_84C20E98.xml, not Guards_84C20E98_ru.xml",
+      "context glossary: 0 added, 0 higher-priority overrides, 0 ignored"
+    ],
+    "conflicts": 0
+  },
+  "issue_count": 97,
+  "unique_defect_count": 94,
+  "page": {
+    "offset": 50,
+    "limit": 50,
+    "returned": 47,
+    "next_offset": null
+  },
+  "issues": [
+    {
+      "id": "qai_5f099da6158094a6a4c6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01016594:GREETING:NAM1:1",
+        "uid": "INFO|01016594|GREETING|NAM1|1",
+        "ordinal": 505,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "You have made a long and perilous journey, but there is no time to rest...",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_57b81592b9a78abdb313",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:0006FDC7:GREETING:NAM1:1",
+        "uid": "INFO|0006FDC7|GREETING|NAM1|1",
+        "ordinal": 529,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Нам грозит опасность, гражданин, и у меня нет времени на разговоры. Что у тебя?",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_28eeda48f528ed4eff66",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01041BA2:Assault:NAM1:1",
+        "uid": "INFO|01041BA2|Assault|NAM1|1",
+        "ordinal": 544,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "Why...won't...you...die?",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_140c33ddf82b416720d5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+        "uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+        "ordinal": 563,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "test",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_93c0bb3a2edc2cabde4b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01012C06:JailBreak:NAM1:1",
+        "uid": "INFO|01012C06|JailBreak|NAM1|1",
+        "ordinal": 633,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Без вопросов.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_413d3a4b98c79b5de1c2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01014807:DutiesDone7:NAM1:1",
+        "uid": "INFO|01014807|DutiesDone7|NAM1|1",
+        "ordinal": 659,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Ха! Давно не было славной драки!",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_714d89a9de09267a2c1d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01014848:GGGReady:NAM1:1",
+        "uid": "INFO|01014848|GGGReady|NAM1|1",
+        "ordinal": 663,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "No doubt.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_43fd59bc905609ec5313",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01016597:HaveSword:NAM1:1",
+        "uid": "INFO|01016597|HaveSword|NAM1|1",
+        "ordinal": 678,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Мы исполнили свой последний долг и ныне уходим в Этериус без стыда. Прощай...",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_1fd2f9f20ced259a8d4b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:010165A8:OcatoGive:NAM1:1",
+        "uid": "INFO|010165A8|OcatoGive|NAM1|1",
+        "ordinal": 684,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Well, isn't that sweet of you?",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_5f4ded6931abde05158a",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:010165A8:OcatoGive:NAM1:1",
+        "uid": "INFO|010165A8|OcatoGive|NAM1|1",
+        "ordinal": 684,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "question_lost",
+      "message": "В оригинале вопрос, в переводе нет вопросительного знака",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "Well, isn't that sweet of you?",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_613cb253a8fd8d2d43a3",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:0101FC3C:HileOrders1Complete:NAM1:1",
+        "uid": "INFO|0101FC3C|HileOrders1Complete|NAM1|1",
+        "ordinal": 726,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Спасибо, что не забываешь меня.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_503701535ea43bb65d0c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:0101FC76:HileOrders2Complete:NAM1:1",
+        "uid": "INFO|0101FC76|HileOrders2Complete|NAM1|1",
+        "ordinal": 732,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Спасибо, что не забываешь меня.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_951de58a2a7ed91f7d4c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+        "uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+        "ordinal": 780,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "game_rules",
+      "analyzer": "game_rules",
+      "rule_id": "formal_player_address",
+      "message": "В поле INFO.NAM1 используется формальное обращение «Вы»; профиль «The Elder Scrolls IV: Oblivion» предпочитает «ты»",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Вы",
+      "suggestion": null,
+      "source": "profile",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_8ebcc2b8c1a222c6acd2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:01029417:AmorineSlashHile:NAM1:2",
+        "uid": "INFO|01029417|AmorineSlashHile|NAM1|2",
+        "ordinal": 792,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Move along citizen, I won't abide loitering.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_62fc5f123d52e68f8a19",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:010489C2:Guard21Done:NAM1:1",
+        "uid": "INFO|010489C2|Guard21Done|NAM1|1",
+        "ordinal": 846,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "No doubt",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_4efd51eb028b3c86f701",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100FBEE:Guard06:CNAM:2",
+        "uid": "QUST|0100FBEE|Guard06|CNAM|2",
+        "ordinal": 872,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have arrived in The Great Chapel of Talos. I'll wait until noon and just wait for Thomas to arrive. Then I'll arrest him.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_c8d9894008399b0abf2e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100FBEE:Guard06:CNAM:4",
+        "uid": "QUST|0100FBEE|Guard06|CNAM|4",
+        "ordinal": 875,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Томас мертв... Если еще можно хоть что-то сделать, нужно не дать ассасину сбежать.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_ef818a45cd625e24c327",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100FBEE:Guard06:CNAM:6",
+        "uid": "QUST|0100FBEE|Guard06|CNAM|6",
+        "ordinal": 879,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I was given a reward by Garius Mentus. I was given a Ring which the Battlemages wear. I have advanced in the ranks of the Battlemages.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_0cf166186e9c5870d48b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01022C8F:Guard15:CNAM:1",
+        "uid": "QUST|01022C8F|Guard15|CNAM|1",
+        "ordinal": 882,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "My latest task is to oversee the delivery of a powerful mages staff. I will be joining a convoy of Legionnaires. My task is to make sure that the head mage, Mho",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_622de1cded0ec5f669d8",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01028D39:Guard17:CNAM:2",
+        "uid": "QUST|01028D39|Guard17|CNAM|2",
+        "ordinal": 914,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "A Dark Brotherhood assassin has just killed Amorine! The assassin has got away. I think its about time I got my reward...",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_28555e2a1508b168d176",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012BF5:Guard08:CNAM:2",
+        "uid": "QUST|01012BF5|Guard08|CNAM|2",
+        "ordinal": 924,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Гариус Ментус передал мне отмычку - явно пронес ее тайком. Можно вскрыть замок и совершить побег. Нельзя забыть забрать свои вещи из сундука для вещественных до",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_f2659ff15ffc1f12c4fe",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012BF5:Guard08:CNAM:5",
+        "uid": "QUST|01012BF5|Guard08|CNAM|5",
+        "ordinal": 929,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have found a note Imer was carrying. It was addressed to someone called Godas. It should be proof to show Garius and I are innocent. I should leave it in the ",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_a62604be7f7e1737221a",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0102034D:Guard14:CNAM:4",
+        "uid": "QUST|0102034D|Guard14|CNAM|4",
+        "ordinal": 951,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Micas was not happy with me. If I'm to redeem myself, I better find out where Triock and Lena have gone. I should ask the Bravil Jailor, he may know something.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_e2d7c5dabd806f6915a6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01024F12:Guard16:CNAM:5",
+        "uid": "QUST|01024F12|Guard16|CNAM|5",
+        "ordinal": 1019,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "This book explains that the Staff Of Law can command any souls within the Orcrest Stone. It would seem the Ravers have done just that. The army of Skeletons on ",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_7738b62cf6c6a8ef4eae",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01024F12:Guard16:CNAM:5",
+        "uid": "QUST|01024F12|Guard16|CNAM|5",
+        "ordinal": 1019,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "morphology",
+      "analyzer": "morphology",
+      "rule_id": "adjective_noun_agreement",
+      "message": "Прилагательное не согласуется с существительным по падежу: «тому доказательство»",
+      "confidence": 0.611111,
+      "autofix_level": "review",
+      "original_fragment": "тому доказательство",
+      "suggestion": "то доказательство",
+      "source": "pymorphy3+profile",
+      "evidence": [
+        "pymorphy3+profile"
+      ]
+    },
+    {
+      "id": "qai_845e4335b603328aedf9",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01024F12:Guard16:CNAM:6",
+        "uid": "QUST|01024F12|Guard16|CNAM|6",
+        "ordinal": 1022,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Пора выступить против армии скелетов. Имперскому легиону предстоит не пустить их через Старый мост и не дать захватить Имперский город. Нужно следовать за Микас",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_554662031bf19432e594",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100C46E:Guard03:CNAM:3",
+        "uid": "QUST|0100C46E|Guard03|CNAM|3",
+        "ordinal": 1039,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "The Phantom is dead and they were just a mage. They were using an unusual helm of some sort. I should return to Garius for my reward.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_fc8142db9e1fdf2df777",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0101176D:Guard07:CNAM:4",
+        "uid": "QUST|0101176D|Guard07|CNAM|4",
+        "ordinal": 1050,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have received my reward from Garius Mentus. I also was given a Battlemage's amulet. When I am ready I should report to Garius for any further duties.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_cf0dfb558c84bcc9ba6a",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0104D5C5:Guard24:CNAM:2",
+        "uid": "QUST|0104D5C5|Guard24|CNAM|2",
+        "ordinal": 1071,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Пришлось отказать Боэтии и не отдавать доспехи...",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_48fbb8e49ff670064271",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012C33:Guard09:CNAM:2",
+        "uid": "QUST|01012C33|Guard09|CNAM|2",
+        "ordinal": 1086,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Вот он, офицер Легиона - вампир! Пора его арестовать. Хочется надеяться, все пройдет без лишних трудностей.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_6bf8fe81a8e8f2ac6822",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012C33:Guard09:CNAM:3",
+        "uid": "QUST|01012C33|Guard09|CNAM|3",
+        "ordinal": 1088,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Как ни странно, вампир сдался. Остается отвести его в камеры Имперской тюрьмы, а затем получить награду у Гариуса Ментуса.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_25c322836d05eae85bf8",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012C33:Guard09:CNAM:3",
+        "uid": "QUST|01012C33|Guard09|CNAM|3",
+        "ordinal": 1088,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "Oddly, the vampire has surrendered. Now just to escort him to the cells in the Imperial Prison. Then I can receive my reward from Garius Mentus",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_703dc217406992da60dc",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01012C33:Guard09:CNAM:4",
+        "uid": "QUST|01012C33|Guard09|CNAM|4",
+        "ordinal": 1091,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "Garius Mentus has given me my reward. I was also given a Battlemage's Shield. I have been promoted in the ranks of the Battlemage. When I am next ready, I shoul",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_d888fc718827caab5e53",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:010015AF:Guard02:CNAM:3",
+        "uid": "QUST|010015AF|Guard02|CNAM|3",
+        "ordinal": 1101,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have been promoted to the rank of Centurion! I have been rewarded with a Imperial Legion Horse. I have also been given a bow and a quiver of arrows.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_4596f73a2d25ca294831",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0104C755:Guard23:CNAM:2",
+        "uid": "QUST|0104C755|Guard23|CNAM|2",
+        "ordinal": 1119,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Двое Синих магов повержены. Нужно преследовать главу Магов Синего Одеяния в гробнице и остановить его, пока он не забрал весь комплект доспехов Берека - войти д",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_4cfea1e64f9d1c8e250c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0103AD5E:Guard20:CNAM:2",
+        "uid": "QUST|0103AD5E|Guard20|CNAM|2",
+        "ordinal": 1130,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "It seems that the suspect wants me to follow him. I should follow him to see what it is he has to show me. Although I ought to be wary...",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_b6f468536d0dafd411de",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0103AD5E:Guard20:CNAM:9",
+        "uid": "QUST|0103AD5E|Guard20|CNAM|9",
+        "ordinal": 1145,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 7 предложений, в переводе 6",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have found a collection of extracts from Thomas' diary. According to this, He and Captain Amorine were sent on an expedition to Elsweyr to find a powerful mag",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_8c20ecbb6fe592906ac0",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0103AD5E:Guard20:CNAM:10",
+        "uid": "QUST|0103AD5E|Guard20|CNAM|10",
+        "ordinal": 1147,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "This note gives details on where Thomas has hid his family heirloom, that Amorine sold to the Thieves Guild. He has hidden it in one of his family members' tomb",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_1b0b0220f7889efdbbea",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0103AD5E:Guard20:CNAM:13",
+        "uid": "QUST|0103AD5E|Guard20|CNAM|13",
+        "ordinal": 1156,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_lost",
+      "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Thomas has used some sort of teleportation spell to escape. Regardless, I should still go to Bruma to find his \"heirloom.\" Once I have it, I can return to the I",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_cac59e79a7919f74aa4d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0102F3F6:Guard18:CNAM:1",
+        "uid": "QUST|0102F3F6|Guard18|CNAM|1",
+        "ordinal": 1180,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Как командир, новые поручения можно находить в письменном столе в своей канцелярии. Стоит проверить, не появилось ли новых заданий.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_9e96acf42a7a9ca817df",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100D230:Guard04:FULL:1",
+        "uid": "QUST|0100D230|Guard04|FULL|1",
+        "ordinal": 1198,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Дорога без конца",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_17a2016fc9d5ffa02cc5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100D230:Guard04:CNAM:1",
+        "uid": "QUST|0100D230|Guard04|CNAM|1",
+        "ordinal": 1199,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have received my orders from Garius Mentus. The Mages Guild would like me to find the magical items which Trell stole from them. Trell was staying at a shack ",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_2f3e6a8a769653cda11f",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100D230:Guard04:CNAM:6",
+        "uid": "QUST|0100D230|Guard04|CNAM|6",
+        "ordinal": 1209,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have received my reward from Garius Mentus. I was also taught a spell which the Battlemages use. When I am ready, I should see him for any other duties he has",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_6b542d397f5f5a094e22",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0100E760:Guard05:CNAM:3",
+        "uid": "QUST|0100E760|Guard05|CNAM|3",
+        "ordinal": 1216,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "I have received my reward from Garius Mentus. I was also taught a shielding spell which the Battlemages use. When I'm ready, I should see Garius for anymore dut",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_641eda3daf062f0e6b46",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:01049772:Guard22:CNAM:2",
+        "uid": "QUST|01049772|Guard22|CNAM|2",
+        "ordinal": 1247,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Нашлась книга с легендой о нордском воине Береке. Согласно ей, гробница Берека находится где-то возле святилища дэйдрического принца Боэтии. Также сказано, что ",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_473ee2c1ba0b138f58ac",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "QUST:0101EE7B:Guard12:CNAM:3",
+        "uid": "QUST|0101EE7B|Guard12|CNAM|3",
+        "ordinal": 1265,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "possible_omission",
+      "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+      "confidence": 0.5,
+      "autofix_level": "none",
+      "original_fragment": "All well and done. Godas choose to pay the fine. Now I should take his money back to Micas and then get my reward.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_f1968926f78d4f0af7ed",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "LSCR:0102483D:GuardsLoad05:DESC:1",
+        "uid": "LSCR|0102483D|GuardsLoad05|DESC|1",
+        "ordinal": 1282,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "info",
+      "category": "semantic",
+      "analyzer": "semantic",
+      "rule_id": "negation_added",
+      "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+      "confidence": 0.45,
+      "autofix_level": "none",
+      "original_fragment": "Любое преступление, совершенное офицером Легиона, приведет к немедленному изгнанию, если только ты не в отставке или не Серый Лис.",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    }
+  ],
+  "defect_groups": [
+    {
+      "defect_id": "qai_28eeda48f528ed4eff66",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01041BA2:Assault:NAM1:1",
+      "record_uid": "INFO|01041BA2|Assault|NAM1|1",
+      "record_ordinal": 544,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_28eeda48f528ed4eff66",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01041BA2:Assault:NAM1:1",
+            "uid": "INFO|01041BA2|Assault|NAM1|1",
+            "ordinal": 544,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "Why...won't...you...die?",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_140c33ddf82b416720d5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+      "record_uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+      "record_ordinal": 563,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_140c33ddf82b416720d5",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+            "uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+            "ordinal": 563,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "test",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_93c0bb3a2edc2cabde4b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01012C06:JailBreak:NAM1:1",
+      "record_uid": "INFO|01012C06|JailBreak|NAM1|1",
+      "record_ordinal": 633,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_93c0bb3a2edc2cabde4b",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01012C06:JailBreak:NAM1:1",
+            "uid": "INFO|01012C06|JailBreak|NAM1|1",
+            "ordinal": 633,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Без вопросов.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_413d3a4b98c79b5de1c2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01014807:DutiesDone7:NAM1:1",
+      "record_uid": "INFO|01014807|DutiesDone7|NAM1|1",
+      "record_ordinal": 659,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_413d3a4b98c79b5de1c2",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01014807:DutiesDone7:NAM1:1",
+            "uid": "INFO|01014807|DutiesDone7|NAM1|1",
+            "ordinal": 659,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Ха! Давно не было славной драки!",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_714d89a9de09267a2c1d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01014848:GGGReady:NAM1:1",
+      "record_uid": "INFO|01014848|GGGReady|NAM1|1",
+      "record_ordinal": 663,
+      "severity": "info",
+      "rules": [
+        "negation_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_714d89a9de09267a2c1d",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01014848:GGGReady:NAM1:1",
+            "uid": "INFO|01014848|GGGReady|NAM1|1",
+            "ordinal": 663,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "No doubt.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_43fd59bc905609ec5313",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01016597:HaveSword:NAM1:1",
+      "record_uid": "INFO|01016597|HaveSword|NAM1|1",
+      "record_ordinal": 678,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_43fd59bc905609ec5313",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01016597:HaveSword:NAM1:1",
+            "uid": "INFO|01016597|HaveSword|NAM1|1",
+            "ordinal": 678,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Мы исполнили свой последний долг и ныне уходим в Этериус без стыда. Прощай...",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_1fd2f9f20ced259a8d4b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:010165A8:OcatoGive:NAM1:1",
+      "record_uid": "INFO|010165A8|OcatoGive|NAM1|1",
+      "record_ordinal": 684,
+      "severity": "warning",
+      "rules": [
+        "negation_lost",
+        "question_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_1fd2f9f20ced259a8d4b",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:010165A8:OcatoGive:NAM1:1",
+            "uid": "INFO|010165A8|OcatoGive|NAM1|1",
+            "ordinal": 684,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Well, isn't that sweet of you?",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        },
+        {
+          "id": "qai_5f4ded6931abde05158a",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:010165A8:OcatoGive:NAM1:1",
+            "uid": "INFO|010165A8|OcatoGive|NAM1|1",
+            "ordinal": 684,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "question_lost",
+          "message": "В оригинале вопрос, в переводе нет вопросительного знака",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "Well, isn't that sweet of you?",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_613cb253a8fd8d2d43a3",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:0101FC3C:HileOrders1Complete:NAM1:1",
+      "record_uid": "INFO|0101FC3C|HileOrders1Complete|NAM1|1",
+      "record_ordinal": 726,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_613cb253a8fd8d2d43a3",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:0101FC3C:HileOrders1Complete:NAM1:1",
+            "uid": "INFO|0101FC3C|HileOrders1Complete|NAM1|1",
+            "ordinal": 726,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Спасибо, что не забываешь меня.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_503701535ea43bb65d0c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:0101FC76:HileOrders2Complete:NAM1:1",
+      "record_uid": "INFO|0101FC76|HileOrders2Complete|NAM1|1",
+      "record_ordinal": 732,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_503701535ea43bb65d0c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:0101FC76:HileOrders2Complete:NAM1:1",
+            "uid": "INFO|0101FC76|HileOrders2Complete|NAM1|1",
+            "ordinal": 732,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Спасибо, что не забываешь меня.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_951de58a2a7ed91f7d4c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+      "record_uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+      "record_ordinal": 780,
+      "severity": "warning",
+      "rules": [
+        "formal_player_address"
+      ],
+      "signals": [
+        {
+          "id": "qai_951de58a2a7ed91f7d4c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+            "uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+            "ordinal": 780,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "game_rules",
+          "analyzer": "game_rules",
+          "rule_id": "formal_player_address",
+          "message": "В поле INFO.NAM1 используется формальное обращение «Вы»; профиль «The Elder Scrolls IV: Oblivion» предпочитает «ты»",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Вы",
+          "suggestion": null,
+          "source": "profile",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_8ebcc2b8c1a222c6acd2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:01029417:AmorineSlashHile:NAM1:2",
+      "record_uid": "INFO|01029417|AmorineSlashHile|NAM1|2",
+      "record_ordinal": 792,
+      "severity": "info",
+      "rules": [
+        "negation_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_8ebcc2b8c1a222c6acd2",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:01029417:AmorineSlashHile:NAM1:2",
+            "uid": "INFO|01029417|AmorineSlashHile|NAM1|2",
+            "ordinal": 792,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Move along citizen, I won't abide loitering.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_62fc5f123d52e68f8a19",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:010489C2:Guard21Done:NAM1:1",
+      "record_uid": "INFO|010489C2|Guard21Done|NAM1|1",
+      "record_ordinal": 846,
+      "severity": "info",
+      "rules": [
+        "negation_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_62fc5f123d52e68f8a19",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:010489C2:Guard21Done:NAM1:1",
+            "uid": "INFO|010489C2|Guard21Done|NAM1|1",
+            "ordinal": 846,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "No doubt",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_4efd51eb028b3c86f701",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100FBEE:Guard06:CNAM:2",
+      "record_uid": "QUST|0100FBEE|Guard06|CNAM|2",
+      "record_ordinal": 872,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_4efd51eb028b3c86f701",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100FBEE:Guard06:CNAM:2",
+            "uid": "QUST|0100FBEE|Guard06|CNAM|2",
+            "ordinal": 872,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have arrived in The Great Chapel of Talos. I'll wait until noon and just wait for Thomas to arrive. Then I'll arrest him.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_c8d9894008399b0abf2e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100FBEE:Guard06:CNAM:4",
+      "record_uid": "QUST|0100FBEE|Guard06|CNAM|4",
+      "record_ordinal": 875,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_c8d9894008399b0abf2e",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100FBEE:Guard06:CNAM:4",
+            "uid": "QUST|0100FBEE|Guard06|CNAM|4",
+            "ordinal": 875,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Томас мертв... Если еще можно хоть что-то сделать, нужно не дать ассасину сбежать.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_ef818a45cd625e24c327",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100FBEE:Guard06:CNAM:6",
+      "record_uid": "QUST|0100FBEE|Guard06|CNAM|6",
+      "record_ordinal": 879,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_ef818a45cd625e24c327",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100FBEE:Guard06:CNAM:6",
+            "uid": "QUST|0100FBEE|Guard06|CNAM|6",
+            "ordinal": 879,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I was given a reward by Garius Mentus. I was given a Ring which the Battlemages wear. I have advanced in the ranks of the Battlemages.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_0cf166186e9c5870d48b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01022C8F:Guard15:CNAM:1",
+      "record_uid": "QUST|01022C8F|Guard15|CNAM|1",
+      "record_ordinal": 882,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_0cf166186e9c5870d48b",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01022C8F:Guard15:CNAM:1",
+            "uid": "QUST|01022C8F|Guard15|CNAM|1",
+            "ordinal": 882,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "My latest task is to oversee the delivery of a powerful mages staff. I will be joining a convoy of Legionnaires. My task is to make sure that the head mage, Mho",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_622de1cded0ec5f669d8",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01028D39:Guard17:CNAM:2",
+      "record_uid": "QUST|01028D39|Guard17|CNAM|2",
+      "record_ordinal": 914,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_622de1cded0ec5f669d8",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01028D39:Guard17:CNAM:2",
+            "uid": "QUST|01028D39|Guard17|CNAM|2",
+            "ordinal": 914,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "A Dark Brotherhood assassin has just killed Amorine! The assassin has got away. I think its about time I got my reward...",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_28555e2a1508b168d176",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012BF5:Guard08:CNAM:2",
+      "record_uid": "QUST|01012BF5|Guard08|CNAM|2",
+      "record_ordinal": 924,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_28555e2a1508b168d176",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012BF5:Guard08:CNAM:2",
+            "uid": "QUST|01012BF5|Guard08|CNAM|2",
+            "ordinal": 924,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Гариус Ментус передал мне отмычку - явно пронес ее тайком. Можно вскрыть замок и совершить побег. Нельзя забыть забрать свои вещи из сундука для вещественных до",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_f2659ff15ffc1f12c4fe",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012BF5:Guard08:CNAM:5",
+      "record_uid": "QUST|01012BF5|Guard08|CNAM|5",
+      "record_ordinal": 929,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_f2659ff15ffc1f12c4fe",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012BF5:Guard08:CNAM:5",
+            "uid": "QUST|01012BF5|Guard08|CNAM|5",
+            "ordinal": 929,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have found a note Imer was carrying. It was addressed to someone called Godas. It should be proof to show Garius and I are innocent. I should leave it in the ",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_a62604be7f7e1737221a",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0102034D:Guard14:CNAM:4",
+      "record_uid": "QUST|0102034D|Guard14|CNAM|4",
+      "record_ordinal": 951,
+      "severity": "info",
+      "rules": [
+        "negation_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_a62604be7f7e1737221a",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0102034D:Guard14:CNAM:4",
+            "uid": "QUST|0102034D|Guard14|CNAM|4",
+            "ordinal": 951,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Micas was not happy with me. If I'm to redeem myself, I better find out where Triock and Lena have gone. I should ask the Bravil Jailor, he may know something.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_e2d7c5dabd806f6915a6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01024F12:Guard16:CNAM:5",
+      "record_uid": "QUST|01024F12|Guard16|CNAM|5",
+      "record_ordinal": 1019,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_e2d7c5dabd806f6915a6",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01024F12:Guard16:CNAM:5",
+            "uid": "QUST|01024F12|Guard16|CNAM|5",
+            "ordinal": 1019,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "This book explains that the Staff Of Law can command any souls within the Orcrest Stone. It would seem the Ravers have done just that. The army of Skeletons on ",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_7738b62cf6c6a8ef4eae",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01024F12:Guard16:CNAM:5",
+      "record_uid": "QUST|01024F12|Guard16|CNAM|5",
+      "record_ordinal": 1019,
+      "severity": "warning",
+      "rules": [
+        "adjective_noun_agreement"
+      ],
+      "signals": [
+        {
+          "id": "qai_7738b62cf6c6a8ef4eae",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01024F12:Guard16:CNAM:5",
+            "uid": "QUST|01024F12|Guard16|CNAM|5",
+            "ordinal": 1019,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "morphology",
+          "analyzer": "morphology",
+          "rule_id": "adjective_noun_agreement",
+          "message": "Прилагательное не согласуется с существительным по падежу: «тому доказательство»",
+          "confidence": 0.611111,
+          "autofix_level": "review",
+          "original_fragment": "тому доказательство",
+          "suggestion": "то доказательство",
+          "source": "pymorphy3+profile",
+          "evidence": [
+            "pymorphy3+profile"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_845e4335b603328aedf9",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01024F12:Guard16:CNAM:6",
+      "record_uid": "QUST|01024F12|Guard16|CNAM|6",
+      "record_ordinal": 1022,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_845e4335b603328aedf9",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01024F12:Guard16:CNAM:6",
+            "uid": "QUST|01024F12|Guard16|CNAM|6",
+            "ordinal": 1022,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Пора выступить против армии скелетов. Имперскому легиону предстоит не пустить их через Старый мост и не дать захватить Имперский город. Нужно следовать за Микас",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_554662031bf19432e594",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100C46E:Guard03:CNAM:3",
+      "record_uid": "QUST|0100C46E|Guard03|CNAM|3",
+      "record_ordinal": 1039,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_554662031bf19432e594",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100C46E:Guard03:CNAM:3",
+            "uid": "QUST|0100C46E|Guard03|CNAM|3",
+            "ordinal": 1039,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "The Phantom is dead and they were just a mage. They were using an unusual helm of some sort. I should return to Garius for my reward.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_fc8142db9e1fdf2df777",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0101176D:Guard07:CNAM:4",
+      "record_uid": "QUST|0101176D|Guard07|CNAM|4",
+      "record_ordinal": 1050,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_fc8142db9e1fdf2df777",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0101176D:Guard07:CNAM:4",
+            "uid": "QUST|0101176D|Guard07|CNAM|4",
+            "ordinal": 1050,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have received my reward from Garius Mentus. I also was given a Battlemage's amulet. When I am ready I should report to Garius for any further duties.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_cf0dfb558c84bcc9ba6a",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0104D5C5:Guard24:CNAM:2",
+      "record_uid": "QUST|0104D5C5|Guard24|CNAM|2",
+      "record_ordinal": 1071,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_cf0dfb558c84bcc9ba6a",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0104D5C5:Guard24:CNAM:2",
+            "uid": "QUST|0104D5C5|Guard24|CNAM|2",
+            "ordinal": 1071,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Пришлось отказать Боэтии и не отдавать доспехи...",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_48fbb8e49ff670064271",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012C33:Guard09:CNAM:2",
+      "record_uid": "QUST|01012C33|Guard09|CNAM|2",
+      "record_ordinal": 1086,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_48fbb8e49ff670064271",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012C33:Guard09:CNAM:2",
+            "uid": "QUST|01012C33|Guard09|CNAM|2",
+            "ordinal": 1086,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Вот он, офицер Легиона - вампир! Пора его арестовать. Хочется надеяться, все пройдет без лишних трудностей.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_6bf8fe81a8e8f2ac6822",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012C33:Guard09:CNAM:3",
+      "record_uid": "QUST|01012C33|Guard09|CNAM|3",
+      "record_ordinal": 1088,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_6bf8fe81a8e8f2ac6822",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012C33:Guard09:CNAM:3",
+            "uid": "QUST|01012C33|Guard09|CNAM|3",
+            "ordinal": 1088,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Как ни странно, вампир сдался. Остается отвести его в камеры Имперской тюрьмы, а затем получить награду у Гариуса Ментуса.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_25c322836d05eae85bf8",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012C33:Guard09:CNAM:3",
+      "record_uid": "QUST|01012C33|Guard09|CNAM|3",
+      "record_ordinal": 1088,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_25c322836d05eae85bf8",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012C33:Guard09:CNAM:3",
+            "uid": "QUST|01012C33|Guard09|CNAM|3",
+            "ordinal": 1088,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "Oddly, the vampire has surrendered. Now just to escort him to the cells in the Imperial Prison. Then I can receive my reward from Garius Mentus",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_703dc217406992da60dc",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01012C33:Guard09:CNAM:4",
+      "record_uid": "QUST|01012C33|Guard09|CNAM|4",
+      "record_ordinal": 1091,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_703dc217406992da60dc",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01012C33:Guard09:CNAM:4",
+            "uid": "QUST|01012C33|Guard09|CNAM|4",
+            "ordinal": 1091,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "Garius Mentus has given me my reward. I was also given a Battlemage's Shield. I have been promoted in the ranks of the Battlemage. When I am next ready, I shoul",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_d888fc718827caab5e53",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:010015AF:Guard02:CNAM:3",
+      "record_uid": "QUST|010015AF|Guard02|CNAM|3",
+      "record_ordinal": 1101,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_d888fc718827caab5e53",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:010015AF:Guard02:CNAM:3",
+            "uid": "QUST|010015AF|Guard02|CNAM|3",
+            "ordinal": 1101,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have been promoted to the rank of Centurion! I have been rewarded with a Imperial Legion Horse. I have also been given a bow and a quiver of arrows.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_4596f73a2d25ca294831",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0104C755:Guard23:CNAM:2",
+      "record_uid": "QUST|0104C755|Guard23|CNAM|2",
+      "record_ordinal": 1119,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_4596f73a2d25ca294831",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0104C755:Guard23:CNAM:2",
+            "uid": "QUST|0104C755|Guard23|CNAM|2",
+            "ordinal": 1119,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Двое Синих магов повержены. Нужно преследовать главу Магов Синего Одеяния в гробнице и остановить его, пока он не забрал весь комплект доспехов Берека - войти д",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_4cfea1e64f9d1c8e250c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0103AD5E:Guard20:CNAM:2",
+      "record_uid": "QUST|0103AD5E|Guard20|CNAM|2",
+      "record_ordinal": 1130,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_4cfea1e64f9d1c8e250c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0103AD5E:Guard20:CNAM:2",
+            "uid": "QUST|0103AD5E|Guard20|CNAM|2",
+            "ordinal": 1130,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "It seems that the suspect wants me to follow him. I should follow him to see what it is he has to show me. Although I ought to be wary...",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_b6f468536d0dafd411de",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0103AD5E:Guard20:CNAM:9",
+      "record_uid": "QUST|0103AD5E|Guard20|CNAM|9",
+      "record_ordinal": 1145,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_b6f468536d0dafd411de",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0103AD5E:Guard20:CNAM:9",
+            "uid": "QUST|0103AD5E|Guard20|CNAM|9",
+            "ordinal": 1145,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 7 предложений, в переводе 6",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have found a collection of extracts from Thomas' diary. According to this, He and Captain Amorine were sent on an expedition to Elsweyr to find a powerful mag",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_8c20ecbb6fe592906ac0",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0103AD5E:Guard20:CNAM:10",
+      "record_uid": "QUST|0103AD5E|Guard20|CNAM|10",
+      "record_ordinal": 1147,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_8c20ecbb6fe592906ac0",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0103AD5E:Guard20:CNAM:10",
+            "uid": "QUST|0103AD5E|Guard20|CNAM|10",
+            "ordinal": 1147,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "This note gives details on where Thomas has hid his family heirloom, that Amorine sold to the Thieves Guild. He has hidden it in one of his family members' tomb",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_1b0b0220f7889efdbbea",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0103AD5E:Guard20:CNAM:13",
+      "record_uid": "QUST|0103AD5E|Guard20|CNAM|13",
+      "record_ordinal": 1156,
+      "severity": "info",
+      "rules": [
+        "negation_lost"
+      ],
+      "signals": [
+        {
+          "id": "qai_1b0b0220f7889efdbbea",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0103AD5E:Guard20:CNAM:13",
+            "uid": "QUST|0103AD5E|Guard20|CNAM|13",
+            "ordinal": 1156,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_lost",
+          "message": "Подсказка: в оригинале есть отрицание, в переводе оно не найдено (проверьте вручную)",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Thomas has used some sort of teleportation spell to escape. Regardless, I should still go to Bruma to find his \"heirloom.\" Once I have it, I can return to the I",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_cac59e79a7919f74aa4d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0102F3F6:Guard18:CNAM:1",
+      "record_uid": "QUST|0102F3F6|Guard18|CNAM|1",
+      "record_ordinal": 1180,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_cac59e79a7919f74aa4d",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0102F3F6:Guard18:CNAM:1",
+            "uid": "QUST|0102F3F6|Guard18|CNAM|1",
+            "ordinal": 1180,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Как командир, новые поручения можно находить в письменном столе в своей канцелярии. Стоит проверить, не появилось ли новых заданий.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_9e96acf42a7a9ca817df",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100D230:Guard04:FULL:1",
+      "record_uid": "QUST|0100D230|Guard04|FULL|1",
+      "record_ordinal": 1198,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_9e96acf42a7a9ca817df",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100D230:Guard04:FULL:1",
+            "uid": "QUST|0100D230|Guard04|FULL|1",
+            "ordinal": 1198,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Дорога без конца",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_17a2016fc9d5ffa02cc5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100D230:Guard04:CNAM:1",
+      "record_uid": "QUST|0100D230|Guard04|CNAM|1",
+      "record_ordinal": 1199,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_17a2016fc9d5ffa02cc5",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100D230:Guard04:CNAM:1",
+            "uid": "QUST|0100D230|Guard04|CNAM|1",
+            "ordinal": 1199,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 4 предложений, в переводе 3",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have received my orders from Garius Mentus. The Mages Guild would like me to find the magical items which Trell stole from them. Trell was staying at a shack ",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_2f3e6a8a769653cda11f",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100D230:Guard04:CNAM:6",
+      "record_uid": "QUST|0100D230|Guard04|CNAM|6",
+      "record_ordinal": 1209,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_2f3e6a8a769653cda11f",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100D230:Guard04:CNAM:6",
+            "uid": "QUST|0100D230|Guard04|CNAM|6",
+            "ordinal": 1209,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have received my reward from Garius Mentus. I was also taught a spell which the Battlemages use. When I am ready, I should see him for any other duties he has",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_6b542d397f5f5a094e22",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0100E760:Guard05:CNAM:3",
+      "record_uid": "QUST|0100E760|Guard05|CNAM|3",
+      "record_ordinal": 1216,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_6b542d397f5f5a094e22",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0100E760:Guard05:CNAM:3",
+            "uid": "QUST|0100E760|Guard05|CNAM|3",
+            "ordinal": 1216,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "I have received my reward from Garius Mentus. I was also taught a shielding spell which the Battlemages use. When I'm ready, I should see Garius for anymore dut",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_641eda3daf062f0e6b46",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:01049772:Guard22:CNAM:2",
+      "record_uid": "QUST|01049772|Guard22|CNAM|2",
+      "record_ordinal": 1247,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_641eda3daf062f0e6b46",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:01049772:Guard22:CNAM:2",
+            "uid": "QUST|01049772|Guard22|CNAM|2",
+            "ordinal": 1247,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Нашлась книга с легендой о нордском воине Береке. Согласно ей, гробница Берека находится где-то возле святилища дэйдрического принца Боэтии. Также сказано, что ",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_473ee2c1ba0b138f58ac",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "QUST:0101EE7B:Guard12:CNAM:3",
+      "record_uid": "QUST|0101EE7B|Guard12|CNAM|3",
+      "record_ordinal": 1265,
+      "severity": "info",
+      "rules": [
+        "possible_omission"
+      ],
+      "signals": [
+        {
+          "id": "qai_473ee2c1ba0b138f58ac",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "QUST:0101EE7B:Guard12:CNAM:3",
+            "uid": "QUST|0101EE7B|Guard12|CNAM|3",
+            "ordinal": 1265,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "possible_omission",
+          "message": "Подсказка: в оригинале 3 предложений, в переводе 2",
+          "confidence": 0.5,
+          "autofix_level": "none",
+          "original_fragment": "All well and done. Godas choose to pay the fine. Now I should take his money back to Micas and then get my reward.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_f1968926f78d4f0af7ed",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "LSCR:0102483D:GuardsLoad05:DESC:1",
+      "record_uid": "LSCR|0102483D|GuardsLoad05|DESC|1",
+      "record_ordinal": 1282,
+      "severity": "info",
+      "rules": [
+        "negation_added"
+      ],
+      "signals": [
+        {
+          "id": "qai_f1968926f78d4f0af7ed",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "LSCR:0102483D:GuardsLoad05:DESC:1",
+            "uid": "LSCR|0102483D|GuardsLoad05|DESC|1",
+            "ordinal": 1282,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "info",
+          "category": "semantic",
+          "analyzer": "semantic",
+          "rule_id": "negation_added",
+          "message": "Подсказка: в переводе есть отрицание, которого нет в оригинале (проверьте вручную)",
+          "confidence": 0.45,
+          "autofix_level": "none",
+          "original_fragment": "Любое преступление, совершенное офицером Легиона, приведет к немедленному изгнанию, если только ты не в отставке или не Серый Лис.",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    }
+  ],
+  "issues_omitted": 0
+}

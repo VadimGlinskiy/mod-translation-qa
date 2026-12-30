@@ -1,0 +1,1686 @@
+{
+  "schema_version": "1.0",
+  "kind": "qa_agent_summary",
+  "run_id": "957c5dfce4ba44c593794cc52c500d0d",
+  "profile": {
+    "id": "oblivion",
+    "version": "1.0.0"
+  },
+  "files": [
+    "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+  ],
+  "file_sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+  "status": "issues_found",
+  "score": 0.0,
+  "counts": {
+    "total": 26,
+    "by_severity": {
+      "warning": 19,
+      "error": 7
+    },
+    "by_category": {
+      "technical": 25,
+      "game_rules": 1
+    },
+    "by_analyzer": {
+      "technical": 25,
+      "game_rules": 1
+    },
+    "autofix_safe": 0,
+    "autofix_review": 0,
+    "autofix_ai": 0,
+    "records_checked": 874,
+    "records_with_issues": 25
+  },
+  "coverage": {
+    "execution": "completed",
+    "scope": "full",
+    "complete_check": true,
+    "limitations": [],
+    "files": [
+      {
+        "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+        "sha256": "63d42588109b29e9ff5b1703b48c6e704b4da42e9727c744d471ea32f409150a",
+        "root_tag": "DocumentElement",
+        "records_seen": 1286,
+        "records_checked": 874,
+        "translatable_with_text": 851,
+        "translatable_without_text": 0,
+        "excluded_by_rule": 435,
+        "unknown_purpose": 0,
+        "truncated_by_limit": false,
+        "zero_coverage_reason": null
+      }
+    ],
+    "analyzers": {
+      "technical": {
+        "status": "ok",
+        "records_checked": 1286,
+        "skipped_records": 0,
+        "error_count": 0
+      },
+      "game_rules": {
+        "status": "ok",
+        "records_checked": 874,
+        "skipped_records": 412,
+        "error_count": 0
+      }
+    },
+    "target_selection": {
+      "profile": "oblivion",
+      "selected_files": [
+        "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml"
+      ],
+      "excluded_files": []
+    }
+  },
+  "analyzers": {
+    "status": {
+      "technical": "ok",
+      "game_rules": "ok"
+    },
+    "skipped": [
+      "terminology",
+      "morphology",
+      "grammar",
+      "spelling",
+      "syntax",
+      "style",
+      "semantic",
+      "consistency",
+      "context_plot"
+    ],
+    "errors": []
+  },
+  "context": {
+    "files": [],
+    "warnings": [
+      "Skipped context dir Guards_84C20E98: Manifest manifest.json belongs to Guards_84C20E98.xml, not Guards_84C20E98_ru.xml",
+      "context glossary: 0 added, 0 higher-priority overrides, 0 ignored"
+    ],
+    "conflicts": 0
+  },
+  "issue_count": 26,
+  "unique_defect_count": 26,
+  "page": {
+    "offset": 0,
+    "limit": 50,
+    "returned": 26,
+    "next_offset": null
+  },
+  "issues": [
+    {
+      "id": "qai_a9d1d6bf91d20576aa8b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:MNAM:0",
+        "uid": "FACT|01000ED5|PlayerGuard|MNAM|0",
+        "ordinal": 12,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Watchman",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_24e504c62f5a1765af62",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:FNAM:0",
+        "uid": "FACT|01000ED5|PlayerGuard|FNAM|0",
+        "ordinal": 13,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Watchman",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_5feed8f8c95349f9b8cd",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:MNAM:1",
+        "uid": "FACT|01000ED5|PlayerGuard|MNAM|1",
+        "ordinal": 14,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Captain",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_5edaacb4be6afb17f8e9",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:FNAM:1",
+        "uid": "FACT|01000ED5|PlayerGuard|FNAM|1",
+        "ordinal": 15,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Captain",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_c8b0209eea8b42f37f16",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:MNAM:2",
+        "uid": "FACT|01000ED5|PlayerGuard|MNAM|2",
+        "ordinal": 16,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Centurion",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_082ae47db9f659076504",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:FNAM:2",
+        "uid": "FACT|01000ED5|PlayerGuard|FNAM|2",
+        "ordinal": 17,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Centurion",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_313ca152cc39b706a790",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:MNAM:3",
+        "uid": "FACT|01000ED5|PlayerGuard|MNAM|3",
+        "ordinal": 18,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Commander",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_9f39a8f9a468b9f2c9e6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "FACT:01000ED5:PlayerGuard:FNAM:3",
+        "uid": "FACT|01000ED5|PlayerGuard|FNAM|3",
+        "ordinal": 19,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Commander",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_2a0a96584c7823b10519",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+        "uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+        "ordinal": 77,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "line_break_mismatch",
+      "message": "Не совпадает количество переносов строк",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_cfca99d89ebbc0a63eb2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+        "uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+        "ordinal": 77,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "placeholder_mismatch",
+      "message": "Не совпадают форматные метки: потеряны {'Guard18': 2}, лишние {}",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "Guard18 Guard18",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_cbe8e25fbebeec45b55d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:01022CBB:HyrimTeleport:FULL:1",
+        "uid": "SPEL|01022CBB|HyrimTeleport|FULL|1",
+        "ordinal": 160,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Script Effect",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_b3fbdaec60333fe44315",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:01029B1B:AssassinEscapeSpell:FULL:1",
+        "uid": "SPEL|01029B1B|AssassinEscapeSpell|FULL|1",
+        "ordinal": 173,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Script Effect",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_de3e0cf20f451638b983",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:01020357:JSSpell:FULL:1",
+        "uid": "SPEL|01020357|JSSpell|FULL|1",
+        "ordinal": 174,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Script Effect",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_658331ce3e7c269dc69e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:010489C3:Guard21AttackSPL:FULL:1",
+        "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|1",
+        "ordinal": 175,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Attack!",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_ee27912616e730708180",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:010489C3:Guard21AttackSPL:FULL:2",
+        "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|2",
+        "ordinal": 176,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Script Effect",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_b2fe055ddbe21790d416",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:010489C3:Guard21AttackSPL:FULL:3",
+        "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|3",
+        "ordinal": 177,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Attack!",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_2fc36b1d6758430136a6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "SPEL:010489C4:Guard21CharmSPL:FULL:2",
+        "uid": "SPEL|010489C4|Guard21CharmSPL|FULL|2",
+        "ordinal": 179,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "Script Effect",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_b631488d11bba9e1584e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:0102716C:Guard16Book01:DESC:1",
+        "uid": "BOOK|0102716C|Guard16Book01|DESC|1",
+        "ordinal": 224,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "tag_mismatch",
+      "message": "Не совпадают HTML-теги или форматирование текста",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_11b1213e9726b44bbb00",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:010140F1:GGGImperialLegionWarrant:DESC:1",
+        "uid": "BOOK|010140F1|GGGImperialLegionWarrant|DESC|1",
+        "ordinal": 228,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "tag_mismatch",
+      "message": "Не совпадают HTML-теги или форматирование текста",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_5356684f050a8be77992",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:01028D38:Guard16DoyleDiary:DESC:1",
+        "uid": "BOOK|01028D38|Guard16DoyleDiary|DESC|1",
+        "ordinal": 234,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "tag_mismatch",
+      "message": "Не совпадают HTML-теги или форматирование текста",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_45957f86579f53063319",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:01021ED5:LenaNote:DESC:1",
+        "uid": "BOOK|01021ED5|LenaNote|DESC|1",
+        "ordinal": 248,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "untranslated_fragment",
+      "message": "В переводе найден фрагмент, дословно оставленный на английском",
+      "confidence": 0.75,
+      "autofix_level": "none",
+      "original_fragment": "P.S",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_29554da4b35c4c0ca63c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:0100D22E:TrellsDiary:DESC:1",
+        "uid": "BOOK|0100D22E|TrellsDiary|DESC|1",
+        "ordinal": 270,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "untranslated_fragment",
+      "message": "В переводе найден фрагмент, дословно оставленный на английском",
+      "confidence": 0.75,
+      "autofix_level": "none",
+      "original_fragment": "P.S",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_2ab4401c2d3d14841e9c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:0100D22F:GOrders2:DESC:1",
+        "uid": "BOOK|0100D22F|GOrders2|DESC|1",
+        "ordinal": 274,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "line_break_mismatch",
+      "message": "Не совпадает количество переносов строк",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_ae8746ba40075ed0df7c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "BOOK:01012C07:GGGPrisonLog:DESC:1",
+        "uid": "BOOK|01012C07|GGGPrisonLog|DESC|1",
+        "ordinal": 290,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "error",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "tag_mismatch",
+      "message": "Не совпадают HTML-теги или форматирование текста",
+      "confidence": 1.0,
+      "autofix_level": "none",
+      "original_fragment": "",
+      "suggestion": null,
+      "source": "",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    },
+    {
+      "id": "qai_140c33ddf82b416720d5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+        "uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+        "ordinal": 563,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "technical",
+      "analyzer": "technical",
+      "rule_id": "copied_original",
+      "message": "Перевод совпадает с исходным текстом",
+      "confidence": 0.9,
+      "autofix_level": "none",
+      "original_fragment": "test",
+      "suggestion": null,
+      "source": "heuristic",
+      "evidence": [
+        "ORIGINAL",
+        "TRADUIT"
+      ]
+    },
+    {
+      "id": "qai_951de58a2a7ed91f7d4c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record": {
+        "id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+        "uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+        "ordinal": 780,
+        "chunk": "Guards_84C20E98_ru"
+      },
+      "severity": "warning",
+      "category": "game_rules",
+      "analyzer": "game_rules",
+      "rule_id": "formal_player_address",
+      "message": "В поле INFO.NAM1 используется формальное обращение «Вы»; профиль «The Elder Scrolls IV: Oblivion» предпочитает «ты»",
+      "confidence": 0.55,
+      "autofix_level": "none",
+      "original_fragment": "Вы",
+      "suggestion": null,
+      "source": "profile",
+      "evidence": [
+        "profile:oblivion"
+      ]
+    }
+  ],
+  "defect_groups": [
+    {
+      "defect_id": "qai_a9d1d6bf91d20576aa8b",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:MNAM:0",
+      "record_uid": "FACT|01000ED5|PlayerGuard|MNAM|0",
+      "record_ordinal": 12,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_a9d1d6bf91d20576aa8b",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:MNAM:0",
+            "uid": "FACT|01000ED5|PlayerGuard|MNAM|0",
+            "ordinal": 12,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Watchman",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_24e504c62f5a1765af62",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:FNAM:0",
+      "record_uid": "FACT|01000ED5|PlayerGuard|FNAM|0",
+      "record_ordinal": 13,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_24e504c62f5a1765af62",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:FNAM:0",
+            "uid": "FACT|01000ED5|PlayerGuard|FNAM|0",
+            "ordinal": 13,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Watchman",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_5feed8f8c95349f9b8cd",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:MNAM:1",
+      "record_uid": "FACT|01000ED5|PlayerGuard|MNAM|1",
+      "record_ordinal": 14,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_5feed8f8c95349f9b8cd",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:MNAM:1",
+            "uid": "FACT|01000ED5|PlayerGuard|MNAM|1",
+            "ordinal": 14,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Captain",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_5edaacb4be6afb17f8e9",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:FNAM:1",
+      "record_uid": "FACT|01000ED5|PlayerGuard|FNAM|1",
+      "record_ordinal": 15,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_5edaacb4be6afb17f8e9",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:FNAM:1",
+            "uid": "FACT|01000ED5|PlayerGuard|FNAM|1",
+            "ordinal": 15,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Captain",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_c8b0209eea8b42f37f16",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:MNAM:2",
+      "record_uid": "FACT|01000ED5|PlayerGuard|MNAM|2",
+      "record_ordinal": 16,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_c8b0209eea8b42f37f16",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:MNAM:2",
+            "uid": "FACT|01000ED5|PlayerGuard|MNAM|2",
+            "ordinal": 16,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Centurion",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_082ae47db9f659076504",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:FNAM:2",
+      "record_uid": "FACT|01000ED5|PlayerGuard|FNAM|2",
+      "record_ordinal": 17,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_082ae47db9f659076504",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:FNAM:2",
+            "uid": "FACT|01000ED5|PlayerGuard|FNAM|2",
+            "ordinal": 17,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Centurion",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_313ca152cc39b706a790",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:MNAM:3",
+      "record_uid": "FACT|01000ED5|PlayerGuard|MNAM|3",
+      "record_ordinal": 18,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_313ca152cc39b706a790",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:MNAM:3",
+            "uid": "FACT|01000ED5|PlayerGuard|MNAM|3",
+            "ordinal": 18,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Commander",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_9f39a8f9a468b9f2c9e6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "FACT:01000ED5:PlayerGuard:FNAM:3",
+      "record_uid": "FACT|01000ED5|PlayerGuard|FNAM|3",
+      "record_ordinal": 19,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_9f39a8f9a468b9f2c9e6",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "FACT:01000ED5:PlayerGuard:FNAM:3",
+            "uid": "FACT|01000ED5|PlayerGuard|FNAM|3",
+            "ordinal": 19,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Commander",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_2a0a96584c7823b10519",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+      "record_uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+      "record_ordinal": 77,
+      "severity": "error",
+      "rules": [
+        "line_break_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_2a0a96584c7823b10519",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+            "uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+            "ordinal": 77,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "line_break_mismatch",
+          "message": "Не совпадает количество переносов строк",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_cfca99d89ebbc0a63eb2",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+      "record_uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+      "record_ordinal": 77,
+      "severity": "error",
+      "rules": [
+        "placeholder_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_cfca99d89ebbc0a63eb2",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SCPT:0006F3FF:ArcaneUGateScript:SCTX:1",
+            "uid": "SCPT|0006F3FF|ArcaneUGateScript|SCTX|1",
+            "ordinal": 77,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "placeholder_mismatch",
+          "message": "Не совпадают форматные метки: потеряны {'Guard18': 2}, лишние {}",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "Guard18 Guard18",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_cbe8e25fbebeec45b55d",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:01022CBB:HyrimTeleport:FULL:1",
+      "record_uid": "SPEL|01022CBB|HyrimTeleport|FULL|1",
+      "record_ordinal": 160,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_cbe8e25fbebeec45b55d",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:01022CBB:HyrimTeleport:FULL:1",
+            "uid": "SPEL|01022CBB|HyrimTeleport|FULL|1",
+            "ordinal": 160,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Script Effect",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_b3fbdaec60333fe44315",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:01029B1B:AssassinEscapeSpell:FULL:1",
+      "record_uid": "SPEL|01029B1B|AssassinEscapeSpell|FULL|1",
+      "record_ordinal": 173,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_b3fbdaec60333fe44315",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:01029B1B:AssassinEscapeSpell:FULL:1",
+            "uid": "SPEL|01029B1B|AssassinEscapeSpell|FULL|1",
+            "ordinal": 173,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Script Effect",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_de3e0cf20f451638b983",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:01020357:JSSpell:FULL:1",
+      "record_uid": "SPEL|01020357|JSSpell|FULL|1",
+      "record_ordinal": 174,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_de3e0cf20f451638b983",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:01020357:JSSpell:FULL:1",
+            "uid": "SPEL|01020357|JSSpell|FULL|1",
+            "ordinal": 174,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Script Effect",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_658331ce3e7c269dc69e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:010489C3:Guard21AttackSPL:FULL:1",
+      "record_uid": "SPEL|010489C3|Guard21AttackSPL|FULL|1",
+      "record_ordinal": 175,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_658331ce3e7c269dc69e",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:010489C3:Guard21AttackSPL:FULL:1",
+            "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|1",
+            "ordinal": 175,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Attack!",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_ee27912616e730708180",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:010489C3:Guard21AttackSPL:FULL:2",
+      "record_uid": "SPEL|010489C3|Guard21AttackSPL|FULL|2",
+      "record_ordinal": 176,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_ee27912616e730708180",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:010489C3:Guard21AttackSPL:FULL:2",
+            "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|2",
+            "ordinal": 176,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Script Effect",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_b2fe055ddbe21790d416",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:010489C3:Guard21AttackSPL:FULL:3",
+      "record_uid": "SPEL|010489C3|Guard21AttackSPL|FULL|3",
+      "record_ordinal": 177,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_b2fe055ddbe21790d416",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:010489C3:Guard21AttackSPL:FULL:3",
+            "uid": "SPEL|010489C3|Guard21AttackSPL|FULL|3",
+            "ordinal": 177,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Attack!",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_2fc36b1d6758430136a6",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "SPEL:010489C4:Guard21CharmSPL:FULL:2",
+      "record_uid": "SPEL|010489C4|Guard21CharmSPL|FULL|2",
+      "record_ordinal": 179,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_2fc36b1d6758430136a6",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "SPEL:010489C4:Guard21CharmSPL:FULL:2",
+            "uid": "SPEL|010489C4|Guard21CharmSPL|FULL|2",
+            "ordinal": 179,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "Script Effect",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_b631488d11bba9e1584e",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:0102716C:Guard16Book01:DESC:1",
+      "record_uid": "BOOK|0102716C|Guard16Book01|DESC|1",
+      "record_ordinal": 224,
+      "severity": "error",
+      "rules": [
+        "tag_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_b631488d11bba9e1584e",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:0102716C:Guard16Book01:DESC:1",
+            "uid": "BOOK|0102716C|Guard16Book01|DESC|1",
+            "ordinal": 224,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "tag_mismatch",
+          "message": "Не совпадают HTML-теги или форматирование текста",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_11b1213e9726b44bbb00",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:010140F1:GGGImperialLegionWarrant:DESC:1",
+      "record_uid": "BOOK|010140F1|GGGImperialLegionWarrant|DESC|1",
+      "record_ordinal": 228,
+      "severity": "error",
+      "rules": [
+        "tag_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_11b1213e9726b44bbb00",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:010140F1:GGGImperialLegionWarrant:DESC:1",
+            "uid": "BOOK|010140F1|GGGImperialLegionWarrant|DESC|1",
+            "ordinal": 228,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "tag_mismatch",
+          "message": "Не совпадают HTML-теги или форматирование текста",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_5356684f050a8be77992",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:01028D38:Guard16DoyleDiary:DESC:1",
+      "record_uid": "BOOK|01028D38|Guard16DoyleDiary|DESC|1",
+      "record_ordinal": 234,
+      "severity": "error",
+      "rules": [
+        "tag_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_5356684f050a8be77992",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:01028D38:Guard16DoyleDiary:DESC:1",
+            "uid": "BOOK|01028D38|Guard16DoyleDiary|DESC|1",
+            "ordinal": 234,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "tag_mismatch",
+          "message": "Не совпадают HTML-теги или форматирование текста",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_45957f86579f53063319",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:01021ED5:LenaNote:DESC:1",
+      "record_uid": "BOOK|01021ED5|LenaNote|DESC|1",
+      "record_ordinal": 248,
+      "severity": "warning",
+      "rules": [
+        "untranslated_fragment"
+      ],
+      "signals": [
+        {
+          "id": "qai_45957f86579f53063319",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:01021ED5:LenaNote:DESC:1",
+            "uid": "BOOK|01021ED5|LenaNote|DESC|1",
+            "ordinal": 248,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "untranslated_fragment",
+          "message": "В переводе найден фрагмент, дословно оставленный на английском",
+          "confidence": 0.75,
+          "autofix_level": "none",
+          "original_fragment": "P.S",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_29554da4b35c4c0ca63c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:0100D22E:TrellsDiary:DESC:1",
+      "record_uid": "BOOK|0100D22E|TrellsDiary|DESC|1",
+      "record_ordinal": 270,
+      "severity": "warning",
+      "rules": [
+        "untranslated_fragment"
+      ],
+      "signals": [
+        {
+          "id": "qai_29554da4b35c4c0ca63c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:0100D22E:TrellsDiary:DESC:1",
+            "uid": "BOOK|0100D22E|TrellsDiary|DESC|1",
+            "ordinal": 270,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "untranslated_fragment",
+          "message": "В переводе найден фрагмент, дословно оставленный на английском",
+          "confidence": 0.75,
+          "autofix_level": "none",
+          "original_fragment": "P.S",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_2ab4401c2d3d14841e9c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:0100D22F:GOrders2:DESC:1",
+      "record_uid": "BOOK|0100D22F|GOrders2|DESC|1",
+      "record_ordinal": 274,
+      "severity": "error",
+      "rules": [
+        "line_break_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_2ab4401c2d3d14841e9c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:0100D22F:GOrders2:DESC:1",
+            "uid": "BOOK|0100D22F|GOrders2|DESC|1",
+            "ordinal": 274,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "line_break_mismatch",
+          "message": "Не совпадает количество переносов строк",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_ae8746ba40075ed0df7c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "BOOK:01012C07:GGGPrisonLog:DESC:1",
+      "record_uid": "BOOK|01012C07|GGGPrisonLog|DESC|1",
+      "record_ordinal": 290,
+      "severity": "error",
+      "rules": [
+        "tag_mismatch"
+      ],
+      "signals": [
+        {
+          "id": "qai_ae8746ba40075ed0df7c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "BOOK:01012C07:GGGPrisonLog:DESC:1",
+            "uid": "BOOK|01012C07|GGGPrisonLog|DESC|1",
+            "ordinal": 290,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "error",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "tag_mismatch",
+          "message": "Не совпадают HTML-теги или форматирование текста",
+          "confidence": 1.0,
+          "autofix_level": "none",
+          "original_fragment": "",
+          "suggestion": null,
+          "source": "",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_140c33ddf82b416720d5",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+      "record_uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+      "record_ordinal": 563,
+      "severity": "warning",
+      "rules": [
+        "copied_original"
+      ],
+      "signals": [
+        {
+          "id": "qai_140c33ddf82b416720d5",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "DIAL:01003150:testDUPLICATE000:FULL:1",
+            "uid": "DIAL|01003150|testDUPLICATE000|FULL|1",
+            "ordinal": 563,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "technical",
+          "analyzer": "technical",
+          "rule_id": "copied_original",
+          "message": "Перевод совпадает с исходным текстом",
+          "confidence": 0.9,
+          "autofix_level": "none",
+          "original_fragment": "test",
+          "suggestion": null,
+          "source": "heuristic",
+          "evidence": [
+            "ORIGINAL",
+            "TRADUIT"
+          ]
+        }
+      ]
+    },
+    {
+      "defect_id": "qai_951de58a2a7ed91f7d4c",
+      "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+      "record_id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+      "record_uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+      "record_ordinal": 780,
+      "severity": "warning",
+      "rules": [
+        "formal_player_address"
+      ],
+      "signals": [
+        {
+          "id": "qai_951de58a2a7ed91f7d4c",
+          "file_path": "D:\\Projects\\oblivion-mod-translator\\work\\Guards_84C20E98\\Guards_84C20E98_ru.xml",
+          "record": {
+            "id": "INFO:0102865F:DoyleStartFight:NAM1:1",
+            "uid": "INFO|0102865F|DoyleStartFight|NAM1|1",
+            "ordinal": 780,
+            "chunk": "Guards_84C20E98_ru"
+          },
+          "severity": "warning",
+          "category": "game_rules",
+          "analyzer": "game_rules",
+          "rule_id": "formal_player_address",
+          "message": "В поле INFO.NAM1 используется формальное обращение «Вы»; профиль «The Elder Scrolls IV: Oblivion» предпочитает «ты»",
+          "confidence": 0.55,
+          "autofix_level": "none",
+          "original_fragment": "Вы",
+          "suggestion": null,
+          "source": "profile",
+          "evidence": [
+            "profile:oblivion"
+          ]
+        }
+      ]
+    }
+  ],
+  "issues_omitted": 0
+}
