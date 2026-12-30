@@ -391,7 +391,72 @@ class ContextDiscovery:
         ctx.glossary = resolved
 
 
+def resolve_bdd_sqlite(path: Path) -> Path:
+    """Ensure a BDD `.xml.gz` archive is unpacked into a cached sibling `bdd.sqlite`."""
+    import gzip
+    import os
+    import xml.etree.ElementTree as ET
+
+    if not path.name.casefold().endswith(".xml.gz"):
+        return path
+    target = path.with_name("bdd.sqlite")
+    if target.is_file() and target.stat().st_size > 0 and target.stat().st_mtime >= path.stat().st_mtime:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"bdd.sqlite.{os.getpid()}.tmp")
+    try:
+        conn = sqlite3.connect(str(tmp))
+        try:
+            conn.execute(
+                """
+                CREATE TABLE bdd (
+                    grup TEXT,
+                    champ TEXT,
+                    edid TEXT,
+                    orig TEXT,
+                    orig_norm TEXT,
+                    orig_lower TEXT,
+                    trad TEXT
+                )
+                """
+            )
+            batch: list[tuple[str, str, str, str, str, str, str]] = []
+            with gzip.open(path, "rb") as fh:
+                for _event, elem in ET.iterparse(fh, events=("end",)):
+                    if elem.tag != "BDD":
+                        continue
+                    grup = (elem.findtext("GRUP") or "").strip()
+                    champ = (elem.findtext("CHAMP") or "").strip()
+                    edid = (elem.findtext("EDID") or "").strip()
+                    orig = elem.findtext("ORIGINAL") or ""
+                    trad = elem.findtext("TRADUIT") or ""
+                    if orig and trad:
+                        onorm = norm_text(orig)
+                        batch.append((grup, champ, edid, orig, onorm, onorm.casefold(), trad))
+                        if len(batch) >= 5000:
+                            conn.executemany("INSERT INTO bdd VALUES (?, ?, ?, ?, ?, ?, ?)", batch)
+                            batch.clear()
+                    elem.clear()
+            if batch:
+                conn.executemany("INSERT INTO bdd VALUES (?, ?, ?, ?, ?, ?, ?)", batch)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_bdd_orig_lower ON bdd(orig_lower)")
+            conn.commit()
+        finally:
+            conn.close()
+        os.replace(tmp, target)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+    return target
+
+
 def _load_reference_pairs(path: Path, kind: str, ctx: ProjectContext) -> list[ReferencePair]:
+    if kind == "bdd_database" and path.name.casefold().endswith(".xml.gz"):
+        try:
+            path = resolve_bdd_sqlite(path)
+        except Exception as exc:
+            ctx.warnings.append(f"Не удалось распаковать {path.name}: {exc}")
+            return []
     table = "bdd" if kind == "bdd_database" else "tm"
     source_kind = "bdd" if kind == "bdd_database" else "tm"
     if path.stat().st_size == 0:
