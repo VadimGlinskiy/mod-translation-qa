@@ -561,15 +561,14 @@
     const allRulesList = Array.isArray(issue.all_rules) ? issue.all_rules.join(", ") : issue.rule_id;
     const msgText = String(issue.message || "").trim();
     const showMsg = msgText && msgText !== String(title || "").trim();
-    const prevOrig = String(issue.original_text || issue.original_fragment || "").trim();
-    const prevTrans = String(issue.translated_text || "").trim();
-    const clip = (s, n = 260) => (s.length > n ? `${s.slice(0, n)}…` : s);
+    const prevOrig = String(issue.original_text || issue.original_fragment || "");
+    const prevTrans = String(issue.translated_text || "");
     const idParts = String(issue.record_id || "").split(":");
     const shortId = idParts.length >= 4 ? `${idParts[0]} · ${idParts[2]} · ${idParts[3]}` : String(issue.record_id || "");
     const previewHtml = (prevOrig || prevTrans || issue.rule_id === "technical.untranslated_status_zero")
-      ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt);font-size:12px;line-height:1.45">` +
-          `<div><span style="color:var(--muted)">Оригинал:</span> ${prevOrig ? esc(clip(prevOrig)) : `<em style="color:var(--muted)">(пусто)</em>`}</div>` +
-          `<div style="margin-top:2px"><span style="color:var(--muted)">Перевод:</span> ${prevTrans ? esc(clip(prevTrans)) : `<em style="color:var(--muted)">(нет перевода)</em>`}</div>` +
+      ? `<div class="card-preview" title="Двойной клик — открыть полный текст в большом окне" style="margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt);font-size:12px;line-height:1.45;max-height:110px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;cursor:pointer">` +
+          `<div><span style="color:var(--muted)">Оригинал:</span> ${prevOrig ? esc(prevOrig) : `<em style="color:var(--muted)">(пусто)</em>`}</div>` +
+          `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)"><span style="color:var(--muted)">Перевод:</span> ${prevTrans ? esc(prevTrans) : `<em style="color:var(--muted)">(нет перевода)</em>`}</div>` +
         `</div>`
       : "";
     const infoHint = String(issue.rule_id || "").includes("untranslated_status_zero")
@@ -637,6 +636,60 @@
     const ctxDetails = div.querySelector(".ctx-details");
     const ctxBody = div.querySelector(".ctx-body");
     let ctxLoaded = false;
+
+    const openFullTextModal = async () => {
+      let fullOrig = prevOrig;
+      let fullTrans = prevTrans;
+      try {
+        const rec = await workerCall("record.get", { record_id: issue.record_id });
+        if (rec?.ok && rec.result) {
+          if (typeof rec.result.original === "string") fullOrig = rec.result.original;
+          if (typeof rec.result.translation === "string") fullTrans = rec.result.translation;
+        }
+      } catch {}
+      document.getElementById("modqaFullTextModal")?.remove();
+      const backdrop = document.createElement("div");
+      backdrop.id = "modqaFullTextModal";
+      backdrop.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:24px";
+      backdrop.innerHTML =
+        `<div style="width:min(1100px,95vw);max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:0 18px 48px rgba(0,0,0,0.45)">` +
+          `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">` +
+            `<span class="chip ${sevCls}">${esc(issue.severity)}</span>` +
+            `<strong style="flex:1;color:var(--ink)">${esc(title)} · <code>${esc(shortId)}</code></strong>` +
+            `<button type="button" class="modal-edit-btn">Исправить</button>` +
+            `<button type="button" class="modal-close-btn">Закрыть</button>` +
+          `</div>` +
+          `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0;overflow:hidden">` +
+            `<div style="display:flex;flex-direction:column;min-height:0">` +
+              `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">ОРИГИНАЛ</div>` +
+              `<div style="flex:1;overflow-y:auto;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt);white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5">${fullOrig ? esc(fullOrig) : `<em style="color:var(--muted)">(пусто)</em>`}</div>` +
+            `</div>` +
+            `<div style="display:flex;flex-direction:column;min-height:0">` +
+              `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">ПЕРЕВОД</div>` +
+              `<div style="flex:1;overflow-y:auto;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt);white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5">${fullTrans ? esc(fullTrans) : `<em style="color:var(--muted)">(нет перевода)</em>`}</div>` +
+            `</div>` +
+          `</div>` +
+        `</div>`;
+      const closeModal = () => {
+        document.removeEventListener("keydown", onEsc);
+        backdrop.remove();
+      };
+      const onEsc = (ev) => {
+        if (ev.key === "Escape") closeModal();
+      };
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) closeModal();
+      });
+      backdrop.querySelector(".modal-close-btn")?.addEventListener("click", closeModal);
+      backdrop.querySelector(".modal-edit-btn")?.addEventListener("click", () => {
+        closeModal();
+        div.querySelector(".edit-btn")?.click();
+      });
+      document.addEventListener("keydown", onEsc);
+      document.body.appendChild(backdrop);
+    };
+    div.querySelector(".card-preview")?.addEventListener("dblclick", openFullTextModal);
+    div.querySelector(".meta")?.addEventListener("dblclick", openFullTextModal);
 
     function safeBookPreview(text) {
       return String(text ?? "")
