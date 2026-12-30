@@ -941,23 +941,43 @@
     saveBtn.addEventListener("click", async () => {
       if (ta.value === loadedText) {
         saveBtn.disabled = true;
+        saveBtn.title = "Сначала измените текст в поле перевода";
         draftStatus.textContent = "Текст не изменён";
         return;
       }
       const submittedText = ta.value;
-      const r = await workerCall("patch.apply", {
-        record_id: issue.record_id,
-        after_text: submittedText,
-        expected_text: loadedText,
-        rule_id: issue.rule_id,
-      });
+      const tSave0 = performance.now();
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Сохранение…";
+      draftStatus.textContent = "Сохраняю в XML и перепроверяю…";
+      setState("Сохранение…", "info");
+      let r;
+      try {
+        r = await workerCall("patch.apply", {
+          record_id: issue.record_id,
+          after_text: submittedText,
+          expected_text: loadedText,
+          rule_id: issue.rule_id,
+        });
+      } catch (err) {
+        saveBtn.textContent = "Применить";
+        saveBtn.disabled = ta.value === loadedText;
+        draftStatus.textContent = err?.message || "Ошибка сохранения";
+        setState("Ошибка", "err");
+        return;
+      }
+      saveBtn.textContent = "Применить";
       if (!r?.ok) {
+        saveBtn.disabled = ta.value === loadedText;
         draftStatus.textContent = r?.error?.message || "Ошибка сохранения";
+        setState("Ошибка", "err");
         return;
       }
       const res = r.result || {};
+      const elapsedS = ((performance.now() - tSave0) / 1000).toFixed(1);
       if (res.unchanged) {
         saveBtn.disabled = true;
+        saveBtn.title = "Сначала измените текст в поле перевода";
         draftStatus.textContent = "Текст не изменён";
         return;
       }
@@ -968,7 +988,17 @@
         dirtyIds.delete(issue.record_id);
         draftStore.delete(issue.record_id);
         saveBtn.disabled = true;
+        saveBtn.title = "Сначала измените текст в поле перевода";
       }
+      // Update inline card preview immediately with saved translation
+      const previewEl = div.querySelector(".card-preview");
+      if (previewEl) {
+        const transLine = previewEl.querySelectorAll("div")[1];
+        if (transLine) {
+          transLine.innerHTML = `<span style="color:var(--muted)">Перевод:</span> ${submittedText ? esc(submittedText) : `<em style="color:var(--muted)">(нет перевода)</em>`}`;
+        }
+      }
+      draftStatus.textContent = `Сохранено (${elapsedS} с)`;
       refreshDiff();
       lastOpId = res.op_id || "";
       undoBtn.hidden = !lastOpId;
