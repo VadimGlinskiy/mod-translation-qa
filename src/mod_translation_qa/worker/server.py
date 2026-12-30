@@ -547,6 +547,12 @@ class WorkerServer:
             if len(raw_analyzers) == 0:
                 raise ServiceError("bad_request", "Не выбран ни один анализатор (analyzers=[]).")
             analyzers = {str(a) for a in raw_analyzers}
+            unknown = sorted(analyzers - set(ANALYZER_ORDER))
+            if unknown:
+                raise ServiceError(
+                    "bad_request",
+                    f"Неизвестные анализаторы: {', '.join(unknown)}. Доступны: {', '.join(ANALYZER_ORDER)}",
+                )
         else:
             raise ServiceError("bad_request", "analyzers должен быть списком или null")
         only_translated = bool(params.get("only_translated", True))
@@ -1142,6 +1148,12 @@ class WorkerServer:
             if len(raw_analyzers) == 0:
                 raise ServiceError("bad_request", "Не выбран ни один анализатор (analyzers=[]).")
             analyzers = {str(a) for a in raw_analyzers}
+            unknown = sorted(analyzers - set(ANALYZER_ORDER))
+            if unknown:
+                raise ServiceError(
+                    "bad_request",
+                    f"Неизвестные анализаторы: {', '.join(unknown)}. Доступны: {', '.join(ANALYZER_ORDER)}",
+                )
         else:
             raise ServiceError("bad_request", "analyzers должен быть списком или null")
         result = validate_draft_text(
