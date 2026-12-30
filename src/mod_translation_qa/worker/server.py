@@ -25,8 +25,13 @@ from mod_translation_qa.worker.handlers import (
     analyzers_list as _h_analyzers_list,
     engine_health as _h_engine_health,
     engine_info as _h_engine_info,
+    export_decisions_json as _h_export_decisions_json,
+    export_report as _h_export_report,
+    open_drafts_db as _h_open_drafts_db,
+    open_history_db as _h_open_history_db,
     profiles_list as _h_profiles_list,
     project_inspect as _h_project_inspect,
+    project_sqlite_path as _h_project_sqlite_path,
     rules_catalog as _h_rules_catalog,
     runs_compare as _h_runs_compare,
     runs_list as _h_runs_list,
@@ -297,41 +302,13 @@ class WorkerServer:
         return out
 
     def _project_sqlite_path(self) -> Path:
-        """Keep desktop drafts/history/cache out of the user's mod folder when possible."""
-        import hashlib
-        import os
-
         proj, _editor = self._require_project()
-        if getattr(proj, "db_path", None):
-            return Path(proj.db_path)
-        local_app = os.environ.get("LOCALAPPDATA")
-        if local_app:
-            key = hashlib.sha256(str(proj.xml_path.resolve()).encode("utf-8")).hexdigest()[:12]
-            return Path(local_app) / "ModQA" / "projects" / key / "project.sqlite"
-        return proj.xml_path.parent / ".qa_drafts.sqlite"
+        raw_db = getattr(proj, "db_path", None)
+        return _h_project_sqlite_path(proj.xml_path, Path(raw_db) if raw_db else None)
 
     def _history_db_conn(self) -> Any:
-        import sqlite3
-
         proj, _editor = self._require_project()
-        db_path = self._project_sqlite_path()
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(db_path))
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS desktop_history (
-                project_key TEXT NOT NULL,
-                op_id TEXT NOT NULL,
-                kind TEXT NOT NULL,
-                edits_json TEXT NOT NULL,
-                backup_path TEXT NOT NULL,
-                journal_path TEXT NOT NULL,
-                timestamp TEXT NOT NULL,
-                author TEXT NOT NULL,
-                undone INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (project_key, op_id)
-            )"""
-        )
-        return conn, str(proj.xml_path.resolve())
+        return _h_open_history_db(self._project_sqlite_path()), str(proj.xml_path.resolve())
 
     def _persist_history_op(self, op_id: str) -> None:
         _proj, editor = self._require_project()
@@ -1036,24 +1013,8 @@ class WorkerServer:
         self.last_summary = summary_dict
 
     def _draft_db_conn(self) -> Any:
-        import sqlite3
-
         proj, _editor = self._require_project()
-        db_path = self._project_sqlite_path()
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(db_path))
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS desktop_drafts (
-                project_key TEXT NOT NULL,
-                record_id TEXT NOT NULL,
-                base_text TEXT NOT NULL,
-                draft_text TEXT NOT NULL,
-                revision INTEGER NOT NULL,
-                updated_at TEXT NOT NULL,
-                PRIMARY KEY (project_key, record_id)
-            )"""
-        )
-        return conn, str(proj.xml_path.resolve())
+        return _h_open_drafts_db(self._project_sqlite_path()), str(proj.xml_path.resolve())
 
     def _draft_save(self, params: dict[str, Any]) -> dict[str, Any]:
         from datetime import datetime, timezone
@@ -1265,27 +1226,12 @@ class WorkerServer:
         out_raw = str(params.get("output_path") or "").strip()
         if not out_raw:
             raise ServiceError("bad_request", "output_path is required")
-        from datetime import datetime, timezone
-        from mod_translation_qa.services.safety import sha256_file
-        from mod_translation_qa.storage.decisions import DecisionStore
-
-        items = [
-            d.to_dict()
-            for d in DecisionStore(editor.decisions_path)._load_all()
-            if d.mod_scope == proj.xml_path.stem
-        ]
-        payload = {
-            "schema_version": "1.0",
-            "exported_at": datetime.now(timezone.utc).isoformat(),
-            "mod_scope": proj.xml_path.stem,
-            "profile_id": proj.profile_id,
-            "file_sha256": sha256_file(proj.xml_path),
-            "decisions": items,
-        }
-        out_path = Path(out_raw)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return {"output_path": str(out_path), "count": len(items), "schema_version": "1.0"}
+        return _h_export_decisions_json(
+            decisions_path=editor.decisions_path,
+            xml_path=proj.xml_path,
+            profile_id=proj.profile_id,
+            out_path=Path(out_raw),
+        )
 
     def _check_result_staleness(self) -> tuple[bool, str]:
         """Single source of truth for snapshot staleness across export and release.preflight (AUD2-04)."""
@@ -1317,37 +1263,7 @@ class WorkerServer:
         out_path = Path(str(params.get("output_path") or ""))
         if not str(out_path):
             raise ServiceError("bad_request", "output_path is required")
-        if fmt == "html":
-            saved = write_html_report(self.last_result, out_path)
-        elif fmt == "json":
-            saved = write_json_report(self.last_result, out_path)
-        elif fmt == "csv":
-            import csv
-
-            def _csv_safe(val: Any) -> str:
-                s = "" if val is None else str(val)
-                if s and s[0] in ("=", "+", "-", "@"):
-                    return "'" + s
-                return s
-
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            with out_path.open("w", encoding="utf-8-sig", newline="") as fh:
-                writer = csv.writer(fh)
-                writer.writerow(["severity", "category", "analyzer", "rule_id", "record_id", "message", "original_fragment", "suggestion"])
-                for i in self.last_result.issues:
-                    writer.writerow([
-                        _csv_safe(i.severity.value),
-                        _csv_safe(i.category.value),
-                        _csv_safe(i.analyzer),
-                        _csv_safe(i.rule_id),
-                        _csv_safe(i.record_id),
-                        _csv_safe(i.message),
-                        _csv_safe(i.original_fragment),
-                        _csv_safe(i.suggestion or ""),
-                    ])
-            saved = out_path
-        else:
-            raise ServiceError("bad_request", f"unsupported export format: {fmt}")
+        saved = _h_export_report(self.last_result, fmt, out_path)
         return {
             "format": fmt,
             "output_path": str(saved),

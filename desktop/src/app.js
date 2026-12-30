@@ -298,63 +298,28 @@
   }
 
   function renderRecent(items = []) {
-    if (!recentBox || !recentList) return;
-    if (!items.length) {
-      recentBox.hidden = true;
-      return;
-    }
-    recentBox.hidden = false;
-    recentList.innerHTML = "";
-    for (const item of items) {
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt)";
-      row.title = item.xml_path;
-      const name = item.xml_path.split(/[\\/]/).pop() || item.xml_path;
-      const recChip = item.record_count ? `<span class="chip">${item.record_count} зап.</span>` : "";
-      const covChip = item.coverage_pct ? `<span class="chip">${item.coverage_pct}%</span>` : "";
-      const statusChip = item.last_status
-        ? `<span class="chip ${item.last_status === "ready" ? "ok" : item.last_status === "blocked" ? "err" : "warn"}">${esc(item.last_status)}</span>`
-        : "";
-      row.innerHTML =
-        `<strong style="color:var(--ink)">${esc(name)}</strong>` +
-        `<span class="chip">${esc(item.profile_id)}</span>` +
-        recChip +
-        covChip +
-        `<span class="chip">${item.issues_left} замеч.</span>` +
-        statusChip +
-        `<span style="font-size:12px;color:var(--muted)">${esc(item.last_opened)}</span>` +
-        `<span class="spacer"></span>` +
-        (item.exists
-          ? `<button type="button" class="open-rec-btn">Продолжить</button><button type="button" class="rerun-rec-btn">Перепроверить</button>`
-          : `<span class="chip err">Перемещён</span><button type="button" class="reloc-btn">Найти…</button>`);
-      const openBtn = row.querySelector(".open-rec-btn");
-      if (openBtn) {
-        openBtn.addEventListener("click", () => {
-          xmlInput.value = item.xml_path;
-          profileSel.value = item.profile_id;
-          inspectSelectedXml(item.xml_path);
-        });
-      }
-      const rerunBtn = row.querySelector(".rerun-rec-btn");
-      if (rerunBtn) {
-        rerunBtn.addEventListener("click", () => {
-          xmlInput.value = item.xml_path;
-          profileSel.value = item.profile_id;
-          runBtn?.click();
-        });
-      }
-      const relocBtn = row.querySelector(".reloc-btn");
-      if (relocBtn) {
-        relocBtn.addEventListener("click", async () => {
-          const p = await invoke("pick_xml");
-          if (p) {
-            xmlInput.value = p;
-            inspectSelectedXml(p);
-          }
-        });
-      }
-      recentList.appendChild(row);
-    }
+    window.ModQARecent.render(items, {
+      recentBox,
+      recentList,
+      esc,
+      onOpen: (item) => {
+        xmlInput.value = item.xml_path;
+        profileSel.value = item.profile_id;
+        inspectSelectedXml(item.xml_path);
+      },
+      onRerun: (item) => {
+        xmlInput.value = item.xml_path;
+        profileSel.value = item.profile_id;
+        runBtn?.click();
+      },
+      onRelocate: async () => {
+        const p = await invoke("pick_xml");
+        if (p) {
+          xmlInput.value = p;
+          inspectSelectedXml(p);
+        }
+      },
+    });
   }
 
   async function inspectSelectedXml(xmlPath) {
@@ -382,46 +347,14 @@
 
   let bddByProfile = {};
 
-  function setBddBadge(text, cls = "") {
-    if (!bddStatus) return;
-    if (!text) {
-      bddStatus.hidden = true;
-      return;
-    }
-    bddStatus.hidden = false;
-    bddStatus.className = cls ? `chip ${cls}` : "chip";
-    bddStatus.textContent = text;
-  }
-
-  async function probeBddStatus() {
-    const bp = bddInput.value.trim();
-    if (!bp) {
-      setBddBadge("");
-      return;
-    }
-    if (!currentXmlTarget) {
-      setBddBadge("BDD: выбрано", "info");
-      return;
-    }
-    try {
-      const r = await workerCall("context.discover", { bdd_path: bp });
-      if (!r?.ok) {
-        setBddBadge(`BDD: ${r?.error?.message || "ошибка"}`, "err");
-        return;
-      }
-      const n = Number(r.result?.reference_pairs_count || 0);
-      const warns = r.result?.warnings || [];
-      if (n > 0) {
-        setBddBadge(`BDD: ${n} пар`, "ok");
-      } else if (warns.length) {
-        setBddBadge(`BDD: ${warns[0]}`, "warn");
-      } else {
-        setBddBadge("BDD: 0 пар", "warn");
-      }
-    } catch {
-      setBddBadge("BDD: ошибка чтения", "err");
-    }
-  }
+  const probeBddStatus = () => window.ModQABdd.probe({
+    bddPath: bddInput.value,
+    profileId: profileSel.value,
+    hasProject: Boolean(currentXmlTarget),
+    badgeEl: bddStatus,
+    inputEl: bddInput,
+    workerCall,
+  });
 
   async function loadUserSettings() {
     try {
@@ -433,7 +366,11 @@
       bddByProfile = (s?.bdd_paths_by_profile && typeof s.bdd_paths_by_profile === "object")
         ? { ...s.bdd_paths_by_profile }
         : {};
-      const profBdd = bddByProfile[profileSel.value] || s?.last_bdd_path || "";
+      const legacyBdd = s?.last_bdd_path || "";
+      const safeLegacy = (legacyBdd && !window.ModQABdd.detectMismatch(legacyBdd, profileSel.value))
+        ? legacyBdd
+        : "";
+      const profBdd = bddByProfile[profileSel.value] || safeLegacy;
       if (profBdd) bddInput.value = profBdd;
       renderRecent(s?.recent_projects || []);
       probeBddStatus();
@@ -1196,19 +1133,12 @@
       termsInfo.textContent = r?.error?.message || "Ошибка";
       return;
     }
-    const res = r.result;
-    termsInfo.textContent = `Найдено: ${res.total}`;
-    termsList.innerHTML = (res.items || []).map((it) =>
-      `<div style="padding:4px 6px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">` +
-      `<button type="button" class="term-jump-btn" data-rec="${esc(it.record_id)}" style="padding:1px 6px;font-size:11px"><code>${esc(it.record_id)}</code></button>` +
-      `<span style="color:var(--muted)">${esc(it.original)}</span> → <span>${esc(it.translation)}</span></div>`
-    ).join("") || `<div style="color:var(--muted)">Совпадений нет.</div>`;
-    for (const btn of termsList.querySelectorAll(".term-jump-btn")) {
-      btn.addEventListener("click", () => {
-        const target = btn.getAttribute("data-rec");
-        if (target) jumpToRecord(target, "");
-      });
-    }
+    window.ModQATerms.renderSearchResults(r.result, {
+      termsList,
+      termsInfo,
+      esc,
+      onJump: (target) => jumpToRecord(target, ""),
+    });
   }
 
   termsSearchBtn?.addEventListener("click", runTermsSearch);

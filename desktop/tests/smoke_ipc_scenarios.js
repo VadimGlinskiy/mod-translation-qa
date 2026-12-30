@@ -6,6 +6,7 @@ global.window = {};
 require("../src/core/state.js");
 require("../src/core/format.js");
 require("../src/core/engine.js");
+require("../src/features/bdd.js");
 
 // 1. State isolation & stale response guard
 const state = window.ModQAState.create();
@@ -44,5 +45,29 @@ assert.ok(diff.includes("hl-del") && diff.includes("hl-ins"));
   assert.strictEqual(empty.error.code, "bad_request");
 
   assert.strictEqual(calls.length, 2);
+
+  // 4. BDD profile-mismatch detection & filename label (AUD2-23)
+  assert.strictEqual(
+    window.ModQABdd.detectMismatch("D:\\Projects\\fallout4-mod-translator\\data\\bdd.sqlite", "skyrim"),
+    "fallout4"
+  );
+  assert.strictEqual(
+    window.ModQABdd.detectMismatch("D:\\Projects\\skyrim-mod-translator\\data\\bdd.sqlite", "skyrim"),
+    null
+  );
+  assert.strictEqual(
+    window.ModQABdd.shortName("D:\\Projects\\skyrim-mod-translator\\data\\bdd.sqlite"),
+    "bdd.sqlite"
+  );
+  const badge = { hidden: true, className: "", textContent: "", title: "" };
+  await window.ModQABdd.probe({
+    bddPath: "D:\\Projects\\fallout4-mod-translator\\data\\bdd.sqlite",
+    profileId: "skyrim",
+    hasProject: false,
+    badgeEl: badge,
+  });
+  assert.strictEqual(badge.className, "chip warn");
+  assert.ok(badge.textContent.includes("fallout4"));
+
   console.log("AUD20_JS_IPC_SCENARIOS_OK");
 })();
