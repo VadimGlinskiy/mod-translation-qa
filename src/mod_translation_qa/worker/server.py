@@ -252,11 +252,19 @@ class WorkerServer:
             "morrowind": "Morrowind",
         }
         order = ["skyrim", "fallout4", "fallout3", "vegas", "oblivion", "morrowind"]
-        candidates = [
-            Path(sys.executable).resolve().parent / "data" if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3] / "data",
-            Path(__file__).resolve().parents[3] / "data",
-            Path.cwd() / "data",
-        ]
+        if getattr(sys, "frozen", False):
+            exe_dir = Path(sys.executable).resolve().parent
+            candidates = [
+                exe_dir / "data",
+                exe_dir.parent / "data",
+                Path.cwd() / "data",
+            ]
+        else:
+            repo_root = Path(__file__).resolve().parents[3]
+            candidates = [
+                repo_root / "data",
+                Path.cwd() / "data",
+            ]
         data_root = next((p for p in candidates if p.is_dir()), None)
         items: list[dict[str, Any]] = []
         if data_root is not None:

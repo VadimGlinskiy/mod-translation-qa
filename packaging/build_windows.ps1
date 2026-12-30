@@ -155,4 +155,18 @@ if ($hunspellAffPath) {
     Copy-Item -LiteralPath $hunspellDicPath -Destination (Join-Path $dictionaryDirectory "ru_RU.dic")
 }
 
+$bddSourceRoot = Join-Path $repoRoot "data"
+if (Test-Path -LiteralPath $bddSourceRoot -PathType Container) {
+    $bddDestRoot = Join-Path $bundleRoot "data"
+    New-Item -ItemType Directory -Path $bddDestRoot -Force | Out-Null
+    Get-ChildItem -LiteralPath $bddSourceRoot -Directory | ForEach-Object {
+        $gzFiles = Get-ChildItem -LiteralPath $_.FullName -Filter "*.xml.gz" -File -ErrorAction SilentlyContinue
+        if ($gzFiles) {
+            $gameDest = Join-Path $bddDestRoot $_.Name
+            New-Item -ItemType Directory -Path $gameDest -Force | Out-Null
+            $gzFiles | Copy-Item -Destination $gameDest -Force
+        }
+    }
+}
+
 Write-Output "Portable CLI created: $(Join-Path $bundleRoot 'modqa.exe')"
