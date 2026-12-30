@@ -151,6 +151,7 @@ class LanguageToolService:
         batch_size: int = 80,
         separator: str = "\n\n\u2063\u2063\u2063\n\n",
         cancel_event=None,
+        progress_callback=None,
     ) -> list[list[LtMatch]]:
         """Check many texts in batched HTTP requests to avoid per-record round-trips."""
         if not texts:
@@ -172,6 +173,11 @@ class LanguageToolService:
                 pending.append((idx, key, text))
 
         step = max(1, int(batch_size))
+        if progress_callback is not None and pending:
+            try:
+                progress_callback(0, len(pending))
+            except Exception:  # noqa: BLE001
+                pass
         for start_i in range(0, len(pending), step):
             if cancel_event is not None and cancel_event.is_set():
                 break
@@ -213,6 +219,11 @@ class LanguageToolService:
                 matches = per_item[idx]
                 results[idx] = matches
                 self._cache.set(key, matches)
+            if progress_callback is not None:
+                try:
+                    progress_callback(min(start_i + len(group), len(pending)), len(pending))
+                except Exception:  # noqa: BLE001
+                    pass
         return results
 
     def close(self) -> None:

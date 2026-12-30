@@ -205,10 +205,15 @@ class Pipeline:
                             if len(lt_texts) >= 18_000:
                                 break
                     if len(lt_texts) >= 20:
+                        _cb = self.progress_callback
                         services.language_tool.check_batch(
                             lt_texts,
                             batch_size=80,
                             cancel_event=self.cancel_event,
+                            progress_callback=(
+                                (lambda done, tot: _cb(done, tot, 0, "LanguageTool"))
+                                if _cb is not None else None
+                            ),
                         )
                 f_seen = 0
                 f_checked = 0
