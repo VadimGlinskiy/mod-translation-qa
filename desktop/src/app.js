@@ -559,29 +559,48 @@
     const sevCls = issue.severity === "error" || issue.severity === "critical" ? "err" : issue.severity === "warning" ? "warn" : "info";
     const groupBadge = issue.issue_count > 1 ? ` <span class="chip">${issue.issue_count} замеч.</span>` : "";
     const allRulesList = Array.isArray(issue.all_rules) ? issue.all_rules.join(", ") : issue.rule_id;
+    const msgText = String(issue.message || "").trim();
+    const showMsg = msgText && msgText !== String(title || "").trim();
+    const prevOrig = String(issue.original_text || issue.original_fragment || "").trim();
+    const prevTrans = String(issue.translated_text || "").trim();
+    const clip = (s, n = 260) => (s.length > n ? `${s.slice(0, n)}…` : s);
+    const idParts = String(issue.record_id || "").split(":");
+    const shortId = idParts.length >= 4 ? `${idParts[0]} · ${idParts[2]} · ${idParts[3]}` : String(issue.record_id || "");
+    const previewHtml = (prevOrig || prevTrans || issue.rule_id === "technical.untranslated_status_zero")
+      ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel-alt);font-size:12px;line-height:1.45">` +
+          `<div><span style="color:var(--muted)">Оригинал:</span> ${prevOrig ? esc(clip(prevOrig)) : `<em style="color:var(--muted)">(пусто)</em>`}</div>` +
+          `<div style="margin-top:2px"><span style="color:var(--muted)">Перевод:</span> ${prevTrans ? esc(clip(prevTrans)) : `<em style="color:var(--muted)">(нет перевода)</em>`}</div>` +
+        `</div>`
+      : "";
+    const infoHint = String(issue.rule_id || "").includes("untranslated_status_zero")
+      ? `<div style="margin-top:3px;color:var(--muted);font-size:12px">Подсказка: это непереведённая строка (STATUS=0). Для поиска ошибок в готовом переводе отфильтруйте <code>error</code> / <code>warning</code>.</div>`
+      : "";
     div.innerHTML =
       `<div class="meta">` +
         `<input type="checkbox" class="row-select-cb" ${selectedIds.has(issue.record_id) ? "checked" : ""} title="Выбрать запись для массовой операции" style="margin:0;cursor:pointer">` +
         `<span class="chip ${sevCls}">${esc(issue.severity)}</span>${groupBadge}` +
         `<strong>${esc(title)}</strong>` +
+        `<span class="chip" title="${esc(issue.record_id)}" style="font-weight:400;opacity:0.85">${esc(shortId)}</span>` +
         `<span class="spacer"></span>` +
         `<span class="chip card-state">${deferredIds.has(issue.record_id) ? "Отложено" : "Открыто"}</span>` +
       `</div>` +
-      `<div style="margin-top:2px">${esc(issue.message)}</div>` +
+      (showMsg ? `<div style="margin-top:2px">${esc(msgText)}</div>` : "") +
+      infoHint +
+      previewHtml +
       (meta?.consequence ? `<div style="margin-top:3px;color:var(--muted);font-size:12px">Последствие: ${esc(meta.consequence)}</div>` : "") +
       (meta?.recommendation ? `<div style="margin-top:2px;color:var(--teal);font-size:12px">Совет: ${esc(meta.recommendation)}</div>` : "") +
       (issue.bdd_canon ? `<div style="margin-top:4px;color:var(--green);font-size:12px">Канон BDD: «${esc(issue.bdd_canon)}»</div>` : "") +
       (issue.suggestion ? `<div style="margin-top:4px;color:var(--teal);font-size:12px">Вариант: ${esc(issue.suggestion)}</div>` : "") +
       `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">` +
-        `<button type="button" class="edit-btn">Исправить</button>` +
+        `<button type="button" class="edit-btn" title="Открыть редактор, чтобы изменить перевод этой строки">Исправить</button>` +
         (issue.bdd_canon ? `<button type="button" class="use-bdd-btn">Подставить из BDD</button>` : "") +
         (issue.suggestion ? `<button type="button" class="use-sug-btn">Подставить предложение</button>` : "") +
-        `<button type="button" class="defer-btn">${deferredIds.has(issue.record_id) ? "Вернуть в работу" : "Отложить"}</button>` +
-        `<select class="reject-scope" title="Область исключения" style="font-size:12px;padding:4px 6px">` +
+        `<button type="button" class="defer-btn" title="Временно отложить запись и вернуться к ней позже">${deferredIds.has(issue.record_id) ? "Вернуть в работу" : "Отложить"}</button>` +
+        `<select class="reject-scope" title="Область исключения для кнопки «Допустимо»" style="font-size:12px;padding:4px 6px">` +
           `<option value="record">Эта запись</option>` +
           `<option value="project">Весь проект</option>` +
         `</select>` +
-        `<button type="button" class="reject-btn">Допустимо</button>` +
+        `<button type="button" class="reject-btn" title="Считать текст правильным и скрыть это замечание">Допустимо</button>` +
       `</div>` +
       `<details class="ctx-details" style="margin-top:6px;font-size:12px;color:var(--muted)">` +
         `<summary style="cursor:pointer">Контекст и соседние реплики</summary>` +

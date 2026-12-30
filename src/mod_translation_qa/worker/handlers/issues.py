@@ -26,6 +26,8 @@ def serialize_issue(issue: Any, index: int) -> dict[str, Any]:
         "severity": issue.severity.value,
         "category": issue.category.value,
         "message": issue.message,
+        "original_text": getattr(issue, "original_text", "") or "",
+        "translated_text": getattr(issue, "translated_text", "") or "",
         "original_fragment": issue.original_fragment,
         "suggestion": issue.suggestion,
         "bdd_canon": bdd_canon,
