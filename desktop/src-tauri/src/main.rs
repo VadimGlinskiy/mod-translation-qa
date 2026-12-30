@@ -123,24 +123,115 @@ fn get_startup_xml() -> Option<String> {
     get_startup_args().xml_path
 }
 
-#[tauri::command]
-fn create_working_copy(src_xml: String) -> Result<String, String> {
-    let src = std::path::Path::new(&src_xml);
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct CopyManifest {
+    source_path: String,
+    source_fingerprint: String,
+    copy_path: String,
+}
+
+fn file_fingerprint(path: &std::path::Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Не удалось прочитать файл для сверки: {e}"))?;
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in &bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    Ok(format!("{:016x}:{}", hash, bytes.len()))
+}
+
+fn copy_manifest_path(meta_root: &std::path::Path, src: &std::path::Path) -> std::path::PathBuf {
+    let key_str = src.to_string_lossy().to_lowercase();
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for b in key_str.bytes() {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    meta_root.join(format!("{hash:016x}.json"))
+}
+
+fn resolve_working_copy(src_xml: &str, meta_root: &std::path::Path) -> Result<String, String> {
+    let src = std::path::Path::new(src_xml);
     if !src.is_file() {
         return Err(format!("Исходный файл не найден: {src_xml}"));
     }
     let parent = src.parent().unwrap_or_else(|| std::path::Path::new("."));
     let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("mod");
-    // Already working on a copy -> reuse it without spawning _qa_copy_2.xml, _3.xml, ...
+    // Already working on a copy -> reuse it without chaining _qa_copy_qa_copy.xml.
     if stem.ends_with("_qa_copy") {
         return Ok(src.to_string_lossy().into_owned());
     }
     let candidate = parent.join(format!("{stem}_qa_copy.xml"));
+    let src_fp = file_fingerprint(src)?;
+    let manifest_path = copy_manifest_path(meta_root, src);
+
     if candidate.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(&manifest_path) {
+            if let Ok(manifest) = serde_json::from_str::<CopyManifest>(&raw) {
+                if manifest.source_fingerprint != src_fp {
+                    return Err(format!(
+                        "Исходный файл изменился после создания рабочей копии ({}). Оба файла сохранены; откройте копию напрямую или переименуйте её перед созданием новой.",
+                        candidate.display()
+                    ));
+                }
+            }
+        }
         return Ok(candidate.to_string_lossy().into_owned());
     }
+
     std::fs::copy(src, &candidate).map_err(|e| format!("Не удалось создать копию: {e}"))?;
+    let _ = std::fs::create_dir_all(meta_root);
+    let manifest = CopyManifest {
+        source_path: src.to_string_lossy().into_owned(),
+        source_fingerprint: src_fp,
+        copy_path: candidate.to_string_lossy().into_owned(),
+    };
+    if let Ok(body) = serde_json::to_string_pretty(&manifest) {
+        let _ = std::fs::write(&manifest_path, body);
+    }
     Ok(candidate.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn create_working_copy(src_xml: String) -> Result<String, String> {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let meta_root = base.join("ModQA").join("copies");
+    resolve_working_copy(&src_xml, &meta_root)
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use super::*;
+
+    #[test]
+    fn test_resolve_working_copy_reuses_same_and_detects_source_change() {
+        let tmp = std::env::temp_dir().join(format!("modqa_copy_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let meta = tmp.join("meta");
+        let src = tmp.join("mod.xml");
+        std::fs::write(&src, "<r>v1</r>").unwrap();
+
+        let c1 = resolve_working_copy(src.to_str().unwrap(), &meta).expect("create copy");
+        assert!(c1.ends_with("mod_qa_copy.xml"));
+
+        // Reopening unchanged source reuses copy without error or chaining
+        let c2 = resolve_working_copy(src.to_str().unwrap(), &meta).expect("reuse copy");
+        assert_eq!(c1, c2);
+        let c3 = resolve_working_copy(&c1, &meta).expect("direct copy open");
+        assert_eq!(c1, c3);
+
+        // Updating source after copy creation refuses overwriting/silently reusing stale copy
+        std::fs::write(&src, "<r>v2_updated</r>").unwrap();
+        let err = resolve_working_copy(src.to_str().unwrap(), &meta).expect_err("must detect source change");
+        assert!(err.contains("Исходный файл изменился"));
+        assert_eq!(std::fs::read_to_string(&c1).unwrap(), "<r>v1</r>");
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), "<r>v2_updated</r>");
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }
 
 #[tauri::command]
