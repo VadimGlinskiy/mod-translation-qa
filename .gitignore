@@ -10,6 +10,7 @@ qa_workspace/
 .qa_backups/
 .qa_journal/
 /reports/
+work/
 *.db
 *.sqlite
 *.sqlite3
