@@ -71,6 +71,10 @@ $engineExe = Join-Path $EngineDir "modqa.exe"
 if (Test-Path -LiteralPath $engineExe -PathType Leaf) {
     $engineDst = Join-Path $stageDir "engine"
     Copy-Item -LiteralPath $EngineDir -Destination $engineDst -Recurse
+    $stagedJava = Join-Path $engineDst "runtime\java\bin\java.exe"
+    if ($BuildProfile -in @("portable", "release") -and -not (Test-Path -LiteralPath $stagedJava -PathType Leaf)) {
+        throw "[$BuildProfile] Embedded Java runtime not found at $stagedJava. Rebuild engine with packaging/build_windows.ps1."
+    }
 } elseif ($BuildProfile -in @("portable", "release")) {
     throw "[$BuildProfile] Engine bundle not found at $engineExe. Run packaging/build_windows.ps1 first (or pass -BuildProfile dev)."
 } else {
@@ -80,8 +84,16 @@ if (Test-Path -LiteralPath $engineExe -PathType Leaf) {
 if ($BuildProfile -eq "release") {
     $stagedEngine = Join-Path $stageDir "engine\modqa.exe"
     $probe = '{"request_id":"rel1","method":"engine.info","params":{"protocol_version":"1.0"}}' | & $stagedEngine worker --stdio
-    if ($LASTEXITCODE -ne 0 -or -not ($probe -match '"ok"\s*:\s*true')) {
-        throw "[release] Staged engine failed worker handshake probe: $probe"
+    if ($LASTEXITCODE -ne 0) {
+        throw "[release] Staged engine failed worker handshake probe (exit $LASTEXITCODE): $probe"
+    }
+    try {
+        $probeJson = ($probe | Select-Object -First 1) | ConvertFrom-Json
+    } catch {
+        throw "[release] Staged engine returned invalid probe JSON: $probe"
+    }
+    if (-not $probeJson.ok -or -not $probeJson.result.engine_version) {
+        throw "[release] Staged engine probe missing ok=true or engine_version: $probe"
     }
 }
 
@@ -93,7 +105,8 @@ if ($Mode -eq "offline") {
 
 # Sanity check: ensure no user projects or temporary QA artifacts leaked into bundle
 $forbidden = Get-ChildItem -Path $stageDir -Recurse -Force | Where-Object {
-    $_.Name -in @(".qa_backups", ".qa_journal", ".qa_decisions.json", ".qa_review_state.json", "desktop_settings.json")
+    $_.Name -in @(".qa_backups", ".qa_journal", ".qa_decisions.json", ".qa_review_state.json", "desktop_settings.json") -or
+    $_.Name -like "*.sqlite*"
 }
 if ($forbidden) {
     throw "Forbidden user/temporary files detected in bundle: $($forbidden.FullName -join ', ')"

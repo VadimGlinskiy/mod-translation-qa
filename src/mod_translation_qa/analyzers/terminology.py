@@ -36,16 +36,31 @@ _DERIVATIONAL_SUFFIX_RE = re.compile(
 )
 
 
+_RU_INFLECTION_ENDINGS = frozenset({
+    "",
+    "а", "я", "у", "ю", "о", "е", "и", "ы", "ь",
+    "ом", "ем", "ой", "ей", "ам", "ям", "ах", "ях", "ов", "ев", "ым", "им",
+    "ая", "яя", "ую", "юю", "ое", "ее", "ые", "ие", "ый", "ий", "ых", "их",
+    "ья", "ью", "ьи", "ье", "ьей", "ьим",
+    "ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими", "ьем", "ьям", "ьях", "ьями",
+})
+
+
 def _words_roughly_match(actual: str, target: str) -> bool:
     """Match exact word or Russian inflectional variant (e.g. Воронья/Воронью, Скала/Скалу)."""
     if actual == target:
         return True
     if len(target) < 4 or len(actual) < 4:
         return False
-    # Allow up to 3 trailing inflection characters to differ (covers -ья/-ью/-ьей, -ая/-ую/-ой, -а/-у/-ом/-е).
-    stem_len = len(target) - 2 if len(target) >= 6 else len(target) - 1
-    stem = target[:stem_len]
-    return actual.startswith(stem) and abs(len(actual) - len(target)) <= 3
+    prefix_len = 0
+    for a_ch, t_ch in zip(actual, target):
+        if a_ch != t_ch:
+            break
+        prefix_len += 1
+    min_stem = max(3, min(len(target), len(actual)) - 3)
+    if prefix_len < min_stem or abs(len(actual) - len(target)) > 3:
+        return False
+    return actual[prefix_len:] in _RU_INFLECTION_ENDINGS and target[prefix_len:] in _RU_INFLECTION_ENDINGS
 
 
 def _contains_fuzzy_sequence(haystack: list[str], needle: list[str]) -> bool:

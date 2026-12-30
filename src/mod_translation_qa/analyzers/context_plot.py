@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from threading import Lock
+from typing import Any
 
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.context.facts import parse_plot_summary_lines, resolve_facts
@@ -106,6 +107,37 @@ class ContextPlotAnalyzer(BaseAnalyzer):
             _EntityIndex,
         ] = {}
         self._entity_cache_lock = Lock()
+        self._plot_resolution_cache: dict[int, Any] = {}
+
+    def _get_plot_resolution(self, project_context: Any) -> Any:
+        key = id(project_context)
+        with self._entity_cache_lock:
+            if key in self._plot_resolution_cache:
+                return self._plot_resolution_cache[key]
+            from pathlib import Path
+
+            structured_facts = []
+            for cf in project_context.files:
+                if cf.kind != "plot_summary":
+                    continue
+                p = Path(cf.path)
+                if not p.is_file():
+                    continue
+                try:
+                    raw_summary = p.read_text(encoding="utf-8-sig", errors="replace")
+                except OSError:
+                    continue
+                sf, _notes = parse_plot_summary_lines(
+                    raw_summary,
+                    source_kind="mod_material",
+                    file_path=cf.file_name,
+                    sha256=cf.sha256,
+                    trust_level="confirmed",
+                )
+                structured_facts.extend(sf)
+            resolution = resolve_facts(structured_facts) if structured_facts else None
+            self._plot_resolution_cache[key] = resolution
+            return resolution
 
     def _entity_matcher(
         self,
@@ -254,29 +286,8 @@ class ContextPlotAnalyzer(BaseAnalyzer):
 
         # QA07: Check explicitly structured gender facts from plot_summary files via facts.py + lore_rules.py
         if not expected_gender and speaker and context.project_context:
-            from pathlib import Path
-
-            structured_facts = []
-            for cf in context.project_context.files:
-                if cf.kind != "plot_summary":
-                    continue
-                p = Path(cf.path)
-                if not p.is_file():
-                    continue
-                try:
-                    raw_summary = p.read_text(encoding="utf-8-sig", errors="replace")
-                except OSError:
-                    continue
-                sf, _notes = parse_plot_summary_lines(
-                    raw_summary,
-                    source_kind="mod_material",
-                    file_path=cf.file_name,
-                    sha256=cf.sha256,
-                    trust_level="confirmed",
-                )
-                structured_facts.extend(sf)
-            if structured_facts:
-                resolution = resolve_facts(structured_facts)
+            resolution = self._get_plot_resolution(context.project_context)
+            if resolution is not None:
                 speaker_key = speaker.strip().casefold()
                 # Abstain silently when equally reliable sources conflict for this speaker
                 has_gender_conflict = any(

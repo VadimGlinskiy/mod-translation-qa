@@ -17,12 +17,12 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
 
 | Запрос пользователя | Что делает агент |
 |---|---|
-| «Проверь перевод» | Запускает `modqa agent summary` / `check` (с `--bdd`, если рядом есть `bdd.sqlite`), разбирает результаты, даёт короткую сводку. |
+| «Проверь перевод» | Запускает `modqa agent summary` / `modqa check` (флаг `--bdd` поддерживается в `check` и `fix`, не в `agent summary`), разбирает результаты, даёт короткую сводку. |
 | «Сделай HTML-отчёт» | Генерирует автономный `--report html` (один прогон, без повторных запусков). |
 | «Открой перевод для вычитки» | Запускает `ModQA.exe "<mod.xml>"` (или с `--report-json <report.json>` / `--issue-id <id>`) — нативная оболочка Rust + Tauri 2 без браузера и HTTP-сервера. |
 | «Проверь и исправь» | Применяет только подтверждённые объективные правки через `agent apply-patch` / `fix --mode safe`, перепроверяет и при наличии спорных мест открывает `ModQA.exe`. |
 
-- Не указывай неявный `--profile skyrim` для других игр — всегда передавай профиль явно (`oblivion`, `morrowind`, `skyrim`, `fallout3`, `vegas`, `fallout4`).
+- Не указывай неявный `--profile morrowind` для других игр — всегда передавай профиль явно (`oblivion`, `morrowind`, `skyrim`, `fallout3`, `vegas`, `fallout4`).
 - Для одной пары `(XML SHA-256, настройки)` не запускай анализаторы повторно: переиспользуй `--run-id` / `--report-json`.
 - Не пиши в XML одновременно из Desktop (`ModQA.exe`) и отдельного процесса агента. Решения `.qa_decisions.json` общие для CLI и Desktop.
 
@@ -38,7 +38,7 @@ Use an available `modqa` command or a portable `modqa.exe`. Otherwise, from a ch
    For full standalone audit reports (JSON/HTML), use:
 
    ```powershell
-   modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --bdd "D:\Projects\oblivion-mod-translator\data\bdd.sqlite" --report json --output ".\qa_workspace\MyMod.report.json" --quiet
+   modqa check "D:\Mods\MyMod.ru.xml" --profile oblivion --bdd "D:\Projects\skills\oblivion-mod-translator\data\bdd.sqlite" --report json --output ".\qa_workspace\MyMod.report.json" --quiet
    ```
 
    To let the user review findings interactively with live **Применить** / **Отменить** / **Допустимо** controls (saved automatically to `.qa_decisions.json` next to the XML), launch `ModQA.exe` with the XML and optional `--report-json`:

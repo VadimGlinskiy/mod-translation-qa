@@ -3,7 +3,7 @@
   <Networking>Disable</Networking>
   <MappedFolders>
     <MappedFolder>
-      <HostFolder>D:\Projects\mod-translation-qa\dist\ModQA-Desktop-light-win-x64</HostFolder>
+      <HostFolder>D:\Projects\skills\mod-translation-qa\dist\ModQA-Desktop-light-win-x64</HostFolder>
       <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\ModQA</SandboxFolder>
       <ReadOnly>true</ReadOnly>
     </MappedFolder>

@@ -155,6 +155,7 @@ class Pipeline:
         try:
             for path in resolved:
                 if self.context_resolver is not None:
+                    in_run_memo.clear()
                     file_ctx = self.context_resolver(path)
                     context.project_context = file_ctx
                     dictionaries = DictionaryManager(self.profile, file_ctx)
@@ -180,7 +181,7 @@ class Pipeline:
 
                 # Prewarm LanguageTool cache in batches of 80 strings instead of 1 HTTP call per record.
                 if (
-                    "grammar" in self.analyzers
+                    ("grammar" in self.analyzers or "spelling" in self.analyzers)
                     and self.config.language_tool
                     and self.record_filter.record_ids is None
                 ):
@@ -189,11 +190,18 @@ class Pipeline:
                     ph_pats = self.profile.rules.placeholder_patterns
                     seen_lt: set[str] = set()
                     lt_texts: list[str] = []
+                    lt_limit = self.record_filter.limit
                     for _rec in document.iter_records():
+                        if self.cancel_event is not None and self.cancel_event.is_set():
+                            interrupted = True
+                            self.cancelled = True
+                            break
                         if self.record_filter.statuses is not None and _rec.status not in self.record_filter.statuses:
                             continue
                         _kind = self.profile.classify(_rec)
                         if _kind.value in ("header", "script"):
+                            continue
+                        if not self.record_filter.accepts(_rec):
                             continue
                         _txt = _rec.translation or ""
                         if not _txt.strip():
@@ -202,9 +210,11 @@ class Pipeline:
                         if _masked and _masked not in seen_lt and len(_masked) <= 800:
                             seen_lt.add(_masked)
                             lt_texts.append(_masked)
+                            if lt_limit and len(lt_texts) >= lt_limit:
+                                break
                             if len(lt_texts) >= 18_000:
                                 break
-                    if len(lt_texts) >= 20:
+                    if not self.cancelled and len(lt_texts) >= 20:
                         _cb = self.progress_callback
                         services.language_tool.check_batch(
                             lt_texts,
@@ -215,6 +225,11 @@ class Pipeline:
                                 if _cb is not None else None
                             ),
                         )
+                        if self.cancel_event is not None and self.cancel_event.is_set():
+                            interrupted = True
+                            self.cancelled = True
+                if self.cancelled:
+                    break
                 f_seen = 0
                 f_checked = 0
                 f_trans_with = 0
@@ -322,6 +337,11 @@ class Pipeline:
                                 )
                                 issue.context = neighbors.enrich_issue_context(record, issue.context)
                                 issues.append(issue)
+                                if self.issue_callback is not None:
+                                    try:
+                                        self.issue_callback(issue)
+                                    except Exception:
+                                        pass
                     cached_analyzer_issues: list[Issue] = []
                     cacheable_error = False
                     active_names = [
@@ -432,10 +452,12 @@ class Pipeline:
                     ):
                         cache_repository.save_issues(**cache_key, issues=cached_analyzer_issues)
                     if self.cancel_event is not None and self.cancel_event.is_set():
+                        interrupted = True
                         self.cancelled = True
                         break
                     while self.pause_event is not None and self.pause_event.is_set():
                         if self.cancel_event is not None and self.cancel_event.is_set():
+                            interrupted = True
                             self.cancelled = True
                             break
                         time.sleep(0.05)
@@ -491,6 +513,8 @@ class Pipeline:
                     "truncated_by_limit": f_limit_hit,
                     "zero_coverage_reason": zero_reason,
                 })
+                if self.cancelled:
+                    break
                 if self.record_filter.limit and stats.records_checked >= self.record_filter.limit:
                     break
         except KeyboardInterrupt:
@@ -505,6 +529,19 @@ class Pipeline:
                             if produced is None:
                                 continue
                             for issue in produced:
+                                if dictionaries.is_excepted(
+                                    issue.analyzer,
+                                    issue.rule_id,
+                                    issue.translated_text,
+                                    issue.original_fragment,
+                                ):
+                                    continue
+                                if not issue.chunk:
+                                    src_path = Path(issue.file_path) if issue.file_path else resolved[0]
+                                    issue.chunk = str(
+                                        issue.context.get("chunk")
+                                        or chunk_label(src_path, self.config.chunk_patterns)
+                                    )
                                 issues.append(issue)
                         except KeyboardInterrupt:
                             interrupted = True

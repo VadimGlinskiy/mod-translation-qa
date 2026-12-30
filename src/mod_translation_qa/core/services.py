@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from bisect import bisect_right
+from collections import OrderedDict
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,15 +23,20 @@ class LtMatch:
 class _BoundedCache:
     def __init__(self, limit: int = 20_000) -> None:
         self.limit = limit
-        self._data: dict[str, object] = {}
+        self._data: OrderedDict[str, object] = OrderedDict()
 
     def get(self, key: str):
-        return self._data.get(key)
+        if key not in self._data:
+            return None
+        self._data.move_to_end(key)
+        return self._data[key]
 
     def set(self, key: str, value) -> None:
-        if len(self._data) >= self.limit:
-            self._data.clear()
+        if key in self._data:
+            self._data.move_to_end(key)
         self._data[key] = value
+        while len(self._data) > self.limit:
+            self._data.popitem(last=False)
 
 
 class LanguageToolService:
@@ -144,11 +151,31 @@ class LanguageToolService:
         self._cache.set(key, result)
         return result
 
+    @staticmethod
+    def _pick_separator(texts: list[str], preferred: str) -> str:
+        if not any(preferred in t for t in texts):
+            return preferred
+        fallbacks = (
+            "\n\n\u2063\u2064\u2063\n\n",
+            "\n\n\u2063\u2062\u2063\n\n",
+            "\n\n\u2063\u2061\u2063\n\n",
+        )
+        for cand in fallbacks:
+            if not any(cand in t for t in texts):
+                return cand
+        n = 0
+        while True:
+            cand = f"\n\n\u2063__MODQA_SEP_{n}__\u2063\n\n"
+            if not any(cand in t for t in texts):
+                return cand
+            n += 1
+
     def check_batch(
         self,
         texts: list[str],
         *,
         batch_size: int = 80,
+        max_chars: int = 12_000,
         separator: str = "\n\n\u2063\u2063\u2063\n\n",
         cancel_event=None,
         progress_callback=None,
@@ -173,55 +200,113 @@ class LanguageToolService:
                 pending.append((idx, key, text))
 
         step = max(1, int(batch_size))
+        char_limit = max(1, int(max_chars))
+        groups: list[list[tuple[int, str, str]]] = []
+        cur_group: list[tuple[int, str, str]] = []
+        cur_chars = 0
+        sep_len = len(separator)
+        for item in pending:
+            item_len = len(item[2])
+            projected = item_len if not cur_group else (cur_chars + sep_len + item_len)
+            if cur_group and (len(cur_group) >= step or projected > char_limit):
+                groups.append(cur_group)
+                cur_group = [item]
+                cur_chars = item_len
+            else:
+                cur_group.append(item)
+                cur_chars = projected
+        if cur_group:
+            groups.append(cur_group)
+
         if progress_callback is not None and pending:
             try:
                 progress_callback(0, len(pending))
             except Exception:  # noqa: BLE001
                 pass
-        for start_i in range(0, len(pending), step):
+        processed = 0
+        for group in groups:
             if cancel_event is not None and cancel_event.is_set():
                 break
-            group = pending[start_i : start_i + step]
+            tool = self._ensure()
+            if tool is None:
+                break
+            group_sep = self._pick_separator([t for _i, _k, t in group], separator)
             spans: list[tuple[int, int, int, str]] = []
+            starts: list[int] = []
             parts: list[str] = []
             cursor = 0
             for idx, key, text in group:
                 if parts:
-                    parts.append(separator)
-                    cursor += len(separator)
+                    parts.append(group_sep)
+                    cursor += len(group_sep)
                 parts.append(text)
+                starts.append(cursor)
                 spans.append((idx, cursor, cursor + len(text), key))
                 cursor += len(text)
             joined = "".join(parts)
             per_item: dict[int, list[LtMatch]] = {idx: [] for idx, _, _, _ in spans}
             try:
                 raw_matches = tool.check(joined)
-            except Exception as exc:  # noqa: BLE001
-                self.status = "unavailable"
-                self.error = f"{type(exc).__name__}: {exc}"
-                old = self._tool
-                self._tool = None
-                if old is not None:
+            except Exception:  # noqa: BLE001
+                # Fall back to per-item checks for this batch only; self.check() disables LT if individual check fails.
+                for idx, _key, text in group:
+                    if cancel_event is not None and cancel_event.is_set():
+                        break
+                    results[idx] = self.check(text)
+                    if self.status == "unavailable":
+                        break
+                processed += len(group)
+                if progress_callback is not None:
                     try:
-                        old.close()
+                        progress_callback(min(processed, len(pending)), len(pending))
                     except Exception:  # noqa: BLE001
                         pass
-                break
+                if self.status == "unavailable":
+                    break
+                continue
             for raw in raw_matches:
                 m_off = int(getattr(raw, "offset", 0) or 0)
-                m_len = int(getattr(raw, "error_length", getattr(raw, "errorLength", 0)) or 0)
+                m_len = max(0, int(getattr(raw, "error_length", getattr(raw, "errorLength", 0)) or 0))
                 m_end = m_off + m_len
-                for idx, s_start, s_end, _key in spans:
-                    if m_off >= s_start and m_end <= s_end:
-                        per_item[idx].append(self._to_match(raw, -s_start))
-                        break
+                pos = bisect_right(starts, m_off) - 1
+                if pos >= 0:
+                    idx, s_start, s_end, _key = spans[pos]
+                    if m_off < s_end:
+                        clipped_end = min(m_end, s_end)
+                        per_item[idx].append(
+                            LtMatch(
+                                rule_id=str(getattr(raw, "rule_id", "")),
+                                category=str(getattr(raw, "category", "")),
+                                message=str(getattr(raw, "message", "")),
+                                offset=m_off - s_start,
+                                error_length=max(0, clipped_end - m_off),
+                                replacements=tuple(getattr(raw, "replacements", []) or []),
+                            )
+                        )
+                        continue
+                next_pos = pos + 1
+                if next_pos < len(spans):
+                    n_idx, n_start, n_end, _n_key = spans[next_pos]
+                    if m_end > n_start:
+                        clipped_end = min(m_end, n_end)
+                        per_item[n_idx].append(
+                            LtMatch(
+                                rule_id=str(getattr(raw, "rule_id", "")),
+                                category=str(getattr(raw, "category", "")),
+                                message=str(getattr(raw, "message", "")),
+                                offset=0,
+                                error_length=max(0, clipped_end - n_start),
+                                replacements=tuple(getattr(raw, "replacements", []) or []),
+                            )
+                        )
             for idx, _s, _e, key in spans:
                 matches = per_item[idx]
                 results[idx] = matches
                 self._cache.set(key, matches)
+            processed += len(group)
             if progress_callback is not None:
                 try:
-                    progress_callback(min(start_i + len(group), len(pending)), len(pending))
+                    progress_callback(min(processed, len(pending)), len(pending))
                 except Exception:  # noqa: BLE001
                     pass
         return results

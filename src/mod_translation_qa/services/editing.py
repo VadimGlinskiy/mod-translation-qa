@@ -146,7 +146,7 @@ class EditingService:
             if selected is not None:
                 kwargs["analyzers"] = selected
             if self._run_config.get("context") is not None:
-                kwargs["project_context"] = self._run_config["context"]
+                kwargs["context"] = self._run_config["context"]
             res = engine.check_file(self.xml_path, **kwargs)
             issues = [
                 {
@@ -157,6 +157,14 @@ class EditingService:
                     "message": issue.message,
                     "original_fragment": issue.original_fragment,
                     "suggestion": issue.suggestion,
+                    "original_text": issue.original_text,
+                    "translated_text": issue.translated_text,
+                    "record_uid": issue.record_uid,
+                    "record_ordinal": issue.record_ordinal,
+                    "confidence": issue.confidence,
+                    "source": issue.source,
+                    "evidence": list(issue.evidence or []),
+                    "context": dict(issue.context or {}),
                 }
                 for issue in res.issues
             ]

@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from mod_translation_qa.analyzers.base import AnalyzerContext, BaseAnalyzer, make_issue
 from mod_translation_qa.core.models import AutofixLevel, EetRecord, Issue, IssueCategory, RecordKind, Severity
 from mod_translation_qa.parsers.text_normalizer import (
-    in_ranges,
     mask_tags_and_placeholders,
     protected_ranges,
     tokenize_words,
@@ -35,8 +34,6 @@ def _allowed(context: AnalyzerContext, token: str) -> bool:
             continue
         hunspell = context.services.hunspell
         if hunspell.available and hunspell.lookup(cleaned):
-            continue
-        if "-" in token and not hunspell.available:
             continue
         return False
     return True
@@ -73,7 +70,7 @@ class SpellingAnalyzer(BaseAnalyzer):
                     continue
                 start = int(match.offset)
                 end = start + int(match.error_length)
-                if in_ranges(start, protected):
+                if any(start < p_end and p_start < end for p_start, p_end in protected):
                     continue
                 fragment = text[start:end].strip()
                 if (

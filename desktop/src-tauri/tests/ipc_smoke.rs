@@ -3,7 +3,14 @@ use std::process::{Command, Stdio};
 
 #[test]
 fn subprocess_jsonl_ipc_roundtrip_and_clean_eof() {
-    let py = r"D:\Projects\mod-translation-qa\.venv\Scripts\python.exe";
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let py = manifest_dir
+        .join("..")
+        .join("..")
+        .join(".venv")
+        .join("Scripts")
+        .join("python.exe");
+    assert!(py.is_file(), "repo venv python not found at {}", py.display());
     let script = r#"
 import json, sys
 for line in sys.stdin:

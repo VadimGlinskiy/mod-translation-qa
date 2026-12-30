@@ -70,6 +70,7 @@ class WorkerServer:
         self._draft_revisions: dict[str, int] = {}
         self._xml_revision: int = 0
         self._result_stale: bool = False
+        self._dirty_record_ids: set[str] = set()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "engine.info": self._engine_info,
             "engine.health": self._engine_health,
@@ -200,6 +201,15 @@ class WorkerServer:
         self.project = None
         self.editor = None
         self.last_result = None
+        self.last_run_id = ""
+        self.last_cache_key = ""
+        self.last_summary = {}
+        self._baseline_translations = {}
+        self._run_snapshots = {}
+        self._draft_revisions = {}
+        self._xml_revision = 0
+        self._result_stale = False
+        self._dirty_record_ids = set()
 
     # --- Engine metadata ---
     def _engine_info(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -259,6 +269,7 @@ class WorkerServer:
             raise ServiceError("not_found", f"xml file not found: {xml_path}")
         profile_id = str(params.get("profile_id") or "skyrim")
         read_only = bool(params.get("read_only", False))
+        self._close_resources()
         self.project = ProjectService(xml_path, profile_id=profile_id, read_only=read_only)
         state = self.project.open_project()
         self.editor = EditingService(
@@ -394,7 +405,7 @@ class WorkerServer:
 
     def _project_sync_external(self, _params: dict[str, Any]) -> dict[str, Any]:
         """Incrementally re-check only records modified externally (e.g. by an AI agent)."""
-        proj, _editor = self._require_project()
+        proj, editor = self._require_project()
         if self.last_result is None or not proj.xml_path.is_file():
             return {"changed": False, "synced": False}
         from mod_translation_qa.services.safety import sha256_file
@@ -420,14 +431,19 @@ class WorkerServer:
 
         fresh_kept = []
         if to_recheck:
-            cfg = QaConfig(language_tool=False)
+            run_cfg = getattr(editor, "_run_config", None) or {}
+            cfg = QaConfig(language_tool=bool(run_cfg.get("language_tool", False)))
             engine = QAEngine(proj.profile_id, cfg)
-            fresh = engine.check_file(
-                proj.xml_path,
-                record_ids=to_recheck,
-                only_translated=False,
-                progress=False,
-            )
+            check_kwargs: dict[str, Any] = {
+                "record_ids": to_recheck,
+                "only_translated": bool(run_cfg.get("only_translated", False)),
+                "progress": False,
+            }
+            if run_cfg.get("analyzers") is not None:
+                check_kwargs["analyzers"] = set(run_cfg["analyzers"])
+            if run_cfg.get("context") is not None:
+                check_kwargs["context"] = run_cfg["context"]
+            fresh = engine.check_file(proj.xml_path, **check_kwargs)
             fresh_kept, _ = EditingService.filter_suppressed_issues(proj.xml_path, fresh.issues)
         drop_ids = to_recheck | removed_set
         old_kept = [i for i in self.last_result.issues if i.record_id not in drop_ids]
@@ -438,7 +454,7 @@ class WorkerServer:
             self.last_result.file_sha256 = current_sha
         except Exception:
             pass
-        self.last_summary["total"] = len(new_issues)
+        self._recompute_summary()
         self._baseline_translations = cur_map
         return {
             "changed": True,
@@ -495,12 +511,35 @@ class WorkerServer:
                 raise ServiceError("not_found", f"BDD database not found: {bdd_obj}")
             bdd_sha = sha256_file(bdd_obj)
 
+        decisions_sha = ""
+        if _editor.decisions_path.is_file():
+            decisions_sha = sha256_file(_editor.decisions_path)
+        context_digest = ""
+        try:
+            from mod_translation_qa.context.discovery import ContextDiscovery
+
+            ctx_preview = ContextDiscovery().discover(proj.xml_path)
+            if ctx_preview.files:
+                context_digest = "|".join(
+                    sorted(f"{f.kind}:{f.file_name}:{f.sha256}" for f in ctx_preview.files)
+                )
+        except Exception:
+            context_digest = ""
+        settings_payload: dict[str, Any] = {
+            "only_translated": only_translated,
+            "language_tool": language_tool,
+        }
+        if decisions_sha:
+            settings_payload["decisions_sha256"] = decisions_sha
+        if context_digest:
+            settings_payload["context_digest"] = context_digest
+
         cache_key = cache_key_for_run(
             profile_id=proj.profile_id,
             file_sha256=file_sha,
             analyzers=analyzers if analyzers is not None else ANALYZER_ORDER,
             bdd_sha256=bdd_sha,
-            settings={"only_translated": only_translated, "language_tool": language_tool},
+            settings=settings_payload,
         )
         if not force_rerun and self.last_result is not None and self.last_cache_key == cache_key:
             self._emit({
@@ -563,6 +602,35 @@ class WorkerServer:
         # Stream row-local issues live in bounded batches during check_file (AUD-09)
         stream_buf: list[dict[str, Any]] = []
         stream_emitted = 0
+        emitted_issue_ids: set[str] = set()
+
+        # Preload active false_positive decisions once for live suppression filtering (XSK-23)
+        saved_decisions: list[Any] = []
+        if _editor.decisions_path.is_file():
+            try:
+                from mod_translation_qa.storage.decisions import DecisionStore
+
+                saved_decisions = [
+                    d for d in DecisionStore(_editor.decisions_path)._load_all()
+                    if d.mod_scope == proj.xml_path.stem and d.verdict == "false_positive"
+                ]
+            except Exception:
+                saved_decisions = []
+
+        def _is_suppressed_live(issue: Any) -> bool:
+            if not saved_decisions:
+                return False
+            from mod_translation_qa.core.models import sha256_text
+
+            for d in saved_decisions:
+                if d.rule_id != issue.rule_id:
+                    continue
+                if d.scope == "project":
+                    return True
+                if d.record_uid == issue.record_id:
+                    if not d.translation_sha256 or d.translation_sha256 == sha256_text(issue.translated_text or ""):
+                        return True
+            return False
 
         def _flush_stream() -> None:
             nonlocal stream_emitted
@@ -577,6 +645,11 @@ class WorkerServer:
             stream_buf.clear()
 
         def _on_issue(issue: Any) -> None:
+            if _is_suppressed_live(issue):
+                return
+            issue_id = getattr(issue, "issue_id", None)
+            if issue_id:
+                emitted_issue_ids.add(issue_id)
             stream_buf.append(self._serialize_issue(issue, stream_emitted + len(stream_buf)))
             if len(stream_buf) >= _ISSUE_BATCH_SIZE:
                 _flush_stream()
@@ -594,6 +667,7 @@ class WorkerServer:
         )
         _flush_stream()
         if self._cancel_event.is_set():
+            self._emit({"event": "check.progress", "run_id": run_id, "data": {"phase": "cancelled"}})
             return {"run_id": run_id, "cancelled": True, "emitted": stream_emitted, "total": len(result.issues)}
         kept, suppressed = EditingService.filter_suppressed_issues(proj.xml_path, result.issues)
         if suppressed:
@@ -602,6 +676,7 @@ class WorkerServer:
             result.summary["suppressed_by_decisions"] = suppressed
         self.last_result = result
         self._result_stale = False
+        self._dirty_record_ids.clear()
         if proj.state is not None:
             proj.state.last_run_id = run_id
 
@@ -609,12 +684,29 @@ class WorkerServer:
         if stream_emitted == 0:
             for offset in range(0, total_issues, _ISSUE_BATCH_SIZE):
                 if self._cancel_event.is_set():
+                    self._emit({"event": "check.progress", "run_id": run_id, "data": {"phase": "cancelled"}})
                     return {"run_id": run_id, "cancelled": True, "emitted": offset, "total": total_issues}
                 batch = result.issues[offset : offset + _ISSUE_BATCH_SIZE]
                 self._emit({
                     "event": "issues.added",
                     "run_id": run_id,
                     "data": {"offset": offset, "items": [self._serialize_issue(i, offset + idx) for idx, i in enumerate(batch)]},
+                })
+        else:
+            extra_issues = [
+                (idx, i) for idx, i in enumerate(result.issues)
+                if getattr(i, "issue_id", None) not in emitted_issue_ids
+            ]
+            for start in range(0, len(extra_issues), _ISSUE_BATCH_SIZE):
+                chunk = extra_issues[start : start + _ISSUE_BATCH_SIZE]
+                self._emit({
+                    "event": "issues.added",
+                    "run_id": run_id,
+                    "data": {
+                        "offset": stream_emitted + start,
+                        "items": [self._serialize_issue(i, idx) for idx, i in chunk],
+                        "live": False,
+                    },
                 })
         summary_obj = result.summary
         if hasattr(summary_obj, "model_dump"):
@@ -904,21 +996,22 @@ class WorkerServer:
         bdd_raw = str(params.get("bdd_path") or "").strip()
         if bdd_raw:
             bdd_path = Path(bdd_raw)
-            if bdd_path.is_file():
-                for pair in _load_reference_pairs(bdd_path, "bdd_database", ctx):
-                    src = str(getattr(pair, "source", "") or "")
-                    tgt = str(getattr(pair, "target", "") or "")
-                    if needle in src.lower() or needle in tgt.lower():
-                        variants.append({
-                            "target": tgt,
-                            "source": "bdd_1c",
-                            "source_label": "База 1С (BDD)",
-                            "status": "canon",
-                            "status_label": "Канон",
-                            "count": 1,
-                        })
-                        if len(variants) >= 30:
-                            break
+            if not bdd_path.is_file():
+                raise ServiceError("not_found", f"BDD database not found: {bdd_path}")
+            for pair in _load_reference_pairs(bdd_path, "bdd_database", ctx):
+                src = str(getattr(pair, "source", "") or "")
+                tgt = str(getattr(pair, "target", "") or "")
+                if needle in src.lower() or needle in tgt.lower():
+                    variants.append({
+                        "target": tgt,
+                        "source": "bdd_1c",
+                        "source_label": "База 1С (BDD)",
+                        "status": "canon",
+                        "status_label": "Канон",
+                        "count": 1,
+                    })
+                    if len(variants) >= 30:
+                        break
 
         for text, cnt in xml_counts.most_common(20):
             variants.append({
@@ -1081,6 +1174,29 @@ class WorkerServer:
             conn.close()
         return {"ok": True, "record_id": record_id}
 
+    @staticmethod
+    def _issue_from_raw(record_id: str, raw: dict[str, Any]) -> Any:
+        from mod_translation_qa.core.models import Issue, IssueCategory, Severity
+
+        return Issue(
+            record_id=record_id,
+            record_uid=str(raw.get("record_uid") or record_id),
+            record_ordinal=int(raw.get("record_ordinal") or 0),
+            rule_id=raw.get("rule_id", "unknown"),
+            severity=Severity(raw.get("severity", "warning")),
+            category=IssueCategory(raw.get("category", "technical")),
+            analyzer=str(raw.get("analyzer") or "recheck"),
+            message=raw.get("message", ""),
+            original_text=str(raw.get("original_text") or ""),
+            translated_text=str(raw.get("translated_text") or ""),
+            original_fragment=str(raw.get("original_fragment") or ""),
+            suggestion=raw.get("suggestion"),
+            confidence=float(raw.get("confidence", 0.5) if raw.get("confidence") is not None else 0.5),
+            source=str(raw.get("source") or ""),
+            evidence=list(raw.get("evidence") or []),
+            context=dict(raw.get("context") or {}),
+        )
+
     def _record_recheck(self, params: dict[str, Any]) -> dict[str, Any]:
         proj, editor = self._require_project()
         record_id = str(params.get("record_id") or "")
@@ -1089,26 +1205,15 @@ class WorkerServer:
         detail = editor.recheck_record_detailed(record_id)
         if detail["verification_complete"] and self.last_result is not None:
             # Refresh this record in last_result so stats/exports stay accurate (AUD-04)
-            from mod_translation_qa.core.models import Issue, IssueCategory, Severity
             from mod_translation_qa.services.safety import sha256_file
 
             kept = [i for i in self.last_result.issues if i.record_id != record_id]
             for raw in detail["remaining_issues"] or []:
-                kept.append(
-                    Issue(
-                        record_id=record_id,
-                        rule_id=raw.get("rule_id", "unknown"),
-                        severity=Severity(raw.get("severity", "warning")),
-                        category=IssueCategory(raw.get("category", "technical")),
-                        analyzer=str(raw.get("analyzer") or "recheck"),
-                        message=raw.get("message", ""),
-                        original_fragment=str(raw.get("original_fragment") or ""),
-                        suggestion=raw.get("suggestion"),
-                    )
-                )
+                kept.append(self._issue_from_raw(record_id, raw))
             self.last_result.issues = kept
             self.last_result.file_sha256 = sha256_file(proj.xml_path)
-            self._result_stale = False
+            self._dirty_record_ids.discard(record_id)
+            self._result_stale = bool(self._dirty_record_ids) or bool(self._result_stale)
             self._recompute_summary()
         return {"record_id": record_id, **detail}
 
@@ -1128,24 +1233,14 @@ class WorkerServer:
             if self.last_result is not None:
                 if res.get("verification_complete"):
                     kept = [i for i in self.last_result.issues if i.record_id != record_id]
-                    from mod_translation_qa.core.models import Issue, IssueCategory, Severity
                     for raw in res.get("remaining_issues") or []:
-                        kept.append(
-                            Issue(
-                                record_id=record_id,
-                                rule_id=raw.get("rule_id", "unknown"),
-                                severity=Severity(raw.get("severity", "warning")),
-                                category=IssueCategory(raw.get("category", "technical")),
-                                analyzer=str(raw.get("analyzer") or "recheck"),
-                                message=raw.get("message", ""),
-                                original_fragment=str(raw.get("original_fragment") or ""),
-                                suggestion=raw.get("suggestion"),
-                            )
-                        )
+                        kept.append(self._issue_from_raw(record_id, raw))
                     self.last_result.issues = kept
                     self.last_result.file_sha256 = res.get("sha256", "")
-                    self._result_stale = False
+                    self._dirty_record_ids.discard(record_id)
+                    self._result_stale = bool(self._dirty_record_ids) or bool(self._result_stale)
                 else:
+                    self._dirty_record_ids.add(record_id)
                     self._result_stale = True
                 self._recompute_summary()
             # Clear saved draft for this record once applied (AUD-05)

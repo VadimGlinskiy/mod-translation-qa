@@ -13,6 +13,14 @@ $pythonPath = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $javaHomePath = (Resolve-Path -LiteralPath $JavaHome).Path
 $jlinkPath = Join-Path $javaHomePath "bin\jlink.exe"
 $languageToolDirectory = Join-Path $LanguageToolHome "LanguageTool-6.8"
+if (-not (Test-Path -LiteralPath $languageToolDirectory -PathType Container) -and (Test-Path -LiteralPath $LanguageToolHome -PathType Container)) {
+    $candidates = Get-ChildItem -LiteralPath $LanguageToolHome -Directory -Filter "LanguageTool-*" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending
+    if ($candidates) {
+        $languageToolDirectory = $candidates[0].FullName
+        Write-Output "LanguageTool-6.8 not found; auto-selected: $languageToolDirectory"
+    }
+}
 $outputRoot = Join-Path $repoRoot "dist"
 $bundleRoot = Join-Path $outputRoot "modqa"
 $workRoot = Join-Path $repoRoot "build\pyinstaller"
@@ -24,7 +32,7 @@ if (-not (Test-Path -LiteralPath $jlinkPath -PathType Leaf)) {
     throw "jlink.exe not found under JavaHome: $javaHomePath (pass a JDK, not a JRE)."
 }
 if (-not (Test-Path -LiteralPath $languageToolDirectory -PathType Container)) {
-    throw "LanguageTool 6.8 not found: $languageToolDirectory"
+    throw "LanguageTool directory not found under: $LanguageToolHome"
 }
 
 $hunspellAffPath = $null
@@ -78,11 +86,43 @@ $runtimeRoot = Join-Path $bundleRoot "runtime"
 $javaRuntime = Join-Path $runtimeRoot "java"
 New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
 
-# Cache jlink output keyed by JavaHome path so repeated builds skip jlink completely.
+$jmodsPath = Join-Path $javaHomePath "jmods"
+$javaExePath = Join-Path $javaHomePath "bin\java.exe"
+$jdkVersion = "unknown"
+$jdkMajor = 0
+$releaseFile = Join-Path $javaHomePath "release"
+if (Test-Path -LiteralPath $releaseFile -PathType Leaf) {
+    $versionLine = Get-Content -LiteralPath $releaseFile | Where-Object { $_ -match '^JAVA_VERSION=' } | Select-Object -First 1
+    if ($versionLine -match '^JAVA_VERSION="?([^"]+)"?') {
+        $jdkVersion = $matches[1]
+    }
+}
+if ($jdkVersion -eq "unknown" -and (Test-Path -LiteralPath $javaExePath -PathType Leaf)) {
+    $versionOutput = (& $javaExePath -version 2>&1 | Out-String)
+    if ($versionOutput -match 'version\s+"([^"]+)"') {
+        $jdkVersion = $matches[1]
+    }
+}
+if ($jdkVersion -match '^1\.(\d+)') {
+    $jdkMajor = [int]$matches[1]
+} elseif ($jdkVersion -match '^(\d+)') {
+    $jdkMajor = [int]$matches[1]
+}
+$compressFlag = if ($jdkMajor -ge 21) { "--compress=zip-6" } else { "--compress=2" }
+$jlinkFlags = @(
+    "--module-path", $jmodsPath,
+    "--add-modules", "ALL-MODULE-PATH",
+    "--strip-debug",
+    "--no-header-files",
+    "--no-man-pages",
+    $compressFlag
+)
+
+# Cache jlink output keyed by JavaHome path, JDK version, and jlink flags so repeated builds skip jlink completely.
 $runtimeCacheRoot = Join-Path $repoRoot "build\runtime-cache"
 $cachedJava = Join-Path $runtimeCacheRoot "java"
 $cacheMarker = Join-Path $runtimeCacheRoot "java.source"
-$sourceKey = $javaHomePath.Trim().ToLowerInvariant()
+$sourceKey = "{0}|jdk={1}|flags={2}" -f $javaHomePath.Trim().ToLowerInvariant(), $jdkVersion, ($jlinkFlags -join " ")
 $useCache = (Test-Path -LiteralPath (Join-Path $cachedJava "bin\java.exe") -PathType Leaf) `
     -and (Test-Path -LiteralPath $cacheMarker -PathType Leaf) `
     -and ((Get-Content -LiteralPath $cacheMarker -Raw).Trim() -eq $sourceKey)
@@ -92,13 +132,7 @@ if (-not $useCache) {
         Remove-Item -LiteralPath $cachedJava -Recurse -Force
     }
     New-Item -ItemType Directory -Path $runtimeCacheRoot -Force | Out-Null
-    & $jlinkPath `
-        --add-modules ALL-MODULE-PATH `
-        --strip-debug `
-        --no-header-files `
-        --no-man-pages `
-        --compress=2 `
-        --output $cachedJava
+    & $jlinkPath @jlinkFlags --output $cachedJava
     if ($LASTEXITCODE -ne 0) {
         throw "jlink failed with exit code $LASTEXITCODE"
     }
