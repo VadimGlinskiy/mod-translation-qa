@@ -50,6 +50,28 @@ def _split_field(field: str) -> tuple[str, str]:
 
 _SCRIPT_LITERAL_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 _SCRIPT_COMMENT_RE = re.compile(r";[^\n]*")
+_SCRIPT_PLACEHOLDER_RE = re.compile(r"%(?:\[\d+\])?[-+0 #]*\d*(?:\.\d+)?[bcdeEfFgGiosuxX]|%[A-Za-z0-9_]+")
+
+
+def _count_unescaped_quotes(line: str) -> int:
+    count = 0
+    escaped = False
+    for ch in line:
+        if escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == '"':
+            count += 1
+    return count
+
+
+def _script_literal_placeholders(text: str) -> Counter[str]:
+    found: Counter[str] = Counter()
+    for lit in _SCRIPT_LITERAL_RE.findall(text):
+        for ph in _SCRIPT_PLACEHOLDER_RE.findall(lit):
+            found[ph] += 1
+    return found
 
 
 def _script_code_skeleton(text: str) -> str:
@@ -67,6 +89,40 @@ def _script_code_skeleton(text: str) -> str:
 def _script_code_issues(record: EetRecord, text: str, analyzer_name: str) -> Iterable[Issue]:
     if not record.original.strip() or not text.strip():
         return
+    # Check unbalanced unescaped quotes on non-comment lines when original lines are balanced
+    orig_raw_lines = record.original.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    trad_raw_lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    orig_balanced = all(_count_unescaped_quotes(_SCRIPT_COMMENT_RE.sub("", ln)) % 2 == 0 for ln in orig_raw_lines)
+    if orig_balanced:
+        for line_no, raw_line in enumerate(trad_raw_lines, start=1):
+            code_part = _SCRIPT_COMMENT_RE.sub("", raw_line)
+            if _count_unescaped_quotes(code_part) % 2 != 0:
+                yield make_issue(
+                    record,
+                    analyzer=analyzer_name,
+                    rule_id="script_unbalanced_quotes",
+                    severity=Severity.ERROR,
+                    category=IssueCategory.TECHNICAL,
+                    message=f"Непарная кавычка в строке скрипта {line_no}",
+                    original_fragment=raw_line.strip()[:140],
+                    context={"line": line_no},
+                )
+                break
+    # Check placeholders inside script string literals
+    orig_ph = _script_literal_placeholders(record.original)
+    trad_ph = _script_literal_placeholders(text)
+    if orig_ph != trad_ph:
+        missing = dict(orig_ph - trad_ph)
+        extra = dict(trad_ph - orig_ph)
+        yield make_issue(
+            record,
+            analyzer=analyzer_name,
+            rule_id="script_placeholder_mismatch",
+            severity=Severity.ERROR,
+            category=IssueCategory.TECHNICAL,
+            message=f"Не совпадают подстановки в строках скрипта: потеряны {missing}, лишние {extra}",
+            context={"missing": missing, "extra": extra},
+        )
     orig_skel = _script_code_skeleton(record.original)
     trad_skel = _script_code_skeleton(text)
     if orig_skel == trad_skel:

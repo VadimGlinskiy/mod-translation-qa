@@ -99,3 +99,18 @@ def test_oblivion_scpt_scda_is_translatable_not_script_code() -> None:
     )
     issues = list(TechnicalAnalyzer().analyze(rec, ctx))
     assert not [i for i in issues if i.rule_id == "script_code_modified"]
+
+
+def test_script_unbalanced_quotes_and_placeholder_mismatch() -> None:
+    orig = 'ScriptName Foo\nEvent OnInit()\n  Debug.MessageBox("Gold: %.0f for %s")\nEndEvent'
+    bad_quote = 'ScriptName Foo\nEvent OnInit()\n  Debug.MessageBox("Золото: %.0f для %s)\nEndEvent'
+    issues_q = list(TechnicalAnalyzer().analyze(_script_rec(orig, bad_quote), _ctx()))
+    assert any(i.rule_id == "script_unbalanced_quotes" and i.severity == Severity.ERROR for i in issues_q)
+
+    bad_ph = 'ScriptName Foo\nEvent OnInit()\n  Debug.MessageBox("Золото: %d")\nEndEvent'
+    issues_p = list(TechnicalAnalyzer().analyze(_script_rec(orig, bad_ph), _ctx()))
+    assert any(i.rule_id == "script_placeholder_mismatch" and i.severity == Severity.ERROR for i in issues_p)
+
+    good = 'ScriptName Foo\nEvent OnInit()\n  Debug.MessageBox("Золото: %.0f для %s")\nEndEvent'
+    issues_ok = list(TechnicalAnalyzer().analyze(_script_rec(orig, good), _ctx()))
+    assert not [i for i in issues_ok if i.rule_id in ("script_unbalanced_quotes", "script_placeholder_mismatch", "script_code_modified")]
