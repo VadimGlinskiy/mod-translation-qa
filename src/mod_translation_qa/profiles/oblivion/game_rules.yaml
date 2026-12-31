@@ -43,14 +43,12 @@ ignore_identifier_tokens_fields:
   - FACT.MNAM
   - FACT.FNAM
 skip_fields:
-  - SCPT.SCDA
   - SCPT.SCTX
   - INFO.SCTX
   - INFO.BNAM
   - INFO.SCVR
   - QUST.SCTX
 script_fields:
-  - SCPT.SCDA
   - SCPT.SCTX
   - INFO.SCTX
   - INFO.BNAM

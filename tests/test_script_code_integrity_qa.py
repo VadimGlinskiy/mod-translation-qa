@@ -60,3 +60,42 @@ def test_script_code_flags_modified_identifier_or_dropped_line() -> None:
     assert len(hits) == 1
     assert hits[0].severity == Severity.ERROR
     assert hits[0].context["first_diff_line"] == 3
+
+
+def test_oblivion_scpt_scda_is_translatable_not_script_code() -> None:
+    profile = load_profile("oblivion")
+    assert "SCPT.SCDA" not in profile.rules.script_fields
+    assert "SCPT.SCDA" not in profile.rules.skip_fields
+    assert "SCPT.SCTX" in profile.rules.script_fields
+    assert "SCPT.SCTX" in profile.rules.skip_fields
+
+    dictionaries = DictionaryManager(profile=profile)
+    ctx = AnalyzerContext(
+        profile=profile,
+        dictionaries=dictionaries,
+        morph=MorphEngine(dictionaries),
+        services=None,
+        config={},
+        stats={},
+    )
+    rec = EetRecord(
+        ordinal=0,
+        identity=RecordIdentity(grup="SCPT", form_id="01001BDB", edid="1BBFarmhandScript", champ="SCDA", index="1"),
+        original="One of your farmhands has been killed.",
+        translation="Один из работников вашей фермы убит.",
+        status="50",
+        comment="",
+        idstexte="",
+        icon="",
+        perso="",
+        fields={},
+        block_start=0,
+        block_end=0,
+        trad_tag_start=0,
+        trad_tag_end=0,
+        trad_content_start=None,
+        trad_content_end=None,
+        trad_self_closing=True,
+    )
+    issues = list(TechnicalAnalyzer().analyze(rec, ctx))
+    assert not [i for i in issues if i.rule_id == "script_code_modified"]
