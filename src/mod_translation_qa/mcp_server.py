@@ -22,6 +22,11 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
+        "name": "modqa_doctor",
+        "description": "Read-only diagnostics separating engine, client, session, and optional Java/LanguageTool status.",
+        "inputSchema": {"type": "object", "properties": {"profile_id": {"type": "string"}}},
+    },
+    {
         "name": "modqa_project_open",
         "description": "Open a mod XML project in ModQA Worker (read-only or writable).",
         "inputSchema": {
@@ -140,6 +145,7 @@ TOOLS: list[dict[str, Any]] = [
 
 _TOOL_TO_METHOD: dict[str, str] = {
     "modqa_engine_info": "engine.info",
+    "modqa_doctor": "engine.health",
     "modqa_project_open": "project.open",
     "modqa_check": "check.start",
     "modqa_issues": "issues.list",
@@ -292,6 +298,14 @@ class QaMcpStdioServer:
                 return
 
             resp = self._call_worker(w_method, args)
+            if name == "modqa_doctor" and isinstance(resp, dict) and resp.get("ok"):
+                import shutil
+                res_body = resp.get("result")
+                if isinstance(res_body, dict):
+                    res_body.setdefault("client_connected", "unknown")
+                    res_body.setdefault("session_verified", "unknown")
+                    res_body.setdefault("java_available", shutil.which("java") is not None)
+                    res_body.setdefault("note", "An external process cannot confirm tool visibility inside an active chat.")
             is_err = not bool(resp.get("ok", "error" not in resp))
             self._emit({
                 "jsonrpc": "2.0",

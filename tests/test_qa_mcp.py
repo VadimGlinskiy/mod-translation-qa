@@ -40,7 +40,14 @@ def test_qa_mcp_lifecycle_check_and_guards(tmp_path: Path) -> None:
 
     r_list = _rpc(srv, out, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     names = {t["name"] for t in r_list["result"]["tools"]}
-    assert {"modqa_engine_info", "modqa_project_open", "modqa_check", "modqa_issues", "modqa_apply_patch", "modqa_undo"}.issubset(names)
+    assert {"modqa_engine_info", "modqa_doctor", "modqa_project_open", "modqa_check", "modqa_issues", "modqa_apply_patch", "modqa_undo"}.issubset(names)
+
+    r_doc = _rpc(srv, out, {"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": {"name": "modqa_doctor", "arguments": {}}})
+    assert r_doc["result"]["isError"] is False
+    doc_payload = json.loads(r_doc["result"]["content"][0]["text"])
+    assert doc_payload["result"]["client_connected"] == "unknown"
+    assert doc_payload["result"]["session_verified"] == "unknown"
+    assert "java_available" in doc_payload["result"]
 
     # Unknown method / tool / parse error
     assert _rpc(srv, out, {"jsonrpc": "2.0", "id": 3, "method": "no.such.method"})["error"]["code"] == -32601
