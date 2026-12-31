@@ -37,6 +37,9 @@ def cache_key_for_run(
     file_sha256: str,
     analyzers: set[str] | list[str] | tuple[str, ...],
     bdd_sha256: str = "",
+    dict_sha256: str = "",
+    decisions_sha256: str = "",
+    lt_available: bool = False,
     settings: dict[str, Any] | None = None,
 ) -> str:
     payload = {
@@ -45,6 +48,9 @@ def cache_key_for_run(
         "file_sha256": file_sha256,
         "analyzers": sorted(set(analyzers)),
         "bdd_sha256": bdd_sha256,
+        "dict_sha256": dict_sha256,
+        "decisions_sha256": decisions_sha256,
+        "lt_available": bool(lt_available),
         "settings": settings or {},
     }
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")

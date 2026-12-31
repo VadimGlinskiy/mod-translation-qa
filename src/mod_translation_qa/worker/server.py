@@ -602,7 +602,7 @@ class WorkerServer:
             bdd_sha256=bdd_sha,
             settings=settings_payload,
         )
-        if not force_rerun and self.last_result is not None and self.last_cache_key == cache_key:
+        if not force_rerun and not self._result_stale and self.last_result is not None and self.last_cache_key == cache_key:
             self._emit({
                 "event": "check.progress",
                 "run_id": self.last_run_id,
@@ -1290,6 +1290,24 @@ class WorkerServer:
             context=dict(raw.get("context") or {}),
         )
 
+    def _plan_recheck(
+        self,
+        change_kind: str,
+        changed_record_ids: set[str],
+        *,
+        dependent_record_ids: set[str] | None = None,
+        affected_analyzers: set[str] | None = None,
+    ):
+        """Delegate incremental recheck scope planning to core QA-B04 planner (QA-FIX-02)."""
+        from mod_translation_qa.core.incremental_plan import plan_incremental_recheck
+
+        return plan_incremental_recheck(
+            change_kind,  # type: ignore[arg-type]
+            changed_record_ids=changed_record_ids,
+            dependent_record_ids=dependent_record_ids,
+            affected_analyzers=affected_analyzers,
+        )
+
     def _record_recheck(self, params: dict[str, Any]) -> dict[str, Any]:
         proj, editor = self._require_project()
         record_id = str(params.get("record_id") or "")
@@ -1305,6 +1323,7 @@ class WorkerServer:
                 kept.append(self._issue_from_raw(record_id, raw))
             self.last_result.issues = kept
             self.last_result.file_sha256 = sha256_file(proj.xml_path)
+            self.last_cache_key = ""
             self._dirty_record_ids.discard(record_id)
             self._result_stale = bool(self._dirty_record_ids) or bool(self._result_stale)
             self._recompute_summary()
@@ -1323,6 +1342,7 @@ class WorkerServer:
         )
         if not res.get("unchanged"):
             self._xml_revision += 1
+            self.last_cache_key = ""
             if self.last_result is not None:
                 if res.get("verification_complete"):
                     kept = [i for i in self.last_result.issues if i.record_id != record_id]
@@ -1549,6 +1569,7 @@ class WorkerServer:
 
         self.last_run_id = run_id
         self.last_summary = summary
+        self.last_cache_key = ""  # QA-FIX-01: imported JSON must never inherit prior analysis cache key
         self.last_result = None
         if schema_version == "1.0":
             try:
