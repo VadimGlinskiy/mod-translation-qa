@@ -100,4 +100,28 @@ def run_doctor(
         "analyzers": analyzers,
         "sqlite": sqlite_status,
         "free_disk_mb": free_mb,
+        "shared_paths": _inspect_shared_paths(),
+    }
+
+
+def _inspect_shared_paths() -> dict[str, Any]:
+    import json
+
+    target = Path.home() / ".config" / "bethesda-skills" / "paths.json"
+    entries: dict[str, Any] = {}
+    if target.is_file():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                entries = raw
+        except (OSError, ValueError):
+            entries = {}
+    bmt_repo = str(entries.get("bmt_repo") or "").strip()
+    modqa_repo = str(entries.get("modqa_repo") or "").strip()
+    return {
+        "path": str(target),
+        "exists": target.is_file(),
+        "entries": entries,
+        "bmt_repo_exists": bool(bmt_repo and Path(bmt_repo).is_dir()),
+        "modqa_repo_exists": bool(modqa_repo and Path(modqa_repo).is_dir()),
     }
