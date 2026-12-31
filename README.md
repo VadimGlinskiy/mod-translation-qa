@@ -14,7 +14,7 @@ ModQA проверяет русские переводы модов в XML из 
 
 Отправьте агенту один запрос:
 
-> Установи навык `mod-translation-qa` из https://github.com/VadimGlinskiy/mod-translation-qa для текущего клиента: клонируй репозиторий в постоянную папку, установи зависимости (`uv sync --locked` или `.venv`), скопируй `skills/mod-translation-qa/SKILL.md` в папку навыков клиента и проверь работу через `modqa doctor`. Не меняй существующие настройки, серверы и XML-файлы, проверку модов пока не начинай. Если нужно подключить опциональный MCP-сервер (`python -m mod_translation_qa.mcp_server`), не выдумывай `--allowed-root` — спроси или оставь CLI. После проверки покажи пути, статус Java/LanguageTool и баз BDD.
+> Установи навык `mod-translation-qa` из https://github.com/VadimGlinskiy/mod-translation-qa для текущего клиента: клонируй репозиторий в постоянную папку, установи зависимости целиком (`uv sync --locked` или `pip install -e .`, не выборочными пакетами), скопируй `skills/mod-translation-qa/SKILL.md` с сохранением структуры `<папка_навыков>/mod-translation-qa/SKILL.md` (не переименовывай файл; OpenCode: `~/.config/opencode/skills/`, Claude Code: `~/.claude/skills/`, Codex: `~/.codex/skills/`, Antigravity/общая: `~/.agents/skills/`) и проверь работу через `modqa doctor --profile oblivion`. Не меняй существующие настройки, серверы и XML-файлы, проверку модов пока не начинай. Если нужно подключить опциональный MCP-сервер (`python -m mod_translation_qa.mcp_server`), не выдумывай `--allowed-root` — спроси или оставь CLI. После проверки покажи пути, статус Java/LanguageTool и баз BDD.
 
 <details>
 <summary>Что произойдёт после отправки запроса</summary>
