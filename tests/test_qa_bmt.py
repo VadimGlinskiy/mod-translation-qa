@@ -64,6 +64,10 @@ def test_qa_bmt_01_02_validate_bundle_and_partial_scope(tmp_path: Path) -> None:
     with pytest.raises(QaExportError):
         load_qa_export(future_root)
 
+    non_numeric_root = _write_bundle(tmp_path / "bad_schema", schema="abc")
+    with pytest.raises(QaExportError):
+        load_qa_export(non_numeric_root)
+
 
 def test_qa_bmt_03_07_approved_terms_and_context_map(tmp_path: Path) -> None:
     bundle = load_qa_export(_write_bundle(tmp_path))

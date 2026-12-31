@@ -41,9 +41,9 @@ class QaExportManifest:
         if not schema:
             raise QaExportError("manifest.json missing required 'schema_version'")
         major_str = schema.split(".", 1)[0]
-        if major_str.isdigit() and int(major_str) > SUPPORTED_EXPORT_SCHEMA_MAJOR:
+        if not major_str.isdigit() or int(major_str) > SUPPORTED_EXPORT_SCHEMA_MAJOR:
             raise QaExportError(
-                f"Unsupported exports/qa schema_version {schema!r} (max major {SUPPORTED_EXPORT_SCHEMA_MAJOR})"
+                f"Unsupported exports/qa schema_version {schema!r} (expected numeric major <= {SUPPORTED_EXPORT_SCHEMA_MAJOR})"
             )
         game = str(data.get("game") or "").strip()
         project_id = str(data.get("project_id") or "").strip()
