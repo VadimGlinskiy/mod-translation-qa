@@ -12,6 +12,7 @@ description: Локальная проверка русских переводо
 1. Используй существующую копию репозитория `mod-translation-qa` и её `SKILL.md`. Если копии нет, скачай [репозиторий](https://github.com/VadimGlinskiy/mod-translation-qa) в свободную папку рабочего пространства. Не перезаписывай существующие каталоги.
 2. Проверь, запускается ли `modqa` или переносимый `modqa.exe`. Если их нет, замени `modqa` в примерах на `uv run --locked --project "<repo>" modqa`. Окружение проекта подготовит `uv`.
 3. Если не хватает `uv` или подходящей версии Python, установи их доступным в этой среде способом и проверь запуск CLI. Если это невозможно, укажи, какой зависимости или доступа к сети не хватает. Для разовой проверки не требуй от пользователя установки навыка или запуска скрипта установки.
+4. **Опциональный MCP:** если в сессии доступны инструменты `modqa_*` (`modqa_doctor`, `modqa_project_open`, `modqa_check`, `modqa_issues`, `modqa_context`, `modqa_review`, `modqa_compare`, `modqa_preflight`, `modqa_export`, `modqa_apply_patch`, `modqa_undo`), можно работать напрямую через них (`python -m mod_translation_qa.mcp_server --allowed-root "<dir>"`). Не заявляй об использовании MCP, если вызывал CLI.
 
 ## Выбор проверки
 
