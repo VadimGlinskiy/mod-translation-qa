@@ -62,6 +62,10 @@ ModQA проверяет русские переводы модов в XML из 
 
 > Используй навык `mod-translation-qa` из https://github.com/VadimGlinskiy/mod-translation-qa. Проверь `D:\Mods\MyMod_ru.xml` для Oblivion. Сохрани HTML-отчёт и укажи, что осталось непроверенным. XML не меняй.
 
+**Полная проверка (все 11 анализаторов, включая пустые записи):**
+
+> Используй навык `mod-translation-qa`. Выполни максимально полную проверку `D:\Mods\MyMod_ru.xml` для Oblivion (`--all-records`, встроенная база BDD) со всеми 11 анализаторами: `technical`, `game_rules`, `terminology`, `morphology`, `grammar`, `spelling`, `syntax`, `style`, `semantic`, `consistency`, `context_plot`. Сохрани HTML и JSON отчёты в отдельную папку `qa_workspace/`. Сначала покажи критичные ошибки, затем сводку по категориям и честно укажи, какие проверки не запустились (например, LanguageTool/Java или Hunspell). XML не меняй.
+
 ## Запросы по играм
 
 Выберите игру и скопируйте нужный запрос. Для разбора замечания и сравнения проверок возьмите идентификаторы из предыдущих результатов.
