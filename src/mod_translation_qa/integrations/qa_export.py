@@ -130,3 +130,54 @@ def load_qa_export(work_or_export_dir: str | Path) -> QaExportBundle:
         decisions=decisions,
         context=context,
     )
+
+
+def validate_qa_export_bundle(
+    bundle: QaExportBundle,
+    *,
+    expected_game: str = "",
+    expected_project_id: str = "",
+    expected_xml_sha256: str = "",
+) -> dict[str, Any]:
+    """Validate bundle compatibility against profile, project_id, and XML SHA-256 (QA-BMT-01/02)."""
+    issues: list[str] = []
+    if expected_game and bundle.manifest.game.strip().lower() != expected_game.strip().lower():
+        issues.append(f"profile_mismatch:{bundle.manifest.game}!={expected_game}")
+    if expected_project_id and bundle.manifest.project_id != expected_project_id:
+        issues.append(f"project_id_mismatch:{bundle.manifest.project_id}!={expected_project_id}")
+    if expected_xml_sha256 and bundle.manifest.translation_revision and bundle.manifest.translation_revision != expected_xml_sha256:
+        issues.append("stale_translation_revision")
+    scope = (bundle.manifest.scope or "full").strip().lower()
+    is_partial = scope not in ("full", "all", "")
+    return {
+        "ok": not issues,
+        "issues": issues,
+        "scope": scope,
+        "is_partial": is_partial,
+        "full_release_eligible": (not issues) and (not is_partial),
+        "record_count": len(bundle.records),
+    }
+
+
+def extract_approved_terms(bundle: QaExportBundle) -> list[dict[str, Any]]:
+    """Return ONLY approved project term decisions (distinguishing from hints/deferred) (QA-BMT-03)."""
+    approved: list[dict[str, Any]] = []
+    for row in bundle.decisions:
+        status = str(row.get("status") or "").strip().lower()
+        if status == "approved":
+            approved.append(dict(row))
+    return approved
+
+
+def extract_npc_context_map(bundle: QaExportBundle) -> dict[str, dict[str, Any]]:
+    """Index context.jsonl rows by record_id without guessing XML order (QA-BMT-07)."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in bundle.context:
+        rid = str(row.get("record_id") or "").strip()
+        if not rid:
+            continue
+        out[rid] = {
+            **row,
+            "confirmed": bool(row.get("confirmed", True)),
+        }
+    return out
