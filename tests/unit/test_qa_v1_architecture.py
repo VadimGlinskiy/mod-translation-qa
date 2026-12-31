@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from mod_translation_qa import __version__ as package_version
 from mod_translation_qa.analyzers.context_consistency import (
     check_dialogue_address_consistency,
     check_known_speaker_gender,
@@ -318,6 +319,7 @@ def test_qa_c01_c04_contextual_consistency() -> None:
 def test_qa_d02_doctor_runs() -> None:
     report = run_doctor(profile_id="fallout4")
     assert report["offline"] is True
+    assert report["engine_version"] == package_version
     assert "fallout4" in report["profiles"]["available"]
     assert report["profiles"]["selected"]["target_charset"] == "utf-8"
 
