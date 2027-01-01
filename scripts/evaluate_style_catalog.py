@@ -1,4 +1,4 @@
-"""Evaluate QA-E13 frozen golden dataset with Wilson 95% CI (automated regression check)."""
+"""Evaluate the style golden dataset with Wilson confidence intervals."""
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, floa
 
 
 def main() -> None:
-    golden_path = Path("tests/regression/style_review_stage1_golden.json")
+    golden_path = Path("tests/regression/style_review_golden.json")
     data = json.loads(golden_path.read_text(encoding="utf-8"))
     cases = data["cases"]
 
@@ -59,7 +59,6 @@ def main() -> None:
 
     tp, fp, fn, tn = totals["TP"], totals["FP"], totals["FN"], totals["TN"]
     report = {
-        "task": "QA-E13",
         "reviewer_type": "automated_regression_check",
         "total_cases": len(cases),
         "elapsed_ms_per_1000": round((elapsed_ms / max(1, len(cases))) * 1000.0, 2),

@@ -1,4 +1,4 @@
-"""Generate a reproducible 6-game blinded labeling kit for QA-A11 (no pre-filled AI labels)."""
+"""Generate a reproducible six-game blinded labeling kit without pre-filled labels."""
 from __future__ import annotations
 
 import csv
@@ -37,7 +37,7 @@ def _sha256_file(path: Path) -> str:
 
 def main() -> None:
     rng = random.Random(SEED)
-    out_dir = Path("qa_workspace/qa_a11_holdout_kit")
+    out_dir = Path("qa_workspace/holdout_kit")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = QaConfig(language_tool=False)
@@ -129,7 +129,6 @@ def main() -> None:
 
     manifest = {
         "schema_version": "1.0",
-        "task": "QA-A11",
         "seed": SEED,
         "language_tool_enabled": False,
         "total_rows": len(rows),

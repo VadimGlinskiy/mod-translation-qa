@@ -7,7 +7,7 @@
 ```json
 {
   "schema_version": "1.0",
-  "exported_at": "2026-12-29T19:00:00+00:00",
+  "exported_at": "<timestamp>",
   "mod_scope": "MyMod_ru",
   "profile_id": "skyrim",
   "file_sha256": "<sha256 текущего XML>",
@@ -21,7 +21,7 @@
       "verdict": "false_positive",
       "reason": "rejected_in_desktop",
       "scope": "record",
-      "updated_at": "2026-12-29T18:55:00+00:00"
+      "updated_at": "<timestamp>"
     }
   ]
 }

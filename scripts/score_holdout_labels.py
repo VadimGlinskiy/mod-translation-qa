@@ -1,4 +1,4 @@
-"""Score completed QA-A11 human holdout labels with Wilson 95% CI and agreement (no fake labels)."""
+"""Score completed human holdout labels with Wilson confidence intervals and agreement."""
 from __future__ import annotations
 
 import csv
@@ -22,7 +22,7 @@ def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, floa
 
 
 def main() -> None:
-    csv_path = Path(sys.argv[1] if len(sys.argv) > 1 else "qa_workspace/qa_a11_holdout_kit/holdout_6games_sample.csv")
+    csv_path = Path(sys.argv[1] if len(sys.argv) > 1 else "qa_workspace/holdout_kit/holdout_6games_sample.csv")
     if not csv_path.is_file():
         print(f"File not found: {csv_path}")
         raise SystemExit(2)

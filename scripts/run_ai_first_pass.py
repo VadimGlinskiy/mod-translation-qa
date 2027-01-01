@@ -1,4 +1,4 @@
-"""Honest AI first-pass review of the QA-A11 412-row holdout sample.
+"""Run an AI first-pass review of the blinded holdout sample.
 
 Explicitly labels every result as `ai_single_reviewer_draft` (never fills `reviewer_2_label`).
 """
@@ -11,9 +11,9 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-SRC_CSV = Path("qa_workspace/qa_a11_holdout_kit/holdout_6games_sample.csv")
-OUT_CSV = Path("qa_workspace/qa_a11_holdout_kit/holdout_6games_ai_reviewed.csv")
-OUT_JSON = Path("qa_workspace/qa_a11_holdout_kit/ai_first_pass_report.json")
+SRC_CSV = Path("qa_workspace/holdout_kit/holdout_6games_sample.csv")
+OUT_CSV = Path("qa_workspace/holdout_kit/holdout_6games_ai_reviewed.csv")
+OUT_JSON = Path("qa_workspace/holdout_kit/ai_first_pass_report.json")
 
 _PRINTF_RE = re.compile(r"%(?:[0-9.]*[A-Za-z]|[A-Za-z][A-Za-z0-9_]*%?)")
 _BRACE_RE = re.compile(r"\{[A-Za-z0-9_А-Яа-яЁё]+\}")
@@ -130,7 +130,6 @@ def main() -> None:
 
     tp, fp, fn, tn = totals["TP"], totals["FP"], totals["FN"], totals["TN"]
     report = {
-        "task": "QA-A11",
         "reviewer_type": "ai_single_reviewer_draft",
         "note": "reviewer_2_label intentionally left empty for real human second reviewer",
         "total_rows": len(rows),

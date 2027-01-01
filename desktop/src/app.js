@@ -201,7 +201,7 @@
 
   if (!invoke) {
     engineBadge.textContent = "● Демо (без Tauri)";
-    statusEl.textContent = "Запущено в браузере (стенд DESK-00 доступен; проверка XML работает в ModQA.exe).";
+    statusEl.textContent = "Запущено в браузере. Проверка XML работает в ModQA.exe.";
     return;
   }
 

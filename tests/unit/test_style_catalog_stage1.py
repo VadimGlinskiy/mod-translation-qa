@@ -44,7 +44,7 @@ def test_qa_e02_six_profiles_and_setting_modes() -> None:
 
 
 def test_qa_e13_frozen_golden_dataset_valid() -> None:
-    path = Path("tests/regression/style_review_stage1_golden.json")
+    path = Path("tests/regression/style_review_golden.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["status"] == "frozen_before_tuning"
     cases = data["cases"]

@@ -70,7 +70,7 @@
 
 ### 3. Регрессия приёмки 1.0
 
-- `tests/unit/test_x01_completeness.py` … `test_x08_grouping_determinism.py` и `test_q01_q04_work_adapter.py`: **`20/20 passed`**.
+- Проверки полноты, группировки и адаптера worker: **`20/20 passed`**.
 - Проверки правил: **`4/4 passed`** (включая `SCDA`, `Gold001` и `ODDBuch2920C`).
 - Проверка 6 анализаторов на двух профилях (`oblivion`, `morrowind`): **`2/2 passed`**, все 12 сочетаний завершились со статусом `ok` в [матрице анализаторов](analyzer_smoke_matrix.md).
 

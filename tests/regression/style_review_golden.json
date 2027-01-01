@@ -1,6 +1,5 @@
 {
   "schema_version": "1.0",
-  "task": "QA-E13",
   "status": "frozen_before_tuning",
   "cases": [
     {"id": "anach_01_pos", "family": "anachronism", "game": "oblivion", "record_kind": "dialogue", "setting_mode": "normal", "original": "Don't get ahead of yourself.", "translation": "Не беги впереди паровоза.", "expected": "inappropriate", "image_in_original": false},

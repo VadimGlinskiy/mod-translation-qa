@@ -23,7 +23,7 @@
 - На 50 000 записях **`EetParser` занимает ~12% времени** (`10.9 s` из `89.9 s`), а **`~88%` уходит в проверки `TechnicalAnalyzer` / `GameRulesAnalyzer`**.
 - Вывод: **переписывать XML-парсер на Rust отдельно невыгодно**. Наибольший эффект даст профилирование hot-regex в `TechnicalAnalyzer` и устранение повторных чтений XML. Вопрос о `native/modqa-core` (PyO3) оставить открытым до профилирования конкретных функций анализаторов.
 
-## 4. Реальные моды (read-only прогон `scripts/smoke_real_mods_desk19.py`)
+## 4. Реальные моды
 
 | Файл | Профиль | Размер | Записей (переведено) | Авто-профиль | `project.inspect` | `fast_check` | Сигналов / уник. записей |
 |---|---|---:|---:|---|---:|---:|---:|
@@ -36,7 +36,7 @@
 The recorded regression suite passed **39 tests** in `16s`.
 
 
-## Повторный прогон (2026-12-30)
+## Повторный прогон
 
 The read-only run completed with exit code `0` in `1m10s`.
 
@@ -49,7 +49,7 @@ The read-only run completed with exit code `0` in `1m10s`.
 **Вывод:** итоговое число сигналов совпало с базовым прогоном на **100%** (97 453 / 629 / 7). Добавление `issue_callback`, `pause_event`/`cancel_event` и `_record_index` не дало заметной регрессии скорости.
 
 
-## Оценка вклада Rust/PyO3 (2026-12-30)
+## Оценка вклада Rust/PyO3
 
 Набор: 200 проходов, ~18 КБ кириллического HTML на проход (`native/modqa-core`, `pyo3 v0.23.5`, `abi3-py310`, `src/mod_translation_qa/core/native.py`).
 
@@ -63,7 +63,7 @@ The read-only run completed with exit code `0` in `1m10s`.
 Fallback: при отсутствии `_native_core.pyd` модуль прозрачно переключается на чистый Python (`NATIVE_AVAILABLE = False`).
 
 
-## Разбор 97 269 `info`-сигналов LondonWorldSpace (2026-12-30)
+## Разбор 97 269 `info`-сигналов LondonWorldSpace
 
 Файл: `D:\Projects\ESP\fallout4\LondonWorldSpace_AC4EA662.xml` (`fallout4`, `technical` + `game_rules`, `only_translated=False`, read-only, `52s`).
 
@@ -80,9 +80,9 @@ Fallback: при отсутствии `_native_core.pyd` модуль прозр
 **Вывод и рекомендация:** 99.6% шума — это честно непереведённые строки (`STATUS=0`), а не ложные ошибки. Категорию не подавлять; при вычитке готового перевода по умолчанию использовать `only_translated=True` (или группировку/фильтр по `untranslated_status_zero`).
 
 
-## Полный замер собранного Desktop (2026-12-30)
+## Полный замер собранного Desktop
 
-Скрипт: `scripts/bench_aud2_19.py` (изолированные временные копии и `LOCALAPPDATA`, оригиналы не изменялись).
+Замер выполнен на изолированных временных копиях и `LOCALAPPDATA`. Оригиналы не изменялись.
 
 ### Среда и сборка
 - **ОС:** Windows 11 Pro (`10.0.26100`)
