@@ -29,16 +29,23 @@
 - **Обновления:** кнопка **«Обновления»** в шапке проверяет GitHub Releases (`VadimGlinskiy/mod-translation-qa`) через `releases.atom` (без лимитов REST API), **сверяет SHA-256** архива с `SHA256SUMS.txt` до распаковки, проверяет отсутствие path-traversal, останавливает только собственный `engine\modqa.exe`, сохраняет резервную копию и откатывает `ModQA.exe` при сбое.
 - **База канона `bdd.sqlite`:** хранится отдельно для каждого профиля игры, показывает статус (`BDD: N пар` или предупреждение схемы) и кнопку **«Подставить из BDD»** прямо в карточке замечания. Для конвертации `.xml`/`.tsv`/`.csv` используйте `modqa bdd-import <src> <bdd.sqlite>`.
 - **Надёжность:** неизменённые сохранения не закрывают замечание (`unchanged`), черновики и история хранятся в SQLite, массовая замена привязана к одноразовому `preview_id`, `Ctrl+R`/`F5` и браузерное меню перезагрузки отключены.
+- **Проверка ESP/ESM/ESL:** portable engine может содержать общий `bethesda-plugin-core.exe` рядом с `engine/modqa.exe`. При сборке его версия, протокол, список игр и SHA-256 проверяются; лицензия ядра и тексты лицензий зависимостей включаются в архив. Установленный Rust конечному пользователю не нужен.
 - **Производительность:** потоковая выдача `issues.added`, по-записный кэш SQLite, многопоточные `analyzer_workers`, мультиплексор команд в Rust `EngineClient`, батчинг `LanguageToolService.check_batch` и опциональный нативный ускоритель `native/modqa-core` (Rust/PyO3).
 
 ## Сборка (разработчик)
 
 ```powershell
-# 1. Собрать release-бинарник оболочки (нужен Rust + Cargo)
+# 1. Собрать общий plugin core (нужен Rust + Cargo; конечному пользователю Rust не нужен)
+cd ..\bethesda-plugin-core
+cargo build --locked --release
+
+# 2. Перейти в корень ModQA и собрать portable-движок
+cd ..\mod-translation-qa
+.\packaging\build_windows.ps1 -JavaHome "C:\path\to\jdk-17"
+
+# 3. Собрать release-бинарник оболочки и portable-архив
 cd desktop\src-tauri
 cargo build --release
-
-# 2. Собрать portable-архив (предварительно соберите движок через packaging\build_windows.ps1; jlink кэшируется, упаковка идёт через 7z / tar.exe)
 cd ..\..
 .\packaging\build_desktop.ps1 -Mode light -BuildProfile release -SkipCargoBuild
 
@@ -49,10 +56,10 @@ cd ..\..
 ## Документация и контракты
 - Скриншоты экранов (`1440×900`): [старт (тёмная тема)](../docs/screenshots/01_start_dark.png), [виртуализация 100k строк (светлая тема)](../docs/screenshots/02_vtable_light.png), [редактор `BOOK.DESC`](../docs/screenshots/03_book_editor.png)
 - Протокол `modqa worker --stdio`: [contracts/worker/protocol.md](../contracts/worker/protocol.md)
-- Архитектура сервисов и паритет: [docs/DESK_01_ARCHITECTURE.md](../docs/DESK_01_ARCHITECTURE.md)
-- Замеры 1k/10k/50k и выводы по PyO3: [docs/DESK_19_BENCHMARKS.md](../docs/DESK_19_BENCHMARKS.md)
+- Архитектура сервисов: [application_architecture.md](../docs/application_architecture.md)
+- Замеры производительности и выводы по PyO3: [performance_benchmarks.md](../docs/performance_benchmarks.md)
 
 ## HTML-экспорт и удаление `modqa serve`
 - **Автономный HTML-экспорт** (`--report html` / кнопка **«Экспорт HTML»**) сохраняется навсегда и открывается без сети и без приложения.
-- Локальная серверная оболочка **`modqa serve`** удалена (`DESK-21.10`); интерактивная вычитка выполняется в `ModQA.exe` поверх `modqa worker --stdio`.
+- Локальная серверная оболочка `modqa serve` удалена. Интерактивная вычитка выполняется в `ModQA.exe` поверх `modqa worker --stdio`.
 - Решения вычитки (`.qa_decisions.json`) полностью общие для CLI и `ModQA Desktop`.

@@ -205,6 +205,76 @@ def check(
         raise typer.Exit(2)
 
 
+@app.command("check-plugin")
+def check_plugin(
+    source_plugin: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False),
+    translated_plugin: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False),
+    game: str = typer.Option(..., "--game", help="morrowind|oblivion|fallout3|vegas|skyrim|fallout4"),
+    encoding: str = typer.Option(..., "--encoding", help="utf8|windows1251|windows1252"),
+    core: Optional[Path] = typer.Option(None, "--core", help="Path to bethesda-plugin-core executable"),
+    expected_package: Optional[Path] = typer.Option(None, "--package", help="BMT package used to authorize the output binary"),
+    source_tables_json: Optional[Path] = typer.Option(None, "--source-tables-json"),
+    translated_tables_json: Optional[Path] = typer.Option(None, "--translated-tables-json"),
+    profile: Optional[str] = typer.Option(None, "--profile", "-p"),
+    analyzers: str = typer.Option("", "--analyzers", help="Comma-separated analyzer names"),
+    report: str = typer.Option("console", "--report", "-r", help="console|json|html"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o"),
+    only_translated: bool = typer.Option(False, "--only-translated/--all-records"),
+    limit: Optional[int] = typer.Option(None, "--limit", min=1),
+    hunspell_dict: Optional[Path] = typer.Option(None, "--hunspell-dict"),
+    language_tool: bool = typer.Option(True, "--language-tool/--no-language-tool"),
+    quiet: bool = typer.Option(False, "--quiet", "-q"),
+) -> None:
+    """Verify two plugins, normalize their matching fields, and run existing EET QA read-only."""
+    if report not in {"console", "json", "html"}:
+        raise typer.BadParameter("report must be console, json or html")
+    effective_output = output if output is not None else (Path("qa_report.html") if report == "html" else None)
+    try:
+        guard_output_path(effective_output, [source_plugin, translated_plugin], label="report --output")
+        from mod_translation_qa.integrations.plugin_core import check_plugin_pair
+
+        result = check_plugin_pair(
+            source_plugin=source_plugin,
+            translated_plugin=translated_plugin,
+            game=game,
+            encoding=encoding,
+            core_binary=core,
+            expected_package=expected_package,
+            source_tables_json=source_tables_json,
+            translated_tables_json=translated_tables_json,
+            profile=profile,
+            analyzers=_selected(analyzers),
+            only_translated=only_translated,
+            config=_config(hunspell_dict=hunspell_dict, language_tool=language_tool),
+            progress=not quiet,
+        )
+    except (QaError, ValueError) as exc:
+        _fail(exc)
+        return
+
+    if report == "console":
+        rendered = render_console(result)
+        if effective_output:
+            effective_output.parent.mkdir(parents=True, exist_ok=True)
+            effective_output.write_text(rendered + "\n", encoding="utf-8")
+        else:
+            typer.echo(rendered)
+    elif report == "json":
+        if effective_output:
+            path = write_json_report(result, effective_output)
+            typer.echo(f"JSON report: {path}", err=True)
+        else:
+            typer.echo(render_json(result))
+    else:
+        assert effective_output is not None
+        path = write_html_report(result, effective_output)
+        typer.echo(f"HTML report: {path}", err=True)
+    if result.analyzer_errors or result.status == QaStatus.ERROR:
+        raise typer.Exit(1)
+    if result.status in {QaStatus.FAILED, QaStatus.ISSUES_FOUND}:
+        raise typer.Exit(2)
+
+
 @app.command()
 def fix(
     file: Path = typer.Argument(..., exists=True, dir_okay=False),

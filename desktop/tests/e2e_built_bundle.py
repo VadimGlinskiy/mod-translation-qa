@@ -46,6 +46,62 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def run_plugin_core_probe(bundle_dir: Path, *, required: bool = False) -> dict[str, Any]:
+    engine_dir = bundle_dir / "engine"
+    core_exe = engine_dir / "bethesda-plugin-core.exe"
+    manifest_path = engine_dir / "bethesda-plugin-core.json"
+    if not core_exe.is_file():
+        if required:
+            raise AssertionError(f"Bundled Bethesda Plugin Core not found at {core_exe}")
+        return {"plugin_core_status": "not_bundled"}
+
+    request = {
+        "protocol_version": 1,
+        "request_id": "modqa-bundle-core-probe",
+        "operation": "info",
+        "arguments": {},
+    }
+    completed = subprocess.run(
+        [str(core_exe), "worker"],
+        input=json.dumps(request, separators=(",", ":")) + "\n",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=20,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise AssertionError(f"Bundled core probe failed ({completed.returncode}): {completed.stderr[-2000:]}")
+    try:
+        response = json.loads(completed.stdout.splitlines()[0])
+    except (IndexError, ValueError) as exc:
+        raise AssertionError(f"Bundled core returned invalid JSON: {completed.stdout[-2000:]}") from exc
+    result = response.get("result") or {}
+    required_games = {"morrowind", "oblivion", "fallout3", "vegas", "skyrim", "fallout4"}
+    games = set(result.get("games") or [])
+    if not response.get("ok") or result.get("protocol_version") != 1 or result.get("package_schema_version") != 1:
+        raise AssertionError(f"Bundled core protocol is incompatible: {response}")
+    if not required_games.issubset(games):
+        raise AssertionError(f"Bundled core does not advertise all six games: {sorted(games)}")
+    if not manifest_path.is_file():
+        raise AssertionError(f"Bundled core manifest not found at {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("worker_sha256") != _sha256(core_exe):
+        raise AssertionError("Bundled core manifest hash does not match the worker executable")
+    if manifest.get("core_version") != result.get("core_version"):
+        raise AssertionError("Bundled core manifest version does not match worker info")
+    return {
+        "plugin_core_status": "ready",
+        "core_version": result.get("core_version"),
+        "protocol_version": result.get("protocol_version"),
+        "package_schema_version": result.get("package_schema_version"),
+        "games": sorted(games),
+        "worker_sha256": manifest["worker_sha256"],
+        "third_party_license_file_count": manifest.get("third_party_license_file_count"),
+    }
+
+
 class BuiltWorkerClient:
     def __init__(self, engine_exe: Path, localappdata: Path) -> None:
         self.engine_exe = engine_exe
@@ -465,6 +521,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="E2E verification of built ModQA Desktop bundle")
     parser.add_argument("--bundle-dir", type=Path, default=DEFAULT_BUNDLE_DIR)
     parser.add_argument("--skip-gui", action="store_true", help="Run only built engine worker E2E")
+    parser.add_argument("--require-plugin-core", action="store_true", help="Fail if the shared plugin worker is not bundled")
     args = parser.parse_args()
 
     bundle_dir = args.bundle_dir.resolve()
@@ -474,6 +531,7 @@ def main() -> int:
         return 2
 
     summary: dict[str, Any] = {"bundle_dir": str(bundle_dir)}
+    summary.update(run_plugin_core_probe(bundle_dir, required=args.require_plugin_core))
     summary.update(run_worker_e2e(engine_exe))
     if not args.skip_gui:
         summary.update(run_gui_lifecycle(bundle_dir))

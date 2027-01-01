@@ -17,7 +17,9 @@ def test_oblivion_profile_rules_on_isolated_eet_cases(context, make_record) -> N
     assert profile.rules.forbidden_glyphs == "ёЁ«»—–…“”‘’"
     assert profile.classify(make_record("", "", grup="BOOK", champ="DESC")).value == "book_text"
     assert profile.classify(make_record("", "", grup="INFO", champ="NAM1")).value == "dialogue"
-    assert profile.classify(make_record("", "", grup="SCPT", champ="SCDA")).value == "script"
+    # Oblivion SCDA rows can contain user-facing localized strings. The source
+    # script text lives in SCTX and remains protected as script code.
+    assert profile.classify(make_record("", "", grup="SCPT", champ="SCDA")).value == "entity"
     assert profile.rules.book_dropcap_assets["А"] == "Book_rus/fancy_font/r_01.dds"
 
     context.profile = profile

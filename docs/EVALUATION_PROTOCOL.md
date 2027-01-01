@@ -1,10 +1,10 @@
-# Протокол воспроизводимой оценки качества (Этап 10.1)
+# Протокол воспроизводимой оценки качества
 
-Документ фиксирует воспроизводимый протокол снятия контрольных копий, паспорта прогона, схемы разметки, порогов приёмки и применимости правил **до** начала ручной разметки (10.2–10.3).
+Документ фиксирует порядок создания контрольных копий, паспорт прогона, схему разметки, пороги приёмки и применимость правил до начала ручной разметки.
 
 ## 1. Контрольные копии и неизменность
 
-- Для каждого корпуса снимаются контрольные копии в `qa_workspace/stage10_protocol/frozen_corpora/<corpus>/` (вне Git):
+- Для каждого корпуса снимаются контрольные копии в `qa_workspace/quality_review/frozen_corpora/<corpus>/` (вне Git):
   - исходный XML (до перевода);
   - проверяемый переведённый XML (read-only);
   - манифест SHA-256 всех доступных файлов `work/` (`GLOSSARY.md`, `PLOT_SUMMARY.md`, `manifest.json`, `out/*.json`) и всех YAML-файлов профиля (`src/mod_translation_qa/profiles/<profile>/*.yaml`).
@@ -74,20 +74,13 @@
 | `semantic` | Все не-служебные записи с непустыми `ORIGINAL` и `TRADUIT` | Совпадение `record_uid` и класса смыслового расхождения |
 | `spelling`, `grammar`, `morphology`, `style`, `terminology`, `consistency`, `context_plot` | Не-служебные записи с непустым `TRADUIT` (для `terminology` — при наличии термина в `ORIGINAL`) | Совпадение `record_uid`, локализации фрагмента (`start..end` или токена) и причины дефекта |
 
-## 8. Запуск фиксации протокола
+## 8. Фиксация протокола
 
-```powershell
-uv run --locked python scripts/freeze_protocol_10_1.py `
-  --corpus "saturalia=D:\Projects\ESP\oblivion\TRKSaturaliaNewLifeHome_75B9961.xml|D:\Projects\ESP\oblivion\TRKSaturaliaNewLifeHome_75B9961_ru.xml|D:\Projects\oblivion-mod-translator\work\TRKSaturaliaNewLifeHome|regression" `
-  --corpus "thundercat=D:\Projects\ESP\oblivion\The Last Thundercat_EFC39925.xml|D:\Projects\ESP\oblivion\The Last Thundercat_EFC39925_ru.xml|D:\Projects\oblivion-mod-translator\work\TheLastThundercat|regression" `
-  --profile oblivion `
-  --seed stage10_v1 `
-  --sample-size 300
-```
+Сохраняйте профиль, размер и seed выборки вместе с паспортом прогона. Подготовку снимков и расчёт метрик выполняйте существующими утилитами из `scripts/`.
 
-## 9. Разметка ошибок и контрольных записей (Этап 10.2)
+## 9. Разметка ошибок и контрольных записей
 
-- **Историческое наблюдение (340 замечаний):** исходный прогон коммита `02aaf70` (5 на `ShroudOverStalrousManor` + 335 на `OrdenDesDrachen_fresh`) не имеет сохранённого построчного JSON-отчёта и невоспроизводим после доработок правил 10.4. Он зафиксирован отдельно в `qa_workspace/stage10_protocol/historical_340_observation.json` как историческое наблюдение; количество замечаний на текущей кодовой базе под 340 не подгоняется.
+- **Историческое наблюдение (340 замечаний):** исходный прогон коммита `02aaf70` (5 на `ShroudOverStalrousManor` + 335 на `OrdenDesDrachen_fresh`) не имеет сохранённого построчного JSON-отчёта и не воспроизводится после изменения правил. Его число не используется как целевое значение для текущих проверок.
 - **Новый воспроизводимый набор (замороженные снимки):**
   - `shroud` (`ShroudOverStalrousManor`, `technical`): 3 замечания (`3 корректный перевод`, `objective_structural_check`) + 300 контрольных записей (36 страт, 0 пропусков).
   - `orden` (`OrdenDesDrachen_fresh`, `technical`): 136 замечаний (`57 ошибка подтверждена`, `75 корректный перевод`, `4 неясно`) + 300 контрольных записей (47 страт, найден 1 реальный пропуск `FN`: `BOOK|01004349|ODDBuch2920C|DESC|1`, `book_dropcap_mismatch`).
@@ -97,11 +90,4 @@ uv run --locked python scripts/freeze_protocol_10_1.py `
   - В каждой строке хранятся `snapshot_sha256`, `record_uid`, `record_ordinal`, `analyzer`, `rule_id`, `original`, `translation`, `label`, `rationale`, `source`, `reviewer_provenance`, `second_reviewer`, `disputed`.
   - Объективные структурные проверки помечены `objective_structural_check`, черновые языковые/смысловые оценки ИИ — `ai_single_reviewer_draft` (не выдаются за эталон человека).
   - Все спорные смысловые/смешанные случаи без второго человека-проверяющего (`disputed: true, second_reviewer: null`) оставлены со статусом `неясно`.
-- **Положительные примеры для Recall:** 26 размеченных положительных и контрастных граничных кейсов (включая проверенные ошибки `orden` и зафиксированный пропуск `ODDBuch2920C`) хранятся в `tests/regression/stage10_2_positive_fixtures.json` и проверяются тестом `tests/test_stage10_2_labeling.py`.
-
-```powershell
-uv run --locked python scripts/prepare_stage10_2.py --seed stage10_v1 --sample-size 300
-uv run --locked python scripts/apply_stage10_2_labels.py
-uv run --locked python scripts/label_stage10_2_unflagged.py
-uv run --locked python scripts/validate_stage10_2.py
-```
+- **Положительные примеры для Recall:** 26 размеченных положительных и контрастных случаев, включая ошибки `orden` и пропуск `ODDBuch2920C`, сохранены в регрессионном наборе и проверяются автоматическими тестами.

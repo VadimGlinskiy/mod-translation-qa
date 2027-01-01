@@ -1,4 +1,4 @@
-# AUD-25 / AUD2-22 · Протокол автономности релизного архива
+# Проверка автономности релизного архива
 
 Дата: `2026-12-30`
 Кандидат: `dist/ModQA-Desktop-light-win-x64.zip` (`340.16 MB`)
@@ -20,7 +20,7 @@
 2. **Запуск с очищенным `PATH` (без Python, Rust, Node.js, uv, Java в `PATH`) и изолированным `LOCALAPPDATA`:**
    - `PATH=C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0`
    - Скрипт: `desktop/tests/e2e_built_bundle.py --bundle-dir "%TEMP%\ModQA Тест Кириллица"`
-   - Результат: **`AUD2_16_BUILT_BUNDLE_E2E_OK`** (`exit=0`)
+   - Результат: **PASS** (`exit=0`)
      - `engine.info`: `protocol_version=1.0`, `engine_version=0.2.0`
      - `streaming_events`: `["check.progress", "issues.added"]`
      - `worker_e2e`: **`PASS`** (открытие, отказ пустого списка модулей, проверка 3 ошибок, пауза/отмена, сохранение без изменений, частичное исправление, массовая замена, черновик + рестарт, откат, внешняя правка + конфликт, перепроверка, экспорт HTML/JSON/CSV, чистый EOF)
@@ -30,7 +30,7 @@
 
 | Конфигурация | Сеть | WebView2 | Статус |
 |---|---|---|---|
-| Windows 11 Pro (хост), распаковка в кириллицу, очищенный `PATH` | да (локальный E2E без сети) | предустановлен | **PASS** (`AUD2_16_BUILT_BUNDLE_E2E_OK`) |
+| Windows 11 Pro (хост), распаковка в кириллицу, очищенный `PATH` | да (локальный E2E без сети) | предустановлен | **PASS** |
 | Чистая Windows Sandbox (`scripts/ModQA_CleanVM_Test.wsb`) | **Disable** | системный образ | **PENDING** (нужен ручной запуск `.wsb`) |
 | Чистая Windows 10 x64 VM без dev-тулов (обычный пользователь) | отключена | есть / отсутствует (`embedBootstrapper`) | **PENDING** |
 | Чистая Windows 11 x64 VM без dev-тулов (обычный пользователь) | отключена | отсутствует | **PENDING** |

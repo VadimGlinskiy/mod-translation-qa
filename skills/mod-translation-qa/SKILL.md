@@ -1,6 +1,6 @@
 ---
 name: mod-translation-qa
-description: Локальная проверка русских переводов модов в EET/XML через modqa. Используй для поиска ошибок, вычитки записей в контексте и внесения проверенных исправлений.
+description: Проверка русских переводов модов в EET/XML или напрямую в паре ESP/ESM/ESL через modqa. Используй для поиска ошибок, вычитки записей в контексте и внесения проверенных исправлений.
 ---
 
 # Проверка перевода мода
@@ -21,11 +21,22 @@ description: Локальная проверка русских переводо
 | Запрос | Действие |
 |---|---|
 | Проверить перевод | Получи краткую сводку через `agent summary`. Для проверки по BDD или отдельного отчёта сразу используй `check`. |
+| Проверить исходный и переведённый плагин | Используй `check-plugin` с явными `--game` и `--encoding`. Для результата BMT передай `--package` со значением `projection_package_path` из ответа `bmt_plugin_finalize`. |
 | Сделать HTML-отчёт | Запусти `check --report html` один раз и сохрани автономный файл с расширением `.html`. |
 | Открыть перевод для вычитки | Запусти `ModQA.exe "<mod.xml>"`. Для готового отчёта добавь `--report-json <report.json>`, для конкретного замечания — `--issue-id <id>`. |
 | Проверить и исправить | Исправь только подтверждённые ошибки через `agent apply-patch` или `fix --mode safe`. Повтори проверку. Если остались спорные места, открой их в ModQA Desktop. |
 
 ## Как читать результаты
+
+**Пара бинарных плагинов.** `modqa check-plugin` валидирует source/output через `bethesda-plugin-core`, сопоставляет EET-проекции по `GRUP`, `ID`, `EDID`, `CHAMP`, `INDEX` и occurrence, затем вызывает существующие анализаторы ModQA. Проверка только для чтения. Укажи фактическую кодировку явно. Для Skyrim/Fallout 4 с локализованными полями передай JSON-конфиги явных source/output table paths. Если `--package` не передан, точный diff против разрешённых BMT изменений не выполнялся и результат требует проверки. В отчёте `external_checker: not_run` означает, что xEdit и игра не запускались.
+
+```powershell
+modqa check-plugin "D:\Mods\MyMod.esp" "D:\Mods\MyMod_ru.esp" `
+  --game oblivion --encoding windows1251 --package "<projection_package_path из bmt_plugin_finalize>" `
+  --analyzers technical,game_rules --report html --output ".\qa_workspace\MyMod.plugin.html"
+```
+
+Если Rust core не найден рядом с навыком, рядом с frozen executable или через `BETHESDA_PLUGIN_CORE_EXE`, укажи `--core` на собранный executable. Не подменяй плагинный режим XML-экспортом без просьбы пользователя.
 
 Для одного и того же SHA-256 файла и тех же настроек используй сохранённый результат через `--run-id` или `--report-json`. Не запускай анализаторы повторно для просмотра замечаний.
 
