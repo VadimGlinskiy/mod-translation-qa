@@ -477,6 +477,7 @@ uv run --locked modqa ai review "D:\Mods\MyMod_ru.xml" --record-id "INFO:0001:di
 
 ## Документация
 
+- [Карта документации](docs/README.md) помогает выбрать документ по задаче.
 - [Инструкция для агента](skills/mod-translation-qa/SKILL.md) · [Профили игр](docs/GAME_PROFILES.md) · [Отчёты и патчи](docs/AGENT_API.md)
 - [Сборка Desktop](desktop/README.md) · [Протокол worker](contracts/worker/protocol.md) · [Архитектура](docs/application_architecture.md) · [Производительность](docs/performance_benchmarks.md)
 - [Разработка и тесты](docs/DEVELOPMENT.md) · [Методика оценки](docs/EVALUATION_PROTOCOL.md) · [Результаты по играм](docs/EVALUATION.md)
