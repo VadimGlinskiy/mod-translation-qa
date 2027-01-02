@@ -18,45 +18,51 @@ from mod_translation_qa.core.models import (
 _TAG_RE = re.compile(r"<[^>]*>|\[\[[TPC]\d+\]\]", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _SEPARATOR_RE = re.compile(r"(?<=\w)[^\w\s]+(?=\w)", re.UNICODE)
+_EB_PREFIX = (
+    r"(?:за|на|по|про|от|до|под|вы|у|об|раз|из|при|недо|пере|"
+    r"съ|объ|разъ|отъ|подъ|въ|сь|обь|разь|оть|подь|вь)?"
+)
 _CYRILLIC_PATTERNS = tuple(
     re.compile(pattern)
     for pattern in (
-        r"бляд",
-        r"блят",
-        r"блдь",
-        r"блть",
-        r"бля(?=$)",
+        r"^(?:вы|про)?бляд",
+        r"^блят",
+        r"^блдь",
+        r"^блть",
+        r"^бля$",
         r"пизд",
         r"пзд",
         r"пизец",
         r"пздец",
         r"пидарас",
         r"гандон|гондон",
-        r"сук(?:а|и|е|у|ой|ою|ам|ами|ах)|суч(?:ка|ки|ке|ку|кой|ками|ках|ек)",
+        r"^сук(?:а|и|е|у|ой|ою|ам|ами|ах)$",
+        r"^суч(?:ка|ки|ке|ку|кой|ками|ках|ек|ий|ья|ью|ьей|ьего|ьему|ьим|ьих|ье|ьи)$",
         r"хуй",
         r"ху[яеию]",
         r"хй",
         r"залуп",
         r"пидор",
         r"долбоеб",
-        r"(?:^|(?:за|на|по|про|от|до|под|вы|у|об|раз|из|при|съ|объ|разъ|отъ|подъ|въ))"
-        r"еб(?:а|у|и|л|н|ч|т|ло|лан|лк|ись)",
-        r"(?:^|(?:за|на|по|про|от|до|под|вы|у|об|раз|из|при|съ|объ|разъ|отъ|подъ|въ))"
-        r"ебе(?:т|шь|м|те|л)",
+        rf"^{_EB_PREFIX}еб(?:$|а|у|и|ы|л|н|о|ч|т|ь|ень|ен|ись)",
+        rf"^{_EB_PREFIX}ебе(?:т|шь|м|те|л|нь)",
     )
 )
 _LATIN_PATTERNS = tuple(
     re.compile(pattern)
     for pattern in (
         r"pizd",
-        r"blyad",
-        r"blyat",
+        r"^blyad",
+        r"^blyat",
         r"(?:x|h)uy",
+        r"^(?:na|po|o|za|do|ni|s)?(?:x|h)ui(?:n|lo|nya|$)",
         r"yob",
-        r"eb(?:at|al|is|uch|nut)",
+        r"^(?:za|na|po|pro|ot|do|pod|vy|u|ob|raz|iz|pri|nedo|pere)?eb(?:at|al|is|uch|nut|lan|an(?:at|y|o))",
         r"dolboyob",
         r"zalup",
         r"pidor",
+        r"gandon|gondon",
+        r"^suka$",
     )
 )
 _VISUAL_TRANSLATION = str.maketrans(
@@ -130,6 +136,16 @@ def contains_explicit_profanity(text: str) -> bool:
             if any(pattern.search(compact) for pattern in _CYRILLIC_PATTERNS):
                 return True
         run.clear()
+    raw_run: list[str] = []
+    for token in raw_tokens + [""]:
+        if len(token) == 1:
+            raw_run.append(token)
+            continue
+        if len(raw_run) >= 3:
+            compact = "".join(raw_run)
+            if any(pattern.search(compact) for pattern in _LATIN_PATTERNS):
+                return True
+        raw_run.clear()
     return False
 
 
