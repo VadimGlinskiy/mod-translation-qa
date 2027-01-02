@@ -68,11 +68,7 @@ foreach ($doc in @("README.md", "LICENSE")) {
 
 # Bundle standalone Python QA engine (built by packaging/build_windows.ps1)
 $engineExe = Join-Path $EngineDir "modqa.exe"
-$pluginCoreExe = Join-Path $EngineDir "bethesda-plugin-core.exe"
 if (Test-Path -LiteralPath $engineExe -PathType Leaf) {
-    if ($BuildProfile -in @("portable", "release") -and -not (Test-Path -LiteralPath $pluginCoreExe -PathType Leaf)) {
-        throw "[$BuildProfile] Bethesda Plugin Core is missing at $pluginCoreExe. Build the core and rebuild the engine with packaging/build_windows.ps1."
-    }
     $engineDst = Join-Path $stageDir "engine"
     Copy-Item -LiteralPath $EngineDir -Destination $engineDst -Recurse
     $stagedJava = Join-Path $engineDst "runtime\java\bin\java.exe"

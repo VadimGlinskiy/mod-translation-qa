@@ -40,7 +40,7 @@ try {
     }
     if ($IncludeBundleE2E) {
         Invoke-Stage "Built bundle E2E (AUD2-16)" {
-            .\.venv\Scripts\python.exe "desktop\tests\e2e_built_bundle.py" --require-plugin-core
+            .\.venv\Scripts\python.exe "desktop\tests\e2e_built_bundle.py"
         }
     }
     Write-Output "ALL VERIFICATION STAGES PASSED"

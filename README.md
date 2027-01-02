@@ -1,8 +1,6 @@
 ﻿# Mod Translation QA
 
-ModQA проверяет переводы модов из XML ESP-ESM Translator и может проверять пару исходного/переведённого ESP/ESM/ESL через `bethesda-plugin-core`. Он ищет пропуски, потерянные переменные, изменения в коде скриптов, ошибки разметки, явную обсценную лексику и расхождения в названиях. Замечания по смыслу и стилю стоит сверять с оригиналом.
-
-Проверка явной русской обсценной лексики обязательна для всех профилей и выполняется независимо от списка `--analyzers`.
+ModQA проверяет переводы модов из XML ESP-ESM Translator. Он ищет пропуски, потерянные переменные, изменения в коде скриптов, ошибки разметки, явную обсценную лексику и расхождения в названиях. Замечания по смыслу и стилю стоит сверять с оригиналом.
 
 **Игры** — Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4.
 
@@ -85,27 +83,9 @@ ModQA проверяет переводы модов из XML ESP-ESM Translator
 
 > Используй навык `mod-translation-qa`. Проверь `D:\Mods\MyMod_ru.xml` для Oblivion. Сохрани HTML-отчёт и укажи, что осталось непроверенным. XML не меняй.
 
-## Проверка пары плагинов
+Проверка явной русской обсценной лексики обязательна для всех профилей и выполняется независимо от списка `--analyzers`.
 
-CLI-команда `modqa check-plugin` требует собранный `bethesda-plugin-core` worker, валидирует оба бинарных файла, извлекает сопоставимые EET-строки и запускает существующие анализаторы ModQA. Engine portable-сборки включает worker рядом с `modqa.exe`, если он собран в sibling-репозитории `bethesda-plugin-core`; для другого расположения доступны `BETHESDA_PLUGIN_CORE_EXE` и `--core`. При сборке worker проверяется через `info`, а рядом сохраняются версия, protocol/schema, игры, SHA-256 и лицензионные notices. Проверка только для чтения. Она не исправляет и не перезаписывает плагины.
-
-```powershell
-modqa check-plugin "D:\Mods\MyMod.esp" "D:\Mods\MyMod_ru.esp" `
-  --game oblivion --encoding windows1251 --analyzers technical,game_rules `
-  --report html --output ".\qa_workspace\MyMod.plugin-report.html"
-```
-
-Чтобы подтвердить, что различия бинарного результата точно разрешены переводами BMT, передайте фактический `projection_package_path` из ответа `bmt_plugin_finalize` через `--package`. Имя пакета содержит хэш и не фиксировано:
-
-```powershell
-modqa check-plugin "D:\Mods\MyMod.esp" "D:\Mods\MyMod_ru.esp" `
-  --game oblivion --encoding windows1251 --package "<projection_package_path из ответа bmt_plugin_finalize>" `
-  --report json --output ".\qa_workspace\MyMod.plugin-report.json"
-```
-
-Без `--package` ModQA честно показывает, что точный diff против разрешённого результата не выполнялся, и не выдаёт такой прогон за полностью подтверждённую запись. Для Skyrim/Fallout 4 с локализованными полями передайте JSON-файлы массивов source/output table paths через `--source-tables-json` и `--translated-tables-json`. xEdit и проверка загрузки в игре остаются внешними проверками.
-
-**Полная проверка (все 11 анализаторов, включая пустые записи):**
+**Полная проверка (все 12 анализаторов, включая пустые записи):**
 
 > Используй навык `mod-translation-qa`. Выполни максимально полную проверку `D:\Mods\MyMod_ru.xml` для Oblivion (`--all-records`, встроенная база BDD) со всеми 12 анализаторами: `technical`, `profanity`, `game_rules`, `terminology`, `morphology`, `grammar`, `spelling`, `syntax`, `style`, `semantic`, `consistency`, `context_plot`. Сохрани HTML и JSON отчёты в `work/<mod>/` внутри `mod-translation-qa`. Сначала покажи критичные ошибки, затем сводку по категориям и честно укажи, какие проверки не запустились (например, LanguageTool/Java или Hunspell). XML не меняй.
 

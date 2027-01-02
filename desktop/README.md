@@ -29,21 +29,15 @@
 - **Обновления:** кнопка **«Обновления»** в шапке проверяет GitHub Releases (`VadimGlinskiy/mod-translation-qa`) через `releases.atom` (без лимитов REST API), **сверяет SHA-256** архива с `SHA256SUMS.txt` до распаковки, проверяет отсутствие path-traversal, останавливает только собственный `engine\modqa.exe`, сохраняет резервную копию и откатывает `ModQA.exe` при сбое.
 - **База канона `bdd.sqlite`:** хранится отдельно для каждого профиля игры, показывает статус (`BDD: N пар` или предупреждение схемы) и кнопку **«Подставить из BDD»** прямо в карточке замечания. Для конвертации `.xml`/`.tsv`/`.csv` используйте `modqa bdd-import <src> <bdd.sqlite>`.
 - **Надёжность:** неизменённые сохранения не закрывают замечание (`unchanged`), черновики и история хранятся в SQLite, массовая замена привязана к одноразовому `preview_id`, `Ctrl+R`/`F5` и браузерное меню перезагрузки отключены.
-- **Проверка ESP/ESM/ESL:** portable engine может содержать общий `bethesda-plugin-core.exe` рядом с `engine/modqa.exe`. При сборке его версия, протокол, список игр и SHA-256 проверяются; лицензия ядра и тексты лицензий зависимостей включаются в архив. Установленный Rust конечному пользователю не нужен.
 - **Производительность:** потоковая выдача `issues.added`, по-записный кэш SQLite, многопоточные `analyzer_workers`, мультиплексор команд в Rust `EngineClient`, батчинг `LanguageToolService.check_batch` и опциональный нативный ускоритель `native/modqa-core` (Rust/PyO3).
 
 ## Сборка (разработчик)
 
 ```powershell
-# 1. Собрать общий plugin core (нужен Rust + Cargo; конечному пользователю Rust не нужен)
-cd ..\bethesda-plugin-core
-cargo build --locked --release
-
-# 2. Перейти в корень ModQA и собрать portable-движок
-cd ..\mod-translation-qa
+# 1. Собрать portable-движок ModQA
 .\packaging\build_windows.ps1 -JavaHome "C:\path\to\jdk-17"
 
-# 3. Собрать release-бинарник оболочки и portable-архив
+# 2. Собрать release-бинарник оболочки и portable-архив
 cd desktop\src-tauri
 cargo build --release
 cd ..\..

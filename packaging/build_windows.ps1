@@ -4,7 +4,6 @@ param(
     [string]$JavaHome,
     [string]$LanguageToolHome = (Join-Path $env:USERPROFILE ".cache\language_tool_python"),
     [string]$HunspellAff,
-    [string]$BethesdaPluginCoreExe,
     [switch]$Clean
 )
 
@@ -83,24 +82,6 @@ if ($Clean) {
 & $pythonPath @arguments
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE"
-}
-
-# Bundle the shared Bethesda plugin worker when its release build is available.
-# It is a sibling sidecar so frozen ModQA can discover it without PATH or Rust.
-if (-not $BethesdaPluginCoreExe) {
-    $coreRepo = Join-Path (Split-Path -Parent $repoRoot) "bethesda-plugin-core"
-    $coreCandidate = Join-Path $coreRepo "target\release\bethesda-plugin-core.exe"
-    if (Test-Path -LiteralPath $coreCandidate -PathType Leaf) {
-        $BethesdaPluginCoreExe = $coreCandidate
-    }
-}
-if ($BethesdaPluginCoreExe) {
-    & (Join-Path $PSScriptRoot "bundle_plugin_core.ps1") -EngineDir $bundleRoot -CoreExe $BethesdaPluginCoreExe
-    if ($LASTEXITCODE -ne 0) {
-        throw "Bethesda Plugin Core bundling failed with exit code $LASTEXITCODE"
-    }
-} else {
-    Write-Warning "Bethesda Plugin Core was not found. The portable engine can run XML checks, but check-plugin needs --core or BETHESDA_PLUGIN_CORE_EXE."
 }
 
 $runtimeRoot = Join-Path $bundleRoot "runtime"
