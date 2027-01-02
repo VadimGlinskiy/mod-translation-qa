@@ -76,6 +76,8 @@ def test_detects_explicit_forms_and_common_masking(text: str) -> None:
         "Это очень плохо.",
         "Имя NPC: Asuka.",
         "Debate club.",
+        "Нельзя отрицать тихую и плохую погоду.",
+        "Товарищи подстрахуют нас на входе.",
         "<IMG alt=\"pizd\">Дорожный знак</IMG>",
     ],
 )
