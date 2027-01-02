@@ -16,6 +16,7 @@ DependencyScope = Literal["record", "term", "dialogue", "group", "project"]
 
 ANALYZER_SCOPES: dict[str, DependencyScope] = {
     "technical": "record",
+    "profanity": "record",
     "game_rules": "record",
     "morphology": "record",
     "spelling": "record",

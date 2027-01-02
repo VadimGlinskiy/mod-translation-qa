@@ -409,7 +409,7 @@ class Pipeline:
                             if produced is None:
                                 continue
                             for issue in produced:
-                                if dictionaries.is_excepted(
+                                if issue.rule_id != "explicit_profanity" and dictionaries.is_excepted(
                                     issue.analyzer,
                                     issue.rule_id,
                                     record.translation,
@@ -529,7 +529,7 @@ class Pipeline:
                             if produced is None:
                                 continue
                             for issue in produced:
-                                if dictionaries.is_excepted(
+                                if issue.rule_id != "explicit_profanity" and dictionaries.is_excepted(
                                     issue.analyzer,
                                     issue.rule_id,
                                     issue.translated_text,

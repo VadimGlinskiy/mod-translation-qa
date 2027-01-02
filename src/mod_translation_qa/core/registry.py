@@ -6,6 +6,7 @@ from mod_translation_qa.analyzers.context_plot import ContextPlotAnalyzer
 from mod_translation_qa.analyzers.game_rules import GameRulesAnalyzer
 from mod_translation_qa.analyzers.grammar import GrammarAnalyzer
 from mod_translation_qa.analyzers.morphology import MorphologyAnalyzer
+from mod_translation_qa.analyzers.profanity import ProfanityAnalyzer
 from mod_translation_qa.analyzers.semantic import SemanticAnalyzer
 from mod_translation_qa.analyzers.spelling import SpellingAnalyzer
 from mod_translation_qa.analyzers.style import StyleAnalyzer
@@ -19,6 +20,7 @@ ANALYZERS: dict[str, type[BaseAnalyzer]] = {
     "game_rules": GameRulesAnalyzer,
     "terminology": TerminologyAnalyzer,
     "morphology": MorphologyAnalyzer,
+    "profanity": ProfanityAnalyzer,
     "grammar": GrammarAnalyzer,
     "spelling": SpellingAnalyzer,
     "syntax": SyntaxAnalyzer,
@@ -29,18 +31,20 @@ ANALYZERS: dict[str, type[BaseAnalyzer]] = {
 }
 
 ANALYZER_ORDER = list(ANALYZERS)
+_REQUIRED_ANALYZERS = {"profanity"}
 
 
 def build_analyzers(profile: Profile, selected: set[str] | None = None) -> dict[str, BaseAnalyzer]:
     result: dict[str, BaseAnalyzer] = {}
+    selected_names = None if selected is None else selected | _REQUIRED_ANALYZERS
     for name in ANALYZER_ORDER:
-        if selected is not None:
-            if name not in selected:
+        if selected_names is not None:
+            if name not in selected_names:
                 continue
             config = profile.analyzers.get(name)
         else:
             config = profile.analyzers.get(name)
-            if config is None or not config.enabled:
+            if name not in _REQUIRED_ANALYZERS and (config is None or not config.enabled):
                 continue
         result[name] = ANALYZERS[name](config)
     return result

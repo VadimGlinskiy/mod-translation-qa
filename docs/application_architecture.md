@@ -8,7 +8,7 @@ ModQA проверяет переводы EET/XML, показывает найд
 |---|---|
 | `src/mod_translation_qa/cli.py` | Команды проверки, профилей, отчётов и диагностики |
 | `src/mod_translation_qa/core/engine.py` | Выбор профиля и запуск включённых анализаторов |
-| `src/mod_translation_qa/analyzers/` | Структурные, терминологические, языковые и смысловые проверки |
+| `src/mod_translation_qa/analyzers/` | Структурные проверки, лексика, терминология, язык и смысл |
 | `src/mod_translation_qa/services/` | Открытие проекта, проверка версии файла, редактирование и решения вычитки |
 | `src/mod_translation_qa/reports/` | HTML- и машиночитаемые отчёты |
 | `src/mod_translation_qa/worker/` | Постоянный JSONL-интерфейс для Desktop и агентов |

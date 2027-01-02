@@ -113,7 +113,7 @@ def test_check_applies_profile_analyzer_status_and_limit_options(tmp_path) -> No
     assert result.exit_code == 0, result.output
     payload = json.loads(report.read_text(encoding="utf-8"))
     assert payload["profile_id"] == "morrowind"
-    assert payload["options"]["analyzers"] == ["technical"]
+    assert payload["options"]["analyzers"] == ["technical", "profanity"]
     assert payload["options"]["only_translated"] is False
     assert payload["options"]["statuses"] == ["50", "60"]
     assert payload["options"]["limit"] == 2

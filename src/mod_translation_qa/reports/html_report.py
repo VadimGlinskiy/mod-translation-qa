@@ -22,6 +22,7 @@ _SEVERITY_LABELS = {
 _SEVERITY_ORDER = {"critical": 0, "error": 1, "warning": 2, "info": 3}
 _ANALYZER_LABELS = {
     "technical": "Техническая проверка",
+    "profanity": "Обсценная лексика",
     "spelling": "Орфография",
     "grammar": "Грамматика",
     "morphology": "Морфология",
@@ -181,6 +182,7 @@ _CONTEXT_LABELS = {
 }
 _ANALYZER_FALLBACK_RULES = {
     "technical": "Техническая проверка",
+    "profanity": "Проверка обсценной лексики",
     "spelling": "Проверка орфографии",
     "grammar": "Проверка грамматики",
     "morphology": "Проверка формы слова",

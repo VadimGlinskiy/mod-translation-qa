@@ -1,6 +1,8 @@
 ﻿# Mod Translation QA
 
-ModQA проверяет переводы модов из XML ESP-ESM Translator и может проверять пару исходного/переведённого ESP/ESM/ESL через `bethesda-plugin-core`. Он ищет пропуски, потерянные переменные, изменения в коде скриптов, ошибки разметки и расхождения в названиях. Замечания по смыслу и стилю стоит сверять с оригиналом.
+ModQA проверяет переводы модов из XML ESP-ESM Translator и может проверять пару исходного/переведённого ESP/ESM/ESL через `bethesda-plugin-core`. Он ищет пропуски, потерянные переменные, изменения в коде скриптов, ошибки разметки, явную обсценную лексику и расхождения в названиях. Замечания по смыслу и стилю стоит сверять с оригиналом.
+
+Проверка явной русской обсценной лексики обязательна для всех профилей и выполняется независимо от списка `--analyzers`.
 
 **Игры** — Morrowind, Oblivion, Skyrim, Fallout 3, Fallout: New Vegas и Fallout 4.
 
@@ -105,7 +107,7 @@ modqa check-plugin "D:\Mods\MyMod.esp" "D:\Mods\MyMod_ru.esp" `
 
 **Полная проверка (все 11 анализаторов, включая пустые записи):**
 
-> Используй навык `mod-translation-qa`. Выполни максимально полную проверку `D:\Mods\MyMod_ru.xml` для Oblivion (`--all-records`, встроенная база BDD) со всеми 11 анализаторами: `technical`, `game_rules`, `terminology`, `morphology`, `grammar`, `spelling`, `syntax`, `style`, `semantic`, `consistency`, `context_plot`. Сохрани HTML и JSON отчёты в `work/<mod>/` внутри `mod-translation-qa`. Сначала покажи критичные ошибки, затем сводку по категориям и честно укажи, какие проверки не запустились (например, LanguageTool/Java или Hunspell). XML не меняй.
+> Используй навык `mod-translation-qa`. Выполни максимально полную проверку `D:\Mods\MyMod_ru.xml` для Oblivion (`--all-records`, встроенная база BDD) со всеми 12 анализаторами: `technical`, `profanity`, `game_rules`, `terminology`, `morphology`, `grammar`, `spelling`, `syntax`, `style`, `semantic`, `consistency`, `context_plot`. Сохрани HTML и JSON отчёты в `work/<mod>/` внутри `mod-translation-qa`. Сначала покажи критичные ошибки, затем сводку по категориям и честно укажи, какие проверки не запустились (например, LanguageTool/Java или Hunspell). XML не меняй.
 
 **Исправить найденное после проверки:**
 

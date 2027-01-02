@@ -12,6 +12,11 @@ ANALYZER_META: dict[str, dict[str, str]] = {
         "description": "Метки (%PCName, %d), теги HTML/шрифтов, кодировка cp1251, целостность скриптов.",
         "dependency": "",
     },
+    "profanity": {
+        "title": "Обсценная лексика",
+        "description": "Блокирующая проверка русского перевода на явную обсценную лексику.",
+        "dependency": "",
+    },
     "game_rules": {
         "title": "Правила игры",
         "description": "Специфичные ограничения выбранного игрового профиля.",
@@ -67,11 +72,11 @@ ANALYZER_META: dict[str, dict[str, str]] = {
 CHECK_PRESETS: dict[str, dict[str, Any]] = {
     "quick": {
         "title": "Быстрая",
-        "analyzers": ["technical", "game_rules"],
+        "analyzers": ["technical", "profanity", "game_rules"],
     },
     "recommended": {
         "title": "Рекомендуемая",
-        "analyzers": ["technical", "game_rules", "terminology", "consistency", "semantic", "style", "morphology", "syntax"],
+        "analyzers": ["technical", "profanity", "game_rules", "terminology", "consistency", "semantic", "style", "morphology", "syntax"],
     },
     "full": {
         "title": "Полная",
@@ -79,11 +84,11 @@ CHECK_PRESETS: dict[str, dict[str, Any]] = {
     },
     "terminology": {
         "title": "Терминология",
-        "analyzers": ["technical", "terminology", "consistency"],
+        "analyzers": ["technical", "profanity", "terminology", "consistency"],
     },
     "literary": {
         "title": "Литературная вычитка",
-        "analyzers": ["style", "semantic", "morphology", "syntax", "spelling", "grammar"],
+        "analyzers": ["profanity", "style", "semantic", "morphology", "syntax", "spelling", "grammar"],
     },
     "pre_release": {
         "title": "Перед релизом",

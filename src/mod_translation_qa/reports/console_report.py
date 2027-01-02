@@ -25,6 +25,7 @@ _STATUS_LABELS = {
 }
 _ANALYZER_LABELS = {
     "technical": "Техническая проверка",
+    "profanity": "Обсценная лексика",
     "game_rules": "Правила игры",
     "terminology": "Термины",
     "morphology": "Морфология",

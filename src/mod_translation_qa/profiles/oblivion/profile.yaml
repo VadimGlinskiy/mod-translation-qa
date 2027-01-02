@@ -9,6 +9,8 @@ profile:
 analyzers:
   technical:
     enabled: true
+  profanity:
+    enabled: true
   spelling:
     enabled: true
     options:
