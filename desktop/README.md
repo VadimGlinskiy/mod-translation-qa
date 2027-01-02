@@ -33,6 +33,8 @@
 
 ## Сборка (разработчик)
 
+Desktop — опциональная оболочка: пересобирайте её перед релизом или при изменениях в `desktop/`. Для ежедневной работы агента достаточно исходников (`uv run modqa` / MCP) или CLI-бандла.
+
 ```powershell
 # 1. Собрать portable-движок ModQA
 .\packaging\build_windows.ps1 -JavaHome "C:\path\to\jdk-17"
